@@ -1,0 +1,54 @@
+name: caraudit
+description: "A new Flutter project."
+
+publish_to: 'none'
+version: 0.0.1+1
+
+environment:
+  sdk: '>=3.2.3 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+
+  cupertino_icons: ^1.0.6
+  shared_preferences: ^2.2.2
+  oktoast: ^3.4.0
+  http: ^1.1.2
+  flutter_secure_storage: ^9.0.0
+  flutter_riverpod: ^2.4.9
+  riverpod_context: ^0.3.0
+  flutter_svg: ^2.0.9
+  image_picker: ^1.0.5
+  coupon_uikit: ^0.2.1
+  dotted_line: ^3.2.2
+  intl: ^0.19.0
+  shake: ^2.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^2.0.3
+  flutter_launcher_icons: ^0.13.1
+
+
+flutter_icons:
+  android: "ic_launcher"
+  ios: false
+  remove_alpha_ios: true
+  image_path: "assets/icons/app_icon.png"
+
+flutter:
+
+  uses-material-design: true
+
+  assets:
+    - assets/icons/
+    - assets/images/
+    - assets/nissan_samples/
+    - assets/clio_samples/
+    - assets/partner_samples/
+    - assets/nissan_accidents/
+    - assets/car_icons/
