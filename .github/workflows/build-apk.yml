@@ -8,7 +8,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, master, mise-a-jour-api-vehicules, api-vehicules-nextitstep]
+    branches: [main, master, mise-a-jour-api-vehicules, api-vehicules-nextitstep, historique-reel-vin]
 
 jobs:
   build:
@@ -34,15 +34,18 @@ jobs:
       - run: flutter pub get
 
       - name: Tests des API véhicules
-        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart
+        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart test/vehicle_history_test.dart
 
       # Clé API Ninjas facultative : Settings > Secrets and variables > Actions
       # > New repository secret, nom API_NINJAS_KEY. Sans secret, l'app
       # fonctionne avec NHTSA vPIC et le catalogue local.
+      # Clé carapi.dev (photos, kilométrage, vol) : secret CARAPI_DEV_KEY.
+      # Sans secret, l'app indique que la source n'est pas configurée.
       - name: Build APK
         run: >
           flutter build apk --release
           --dart-define=API_NINJAS_KEY=${{ secrets.API_NINJAS_KEY }}
+          --dart-define=CARAPI_DEV_KEY=${{ secrets.CARAPI_DEV_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:

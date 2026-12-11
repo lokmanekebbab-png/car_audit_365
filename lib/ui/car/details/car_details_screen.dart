@@ -122,7 +122,7 @@ class _AssetDetailsScreenState extends ConsumerState<CarDetailsScreen> {
               child: TabBarView(
                 children: [
                   DMainScreen(car: widget.car),
-                  const DMileageScreen(),
+                  DMileageScreen(car: widget.car),
                   DAccidentsScreen(car: widget.car),
                   DMaintenanceScreen(car: widget.car),
                   DAssuranceScreen(car: widget.car),

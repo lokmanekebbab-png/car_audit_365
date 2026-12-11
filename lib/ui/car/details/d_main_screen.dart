@@ -1,3 +1,4 @@
+import 'package:caraudit/components/latest_mileage_text.dart';
 import 'package:caraudit/components/document_upload_success_widget.dart';
 import 'package:caraudit/components/sheet_header_widget.dart';
 import 'package:caraudit/constants/colors.dart';
@@ -68,7 +69,8 @@ class DMainScreen extends StatelessWidget {
           buildDetailsContainer(
             {
               "Date of production": car.dateOfProduction,
-              "Mileage": car.mileage,
+              "Mileage": LatestMileageText(
+                  vin: car.vinNumber, declared: car.mileage),
               "Paint": car.paint,
             },
           ),

@@ -19,12 +19,13 @@ class VehicleApiClient {
   Future<dynamic> getJson(
     Uri uri, {
     Map<String, String> headers = const {},
+    Duration? timeout,
   }) async {
     final http.Response response;
     try {
       response = await _http
           .get(uri, headers: {'Accept': 'application/json', ...headers})
-          .timeout(VehicleApiConfig.requestTimeout);
+          .timeout(timeout ?? VehicleApiConfig.requestTimeout);
     } on TimeoutException {
       throw const ApiException(ApiErrorType.timeout, 'Délai dépassé');
     } on SocketException catch (e) {

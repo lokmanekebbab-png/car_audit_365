@@ -34,6 +34,26 @@ class VehicleApiConfig {
   static bool get hasApiNinjasKey => apiNinjasKey.isNotEmpty;
 
   // ---------------------------------------------------------------------------
+  // carapi.dev — historique réel par VIN (photos, kilométrage, vol)
+  // https://docs.carapi.dev
+  //  - offre gratuite : 100 requêtes / mois, puis 29 €/mois pour 5 000
+  //  - la clé est injectée au build : --dart-define=CARAPI_DEV_KEY=xxxxxxxx
+  //  - aucune donnée d'accident n'est fournie par cette API
+  // ---------------------------------------------------------------------------
+  static const String carApiDevBaseUrl = 'https://api.carapi.dev/v1';
+  static const String carApiDevKey =
+      String.fromEnvironment('CARAPI_DEV_KEY', defaultValue: '');
+
+  static bool get hasCarApiDevKey => carApiDevKey.isNotEmpty;
+
+  /// La première recherche d'un VIN peut prendre jusqu'à une minute chez
+  /// carapi.dev (la documentation conseille 90 s).
+  static const Duration carApiDevTimeout = Duration(seconds: 90);
+
+  /// Historique conservé 7 jours : chaque appel consomme un crédit.
+  static const Duration historyCacheTtl = Duration(days: 7);
+
+  // ---------------------------------------------------------------------------
   // Réseau et cache
   // ---------------------------------------------------------------------------
   static const Duration requestTimeout = Duration(seconds: 15);
