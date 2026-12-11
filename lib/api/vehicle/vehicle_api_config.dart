@@ -73,6 +73,24 @@ class VehicleApiConfig {
       String.fromEnvironment('CARSXE_KEY', defaultValue: '');
 
   // ---------------------------------------------------------------------------
+  // SinoAuto360 — véhicules chinois : décodage VIN, accidents, kilométrage
+  // https://www.sinoauto360.com/databases
+  //   --dart-define=SINOAUTO_KEY=xxxxxxxx
+  // ---------------------------------------------------------------------------
+  static const String sinoAutoBaseUrl = 'https://api.sinoauto360.com';
+  static const String sinoAutoKey =
+      String.fromEnvironment('SINOAUTO_KEY', defaultValue: '');
+
+  // ---------------------------------------------------------------------------
+  // vehicleapi.dev — annonces réelles Corée (Encar) et Chine, par VIN
+  // https://vehicleapi.dev/docs
+  //   --dart-define=VEHICLEAPI_KEY=xxxxxxxx
+  // ---------------------------------------------------------------------------
+  static const String vehicleApiBaseUrl = 'https://vehicleapi.dev/api';
+  static const String vehicleApiKey =
+      String.fromEnvironment('VEHICLEAPI_KEY', defaultValue: '');
+
+  // ---------------------------------------------------------------------------
   // NHTSA Recalls — rappels constructeur (marché US), gratuit, sans clé
   // ---------------------------------------------------------------------------
   static const String nhtsaRecallsUrl =

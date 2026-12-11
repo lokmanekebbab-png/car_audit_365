@@ -87,6 +87,7 @@ class VehicleSpecsSection extends ConsumerWidget {
 
   static String _sourceLabel(Set<DataSource> s) => [
         if (s.contains(DataSource.carApiDev)) 'carapi.dev',
+        if (s.contains(DataSource.sinoAuto)) 'SinoAuto360',
         if (s.contains(DataSource.carsXe)) 'CarsXE',
         if (s.contains(DataSource.autoDev)) 'auto.dev',
         if (s.contains(DataSource.nhtsaVpic)) 'NHTSA vPIC',

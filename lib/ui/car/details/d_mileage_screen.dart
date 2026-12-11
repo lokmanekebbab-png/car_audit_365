@@ -56,7 +56,7 @@ class DMileageScreen extends StatelessWidget {
                             older == null ? null : r.mileage - older.mileage;
                         rows.add(buildMileageRow(
                           name: "",
-                          city: "",
+                          city: r.source ?? "",
                           date: fmt.format(r.date.toLocal()),
                           mileage: "${r.mileage}",
                           isFirst: older == null,
@@ -68,7 +68,11 @@ class DMileageScreen extends StatelessWidget {
                         children: [
                           ...rows,
                           SPACE_NORMAL,
-                          kHistorySourceNote,
+                          SourceNote(records
+                              .map((r) => r.source)
+                              .whereType<String>()
+                              .toSet()
+                              .toList()),
                         ],
                       );
                     },

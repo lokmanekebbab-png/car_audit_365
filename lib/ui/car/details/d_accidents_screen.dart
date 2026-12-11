@@ -9,6 +9,7 @@ import 'package:caraudit/helpers/vin_utils.dart';
 import 'package:caraudit/providers/vehicle_catalog_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 /// Accidents et signalements réels.
 ///
@@ -130,13 +131,58 @@ class DAccidentsScreen extends StatelessWidget {
           ),
           _card(
             title: 'Historique d\'accidents',
-            child: const Text(
-              'Aucune donnée d\'accident disponible : les bases en ligne '
-              'branchées (carapi.dev, CarsXE, auto.dev, NHTSA) ne publient '
-              'pas les sinistres européens. '
-              'Aucun accident n\'est affiché tant qu\'une source fiable '
-              'n\'est pas branchée.',
-              style: TextStyle(fontSize: 13, color: kSecondaryGrey),
+            child: HistoryAsyncView<AccidentsResult>(
+              vin: car.vinNumber,
+              requiresCarApiKey: false,
+              provider: (vin) => accidentsProvider(vin),
+              builder: (context, res) {
+                const grey = TextStyle(fontSize: 13, color: kSecondaryGrey);
+                if (res.checked.isEmpty) {
+                  return const Text(
+                    'Aucune base d\'accidents disponible pour ce véhicule. '
+                    'Les sources branchées publient les accidents seulement '
+                    'pour les véhicules chinois (SinoAuto360). Aucun accident '
+                    'n\'est inventé.',
+                    style: grey,
+                  );
+                }
+                final fmt = DateFormat('dd/MM/yyyy');
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (res.records.isEmpty)
+                      const Text('Aucun accident déclaré.',
+                          style: TextStyle(fontWeight: FontWeight.w600))
+                    else
+                      for (final a in res.records) ...[
+                        Row(
+                          children: [
+                            const Icon(Icons.car_crash_outlined,
+                                color: kRedColor, size: 20),
+                            SPACE_SMALL,
+                            Expanded(
+                              child: Text(a.description,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ),
+                        SPACE_TINY,
+                        Text(
+                          [
+                            if (a.date != null) fmt.format(a.date!),
+                            if (a.severity != null) a.severity!,
+                            if (a.location != null) a.location!,
+                          ].join(' · '),
+                          style: grey,
+                        ),
+                        SPACE_NORMAL,
+                      ],
+                    SPACE_SMALL,
+                    SourceNote(res.checked),
+                  ],
+                );
+              },
             ),
           ),
           SPACE_GIANT,

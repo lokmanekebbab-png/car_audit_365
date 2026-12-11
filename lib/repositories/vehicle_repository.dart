@@ -5,6 +5,7 @@ import '../api/vehicle/api_ninjas_service.dart';
 import '../api/vehicle/auto_dev_service.dart';
 import '../api/vehicle/carapi_dev_service.dart';
 import '../api/vehicle/carsxe_service.dart';
+import '../api/vehicle/sinoauto_service.dart';
 import '../api/vehicle/nhtsa_vpic_service.dart';
 import '../api/vehicle/vehicle_api_client.dart';
 import '../api/vehicle/vehicle_api_config.dart';
@@ -27,6 +28,7 @@ class VehicleRepository {
   final CarApiDevService? _carApi;
   final CarsXeService? _carsXe;
   final AutoDevService? _autoDev;
+  final SinoAutoService? _sino;
   final VehicleCache _cache;
 
   VehicleRepository({
@@ -35,12 +37,14 @@ class VehicleRepository {
     CarApiDevService? carApi,
     CarsXeService? carsXe,
     AutoDevService? autoDev,
+    SinoAutoService? sino,
     VehicleCache? cache,
   })  : _vpic = vpic,
         _ninjas = ninjas,
         _carApi = carApi,
         _carsXe = carsXe,
         _autoDev = autoDev,
+        _sino = sino,
         _cache = cache ?? VehicleCache();
 
   factory VehicleRepository.create() {
@@ -51,6 +55,7 @@ class VehicleRepository {
       carApi: CarApiDevService(client),
       carsXe: CarsXeService(client),
       autoDev: AutoDevService(client),
+      sino: SinoAutoService(client),
     );
   }
 
@@ -202,11 +207,17 @@ class VehicleRepository {
 
     // Sources à clé, en cascade : la suivante n'est interrogée que si le
     // modèle ou l'année manquent encore (économie de crédits).
+    //  0. SinoAuto360 : véhicules chinois ;
     //  1. carapi.dev : très bon sur les véhicules européens ;
     //  2. CarsXE : décodeur international ;
     //  3. auto.dev : surtout Amérique du Nord.
     VinDecodeResult? carApi;
     final cascade = <String, Future<VinDecodeResult> Function()?>{
+      // VIN chinois (commençant par L) : SinoAuto360 en premier.
+      'SinoAuto360':
+          ((_sino?.isConfigured ?? false) && SinoAutoService.isChinese(vin))
+              ? () => _sino!.decodeVin(vin)
+              : null,
       'carapi.dev': (_carApi?.isConfigured ?? false)
           ? () => _carApi!.decodeVin(vin)
           : null,

@@ -68,3 +68,9 @@ final recallsProvider =
       .watch(vehicleHistoryRepositoryProvider)
       .getRecalls(q.make, q.model, q.year ?? 0),
 );
+
+/// Accidents déclarés (SinoAuto360 pour les VIN chinois).
+final accidentsProvider =
+    FutureProvider.autoDispose.family<AccidentsResult, String>(
+  (ref, vin) => ref.watch(vehicleHistoryRepositoryProvider).getAccidents(vin),
+);

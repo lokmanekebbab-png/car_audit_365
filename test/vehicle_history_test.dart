@@ -4,6 +4,8 @@ import 'package:caraudit/api/vehicle/api_exception.dart';
 import 'package:caraudit/api/vehicle/auto_dev_service.dart';
 import 'package:caraudit/api/vehicle/carapi_dev_service.dart';
 import 'package:caraudit/api/vehicle/carsxe_service.dart';
+import 'package:caraudit/api/vehicle/sinoauto_service.dart';
+import 'package:caraudit/api/vehicle/vehicleapi_dev_service.dart';
 import 'package:caraudit/api/vehicle/vehicle_api_client.dart';
 import 'package:caraudit/repositories/vehicle_history_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,6 +130,74 @@ void main() {
     expect(set.urls, ['https://cx.example/308.jpg']);
     expect(set.exactVehicle, isFalse);
     expect(set.sources, ['CarsXE']);
+  });
+
+  test('VIN chinois : accidents et kilométrage SinoAuto360 + vehicleapi.dev',
+      () async {
+    const cn = 'LGXCE6CB0P0123456';
+    var sinoCalls = 0;
+    final client = VehicleApiClient(httpClient: MockClient((req) async {
+      if (req.url.host == 'api.sinoauto360.com') {
+        sinoCalls++;
+        expect(req.url.path, '/v1/vehicle/history/$cn');
+        expect(req.headers['Authorization'], 'Bearer sk');
+        return json({
+          'success': true,
+          'data': {
+            'accidents': [
+              {
+                'date': '2024-03-02',
+                'description': 'Choc avant',
+                'severity': 'moyen',
+                'location': 'Shenzhen'
+              }
+            ],
+            'mileage': [
+              {'date': '2024-01-10', 'mileage': 18000},
+            ],
+          }
+        });
+      }
+      expect(req.url.host, 'vehicleapi.dev');
+      expect(req.headers['x-api-key'], 'vk');
+      return json({
+        'data': {
+          'year': 2023,
+          'lots': [
+            {
+              'odometer': {'km': 25500},
+              'updated_at': '2025-06-01T00:00:00Z',
+              'images': {
+                'normal': ['https://va.example/1.jpg']
+              },
+            }
+          ]
+        }
+      });
+    }));
+    final repo = VehicleHistoryRepository(
+      api: CarApiDevService(client, apiKey: ''),
+      sino: SinoAutoService(client, apiKey: 'sk'),
+      vehicleApi: VehicleApiDevService(client, apiKey: 'vk'),
+    );
+
+    final acc = await repo.getAccidents(cn);
+    expect(acc.records.single.description, 'Choc avant');
+    expect(acc.checked, ['SinoAuto360']);
+
+    final km = await repo.getMileageHistory(cn);
+    expect(km.map((r) => r.mileage), [25500, 18000]);
+    expect(km.map((r) => r.source), ['vehicleapi.dev', 'SinoAuto360']);
+    expect(sinoCalls, 1, reason: 'un seul rapport SinoAuto360 par VIN');
+
+    final photos = await repo.getPhotos(cn);
+    expect(photos.urls, ['https://va.example/1.jpg']);
+  });
+
+  test('VIN non chinois : aucune base d\'accidents consultée', () async {
+    final repo = repoWith(MockClient((req) async => json({})));
+    final acc = await repo.getAccidents(vin);
+    expect(acc.checked, isEmpty);
   });
 
   test('contrôle de vol', () async {

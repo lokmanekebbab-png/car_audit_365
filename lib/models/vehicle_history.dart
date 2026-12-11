@@ -3,15 +3,19 @@ class MileageRecord {
   final int mileage;
   final DateTime date;
 
-  const MileageRecord({required this.mileage, required this.date});
+  /// Base qui a fourni le relevé.
+  final String? source;
+
+  const MileageRecord({required this.mileage, required this.date, this.source});
 
   factory MileageRecord.fromJson(Map<String, dynamic> j) => MileageRecord(
         mileage: (j['mileage'] as num).round(),
         date: DateTime.parse(j['date'] as String),
+        source: j['source'] as String?,
       );
 
   Map<String, dynamic> toJson() =>
-      {'mileage': mileage, 'date': date.toIso8601String()};
+      {'mileage': mileage, 'date': date.toIso8601String(), 'source': source};
 }
 
 /// Résultat du contrôle de vol (registres de police européens).
@@ -60,4 +64,83 @@ class PhotoSet {
       this.exactVehicle = true});
 
   bool get isEmpty => urls.isEmpty;
+}
+
+/// Accident déclaré dans une base en ligne.
+class AccidentRecord {
+  final DateTime? date;
+  final String description;
+  final String? severity;
+  final String? location;
+  final String source;
+
+  const AccidentRecord({
+    this.date,
+    required this.description,
+    this.severity,
+    this.location,
+    required this.source,
+  });
+
+  factory AccidentRecord.fromJson(Map<String, dynamic> j) => AccidentRecord(
+        date: DateTime.tryParse('${j['date'] ?? ''}'),
+        description: j['description'] as String,
+        severity: j['severity'] as String?,
+        location: j['location'] as String?,
+        source: j['source'] as String,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'date': date?.toIso8601String(),
+        'description': description,
+        'severity': severity,
+        'location': location,
+        'source': source,
+      };
+}
+
+/// Rapport d'historique (accidents + kilométrage) d'une source.
+class VehicleHistoryReport {
+  final List<AccidentRecord> accidents;
+  final List<MileageRecord> mileage;
+
+  const VehicleHistoryReport(
+      {this.accidents = const [], this.mileage = const []});
+
+  bool get isEmpty => accidents.isEmpty && mileage.isEmpty;
+
+  factory VehicleHistoryReport.fromJson(Map<String, dynamic> j) =>
+      VehicleHistoryReport(
+        accidents: ((j['accidents'] as List?) ?? const [])
+            .map((e) => AccidentRecord.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        mileage: ((j['mileage'] as List?) ?? const [])
+            .map((e) => MileageRecord.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'accidents': accidents.map((a) => a.toJson()).toList(),
+        'mileage': mileage.map((m) => m.toJson()).toList(),
+      };
+}
+
+/// Annonces ou ventes réelles retrouvées par VIN (vehicleapi.dev).
+class ListingReport {
+  final List<String> photos;
+  final List<MileageRecord> mileage;
+  final List<String> places;
+
+  const ListingReport(
+      {this.photos = const [],
+      this.mileage = const [],
+      this.places = const []});
+}
+
+/// Accidents trouvés, avec les bases effectivement consultées.
+class AccidentsResult {
+  final List<AccidentRecord> records;
+  final List<String> checked;
+
+  const AccidentsResult({this.records = const [], this.checked = const []});
 }

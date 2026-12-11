@@ -40,7 +40,8 @@ jobs:
       # > New repository secret, nom API_NINJAS_KEY. Sans secret, l'app
       # fonctionne avec NHTSA vPIC et le catalogue local.
       # Clé carapi.dev (photos, kilométrage, vol) : secret CARAPI_DEV_KEY.
-      # Secrets facultatifs AUTO_DEV_KEY (auto.dev) et CARSXE_KEY (CarsXE).
+      # Secrets facultatifs AUTO_DEV_KEY (auto.dev), CARSXE_KEY (CarsXE),
+      # SINOAUTO_KEY (SinoAuto360) et VEHICLEAPI_KEY (vehicleapi.dev).
       # Sans secret, la source correspondante est simplement ignorée.
       - name: Build APK
         run: >
@@ -49,6 +50,8 @@ jobs:
           --dart-define=CARAPI_DEV_KEY=${{ secrets.CARAPI_DEV_KEY }}
           --dart-define=AUTO_DEV_KEY=${{ secrets.AUTO_DEV_KEY }}
           --dart-define=CARSXE_KEY=${{ secrets.CARSXE_KEY }}
+          --dart-define=SINOAUTO_KEY=${{ secrets.SINOAUTO_KEY }}
+          --dart-define=VEHICLEAPI_KEY=${{ secrets.VEHICLEAPI_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:

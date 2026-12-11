@@ -6,6 +6,8 @@ import '../api/vehicle/carapi_dev_service.dart';
 import '../api/vehicle/carsxe_service.dart';
 import '../api/vehicle/model_photos_service.dart';
 import '../api/vehicle/nhtsa_recalls_service.dart';
+import '../api/vehicle/sinoauto_service.dart';
+import '../api/vehicle/vehicleapi_dev_service.dart';
 import '../api/vehicle/vehicle_api_client.dart';
 import '../api/vehicle/vehicle_api_config.dart';
 import '../helpers/vin_utils.dart';
@@ -13,9 +15,11 @@ import '../models/vehicle_history.dart';
 import 'vehicle_cache.dart';
 
 /// Historique réel d'un véhicule, à partir de plusieurs bases en ligne :
-///  - photos du véhicule : carapi.dev + auto.dev ;
+///  - photos du véhicule : carapi.dev + auto.dev + vehicleapi.dev ;
 ///  - photos du modèle (secours) : CarsXE, puis Wikimedia Commons ;
-///  - kilométrage et contrôle de vol : carapi.dev ;
+///  - kilométrage : carapi.dev + vehicleapi.dev + SinoAuto360 (VIN chinois) ;
+///  - accidents : SinoAuto360 (VIN chinois) ;
+///  - contrôle de vol : carapi.dev ;
 ///  - rappels constructeur : NHTSA.
 ///
 /// Une source sans clé est ignorée ; une source en panne n'empêche pas les
@@ -27,7 +31,13 @@ class VehicleHistoryRepository {
   final CarsXeService? _carsXe;
   final ModelPhotosService? _wikimedia;
   final NhtsaRecallsService? _recalls;
+  final SinoAutoService? _sino;
+  final VehicleApiDevService? _vehicleApi;
   final VehicleCache _cache;
+
+  // Un même rapport sert à plusieurs écrans : un seul appel par VIN.
+  final Map<String, Future<ListingReport>> _listings = {};
+  final Map<String, Future<VehicleHistoryReport>> _sinoReports = {};
 
   VehicleHistoryRepository({
     required CarApiDevService api,
@@ -35,12 +45,16 @@ class VehicleHistoryRepository {
     CarsXeService? carsXe,
     ModelPhotosService? wikimedia,
     NhtsaRecallsService? recalls,
+    SinoAutoService? sino,
+    VehicleApiDevService? vehicleApi,
     VehicleCache? cache,
   })  : _carApi = api,
         _autoDev = autoDev,
         _carsXe = carsXe,
         _wikimedia = wikimedia,
         _recalls = recalls,
+        _sino = sino,
+        _vehicleApi = vehicleApi,
         _cache = cache ?? VehicleCache();
 
   factory VehicleHistoryRepository.create() {
@@ -51,11 +65,46 @@ class VehicleHistoryRepository {
       carsXe: CarsXeService(client),
       wikimedia: ModelPhotosService(client),
       recalls: NhtsaRecallsService(client),
+      sino: SinoAutoService(client),
+      vehicleApi: VehicleApiDevService(client),
     );
   }
 
-  /// true si la source du kilométrage et du contrôle de vol est configurée.
-  bool get isConfigured => _carApi.isConfigured;
+  bool get _hasVehicleApi => _vehicleApi?.isConfigured ?? false;
+  bool get _hasSino => _sino?.isConfigured ?? false;
+
+  /// true si au moins une source de kilométrage est configurée.
+  bool get isConfigured => _carApi.isConfigured || _hasVehicleApi || _hasSino;
+
+  Future<ListingReport> _listing(String vin) =>
+      _listings[vin] ??= _vehicleApi!.searchVin(vin).catchError((Object e) {
+        _listings.remove(vin);
+        throw e;
+      });
+
+  Future<VehicleHistoryReport> _sinoReport(String vin) =>
+      _sinoReports[vin] ??= _sino!.history(vin).catchError((Object e) {
+        _sinoReports.remove(vin);
+        throw e;
+      });
+
+  /// Interroge plusieurs sources en parallèle. Une source en panne est
+  /// ignorée ; si toutes échouent, la dernière erreur est remontée.
+  static Future<Map<String, T>> _gather<T>(
+      Map<String, Future<T> Function()> sources, String what) async {
+    final out = <String, T>{};
+    ApiException? lastError;
+    await Future.wait(sources.entries.map((e) async {
+      try {
+        out[e.key] = await e.value();
+      } on ApiException catch (err) {
+        log('${e.key} $what: $err', name: 'VehicleHistory');
+        lastError = err;
+      }
+    }));
+    if (out.isEmpty && lastError != null) throw lastError!;
+    return out;
+  }
 
   String _vin(String input) {
     final error = VinUtils.validate(input);
@@ -98,33 +147,22 @@ class VehicleHistoryRepository {
     return _cached<PhotoSet>(
         'photos2::$vin', _decodePhotos, _encodePhotos, (p) => p.isEmpty,
         () async {
-      final sources = <String, Future<List<String>> Function()>{
+      final results = await _gather<List<String>>({
         if (_carApi.isConfigured) 'carapi.dev': () => _carApi.getPhotos(vin),
         if (_autoDev?.isConfigured ?? false)
           'auto.dev': () => _autoDev!.getPhotos(vin),
-      };
-      if (sources.isEmpty) return const PhotoSet();
-
+        if (_hasVehicleApi)
+          'vehicleapi.dev': () async => (await _listing(vin)).photos,
+      }, 'photos');
       final urls = <String>[];
       final used = <String>[];
-      ApiException? lastError;
-      var failures = 0;
-      final results = await Future.wait(sources.entries.map((e) async {
-        try {
-          return MapEntry(e.key, await e.value());
-        } on ApiException catch (err) {
-          log('${e.key} photos: $err', name: 'VehicleHistory');
-          lastError = err;
-          failures++;
-          return MapEntry(e.key, const <String>[]);
-        }
-      }));
-      if (failures == sources.length) throw lastError!;
-      for (final r in results) {
-        final fresh = r.value.where((u) => !urls.contains(u)).toList();
+      for (final name in ['carapi.dev', 'auto.dev', 'vehicleapi.dev']) {
+        final fresh = (results[name] ?? const [])
+            .where((u) => !urls.contains(u))
+            .toList();
         if (fresh.isNotEmpty) {
           urls.addAll(fresh);
-          used.add(r.key);
+          used.add(name);
         }
       }
       return PhotoSet(urls: urls, sources: used);
@@ -166,18 +204,52 @@ class VehicleHistoryRepository {
     });
   }
 
-  /// Relevés du plus récent au plus ancien (carapi.dev).
+  /// Relevés de toutes les sources, du plus récent au plus ancien.
   Future<List<MileageRecord>> getMileageHistory(String input) {
     final vin = _vin(input);
     return _cached<List<MileageRecord>>(
-      'mileage::$vin',
+      'mileage2::$vin',
       (j) => (j as List)
           .map((e) => MileageRecord.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       (v) => v.map((r) => r.toJson()).toList(),
       (v) => v.isEmpty,
-      () => _carApi.getMileageHistory(vin),
+      () async {
+        if (!isConfigured) {
+          throw const ApiException(
+              ApiErrorType.unauthorized, 'Aucune source de kilométrage');
+        }
+        final results = await _gather<List<MileageRecord>>({
+          if (_carApi.isConfigured)
+            'carapi.dev': () => _carApi.getMileageHistory(vin),
+          if (_hasVehicleApi)
+            'vehicleapi.dev': () async => (await _listing(vin)).mileage,
+          if (_hasSino && SinoAutoService.isChinese(vin))
+            'SinoAuto360': () async => (await _sinoReport(vin)).mileage,
+        }, 'kilométrage');
+        final all = <MileageRecord>[];
+        final seen = <String>{};
+        for (final r in results.values.expand((l) => l)) {
+          final day = r.date.toIso8601String().substring(0, 10);
+          if (seen.add('${r.mileage}::$day')) all.add(r);
+        }
+        all.sort((a, b) => b.date.compareTo(a.date));
+        return all;
+      },
     );
+  }
+
+  /// Accidents déclarés. Seule SinoAuto360 (VIN chinois) en publie parmi
+  /// les sources branchées. [AccidentsResult.checked] liste les bases
+  /// réellement consultées.
+  Future<AccidentsResult> getAccidents(String input) async {
+    final vin = _vin(input);
+    if (!(_hasSino && SinoAutoService.isChinese(vin))) {
+      return const AccidentsResult();
+    }
+    final report = await _sinoReport(vin);
+    return AccidentsResult(
+        records: report.accidents, checked: const ['SinoAuto360']);
   }
 
   Future<StolenCheck> getStolenCheck(String input) {

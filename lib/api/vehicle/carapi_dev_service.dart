@@ -58,7 +58,8 @@ class CarApiDevService {
         final km = e['mileage'];
         final date = DateTime.tryParse('${e['createdAt']}');
         if (km is num && date != null) {
-          records.add(MileageRecord(mileage: km.round(), date: date));
+          records.add(MileageRecord(
+              mileage: km.round(), date: date, source: 'carapi.dev'));
         }
       }
       records.sort((a, b) => b.date.compareTo(a.date));
