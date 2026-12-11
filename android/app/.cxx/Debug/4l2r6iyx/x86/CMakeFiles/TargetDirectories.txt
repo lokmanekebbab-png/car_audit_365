@@ -1,0 +1,2 @@
+D:/Projects/0_NextItStep/car_audit_365/android/app/.cxx/Debug/4l2r6iyx/x86/CMakeFiles/edit_cache.dir
+D:/Projects/0_NextItStep/car_audit_365/android/app/.cxx/Debug/4l2r6iyx/x86/CMakeFiles/rebuild_cache.dir

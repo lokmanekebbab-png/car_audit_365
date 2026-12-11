@@ -1,0 +1,2 @@
+D:/Projects/0_NextItStep/car_audit_365/android/app/.cxx/RelWithDebInfo/f413n31m/armeabi-v7a/CMakeFiles/edit_cache.dir
+D:/Projects/0_NextItStep/car_audit_365/android/app/.cxx/RelWithDebInfo/f413n31m/armeabi-v7a/CMakeFiles/rebuild_cache.dir
