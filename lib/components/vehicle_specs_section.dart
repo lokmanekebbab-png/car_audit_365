@@ -87,6 +87,7 @@ class VehicleSpecsSection extends ConsumerWidget {
   }
 
   static String _sourceLabel(Set<DataSource> s) => [
+        if (s.contains(DataSource.carApiDev)) 'carapi.dev',
         if (s.contains(DataSource.nhtsaVpic)) 'NHTSA vPIC',
         if (s.contains(DataSource.apiNinjas)) 'API Ninjas',
         if (s.contains(DataSource.localWmi)) 'analyse du VIN',

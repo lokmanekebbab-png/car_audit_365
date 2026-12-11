@@ -58,7 +58,7 @@ class VehicleModelName {
 }
 
 /// Origine d'une information décodée.
-enum DataSource { nhtsaVpic, apiNinjas, localWmi }
+enum DataSource { nhtsaVpic, apiNinjas, localWmi, carApiDev }
 
 /// Résultat du décodage d'un numéro VIN.
 class VinDecodeResult {
@@ -143,6 +143,31 @@ class VinDecodeResult {
       sources: {DataSource.nhtsaVpic},
     );
   }
+
+  /// Copie sans année ni avertissement : utilisé pour les VIN non
+  /// nord-américains, que vPIC décode mal (année sur le mauvais cycle de
+  /// 30 ans, messages d'erreur propres aux normes américaines).
+  VinDecodeResult withoutYearAndWarning() => VinDecodeResult(
+        vin: vin,
+        make: make,
+        model: model,
+        manufacturer: manufacturer,
+        bodyClass: bodyClass,
+        vehicleType: vehicleType,
+        fuelType: fuelType,
+        displacementL: displacementL,
+        cylinders: cylinders,
+        horsepower: horsepower,
+        engineModel: engineModel,
+        transmission: transmission,
+        driveType: driveType,
+        doors: doors,
+        trim: trim,
+        series: series,
+        plantCountry: plantCountry,
+        plantCity: plantCity,
+        sources: sources,
+      );
 
   /// true si l'on connaît au moins la marque.
   bool get isIdentified => make != null && make!.isNotEmpty;

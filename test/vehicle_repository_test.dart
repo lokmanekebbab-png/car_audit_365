@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:caraudit/api/vehicle/api_exception.dart';
 import 'package:caraudit/api/vehicle/api_ninjas_service.dart';
+import 'package:caraudit/api/vehicle/carapi_dev_service.dart';
 import 'package:caraudit/api/vehicle/nhtsa_vpic_service.dart';
 import 'package:caraudit/api/vehicle/vehicle_api_client.dart';
 import 'package:caraudit/models/vehicle_catalog.dart';
@@ -57,8 +58,61 @@ void main() {
     expect(r.make, 'Renault');
     expect(r.model, isNull); // "" de l'API = inconnu
     expect(r.fuelType, 'Diesel');
-    expect(r.warning, contains('Check Digit'));
+    // VIN européen : messages vPIC (normes US) écartés, année estimée
+    // sur le cycle le plus récent (J = 2018, pas 1988).
+    expect(r.modelYear, 2018);
+    expect(r.warning, contains('estimée'));
     expect(r.sources, {DataSource.nhtsaVpic, DataSource.localWmi});
+  });
+
+  test('VIN européen : carapi.dev donne le modèle et la bonne année',
+      () async {
+    final client = VehicleApiClient(httpClient: MockClient((req) async {
+      if (req.url.host == 'api.carapi.dev') {
+        expect(req.url.path, '/v1/vin-decode/VF3LPHNSRKS245059');
+        return http.Response(
+          jsonEncode({
+            'vin': 'VF3LPHNSRKS245059',
+            'specifications': {
+              'make': 'Peugeot',
+              'model': '308',
+              'fuel': 'petrol',
+              'transmission': 'automatic',
+              'enginePower': 96,
+              'enginePowerUnit': 'kW',
+              'bodyStyle': 'HATCHBACK',
+              'registrationDate': '2019-07-31',
+            },
+            'manufacturer': {'name': 'Automobiles Peugeot', 'country': 'France'},
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return vpic([
+        {
+          'VIN': 'VF3LPHNSRKS245059',
+          'Make': 'PEUGEOT',
+          'Model': '',
+          'ModelYear': '1989',
+          'ErrorCode': '1',
+          'ErrorText': '1 - Check Digit (9th position) does not calculate properly',
+        }
+      ]);
+    }));
+    final repo = VehicleRepository(
+      vpic: NhtsaVpicService(client),
+      ninjas: ApiNinjasService(client),
+      carApi: CarApiDevService(client, apiKey: 'test'),
+    );
+
+    final r = await repo.decodeVin('VF3LPHNSRKS245059');
+    expect(r.make, 'Peugeot');
+    expect(r.model, '308');
+    expect(r.modelYear, 2019);
+    expect(r.horsepower, 131);
+    expect(r.warning, isNull);
+    expect(r.displayName, 'Peugeot 308 2019');
   });
 
   test('sans réseau : renvoie l\'analyse locale', () async {

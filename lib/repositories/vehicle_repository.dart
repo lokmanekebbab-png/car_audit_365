@@ -2,6 +2,7 @@ import 'dart:developer';
 
 import '../api/vehicle/api_exception.dart';
 import '../api/vehicle/api_ninjas_service.dart';
+import '../api/vehicle/carapi_dev_service.dart';
 import '../api/vehicle/nhtsa_vpic_service.dart';
 import '../api/vehicle/vehicle_api_client.dart';
 import '../api/vehicle/vehicle_api_config.dart';
@@ -21,14 +22,17 @@ import 'vehicle_cache.dart';
 class VehicleRepository {
   final NhtsaVpicService _vpic;
   final ApiNinjasService _ninjas;
+  final CarApiDevService? _carApi;
   final VehicleCache _cache;
 
   VehicleRepository({
     required NhtsaVpicService vpic,
     required ApiNinjasService ninjas,
+    CarApiDevService? carApi,
     VehicleCache? cache,
   })  : _vpic = vpic,
         _ninjas = ninjas,
+        _carApi = carApi,
         _cache = cache ?? VehicleCache();
 
   factory VehicleRepository.create() {
@@ -36,6 +40,7 @@ class VehicleRepository {
     return VehicleRepository(
       vpic: NhtsaVpicService(client),
       ninjas: ApiNinjasService(client),
+      carApi: CarApiDevService(client),
     );
   }
 
@@ -160,8 +165,8 @@ class VehicleRepository {
   }
 
   static List<VehicleModelName> _decodeModels(dynamic json) => (json as List)
-      .map((e) =>
-          VehicleModelName.fromJson(Map<String, dynamic>.from(e as Map)))
+      .map(
+          (e) => VehicleModelName.fromJson(Map<String, dynamic>.from(e as Map)))
       .toList();
 
   // ---------------------------------------------------------------------------
@@ -176,22 +181,41 @@ class VehicleRepository {
       throw ApiException(ApiErrorType.invalidInput, error);
     }
     final vin = VinUtils.normalize(input);
-    final key = 'vin::$vin';
+    final key = 'vin2::$vin'; // v2 : années européennes corrigées
 
     final cached =
         await _cache.read(key, VehicleApiConfig.vinCacheTtl, _decodeVinJson);
     if (cached != null) return cached;
 
     final offline = VinUtils.decodeOffline(vin);
-    try {
-      final remote = await _vpic.decodeVin(vin);
-      final merged = remote.mergeWith(offline);
-      if (merged.isIdentified) {
-        await _cache.write(key, merged.toJson());
+    final northAmerican = VinUtils.isNorthAmerican(vin);
+
+    // carapi.dev : couvre bien les véhicules européens (modèle, année).
+    VinDecodeResult? carApi;
+    final api = _carApi;
+    if (api != null && api.isConfigured) {
+      try {
+        carApi = await api.decodeVin(vin);
+      } on ApiException catch (e) {
+        log('carapi.dev decode: $e', name: 'VehicleRepository');
       }
-      return merged;
+    }
+
+    VinDecodeResult? vpic;
+    ApiException? vpicError;
+    try {
+      vpic = await _vpic.decodeVin(vin);
+      // Hors Amérique du Nord, l'année de vPIC peut tomber sur le mauvais
+      // cycle de 30 ans (ex. 1989 au lieu de 2019) et ses messages
+      // d'erreur ne concernent que les normes américaines.
+      if (!northAmerican) vpic = vpic.withoutYearAndWarning();
     } on ApiException catch (e) {
       log('vPIC decode: $e', name: 'VehicleRepository');
+      vpicError = e;
+    }
+
+    if (carApi == null && vpic == null) {
+      final e = vpicError!;
       if (offline.isIdentified &&
           (e.type == ApiErrorType.noConnection ||
               e.type == ApiErrorType.timeout ||
@@ -205,8 +229,31 @@ class VehicleRepository {
           sources: offline.sources,
         );
       }
-      rethrow;
+      throw e;
     }
+
+    var merged = carApi ?? vpic!;
+    if (carApi != null && vpic != null) merged = carApi.mergeWith(vpic);
+    merged = merged.mergeWith(offline);
+
+    // Dernier recours pour l'année : 10e caractère, cycle le plus récent.
+    if (merged.modelYear == null) {
+      final estimate = VinUtils.probableModelYear(vin);
+      if (estimate != null) {
+        merged = VinDecodeResult(
+          vin: vin,
+          modelYear: estimate,
+          warning: northAmerican
+              ? null
+              : 'Année estimée d\'après le numéro de châssis (à confirmer)',
+        ).mergeWith(merged);
+      }
+    }
+
+    if (merged.isIdentified) {
+      await _cache.write(key, merged.toJson());
+    }
+    return merged;
   }
 
   static VinDecodeResult _decodeVinJson(dynamic json) =>
