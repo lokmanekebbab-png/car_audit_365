@@ -8,6 +8,8 @@ import 'package:caraudit/providers/verify_car_provider.dart';
 import 'package:caraudit/ui/car/view_car_screen.dart';
 import 'package:caraudit/ui/verify_car/verify_car_form.dart';
 import 'package:caraudit/ui/verify_car/verify_car_images_form.dart';
+import 'package:caraudit/components/vehicle_specs_section.dart';
+import 'package:caraudit/constants/dimens.dart';
 import 'package:flutter/material.dart';
 import 'package:riverpod_context/riverpod_context.dart';
 
@@ -70,6 +72,8 @@ class DMainScreen extends StatelessWidget {
               "Paint": car.paint,
             },
           ),
+          VehicleSpecsSection(vin: car.vinNumber),
+          SPACE_BIG,
         ],
       ),
     );

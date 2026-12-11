@@ -4,37 +4,37 @@ import 'package:caraudit/components/custom_drop_down.dart';
 import 'package:caraudit/components/menu_selector.dart';
 import 'package:caraudit/constants/colors.dart';
 import 'package:caraudit/constants/dimens.dart';
+import 'package:caraudit/models/vehicle_catalog.dart';
+import 'package:caraudit/providers/vehicle_catalog_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class CarBasicsFragment extends StatefulWidget {
+/// Étape 1 de l'ajout d'une voiture : marque, modèle, moteur, année.
+///
+/// Marques et modèles viennent du catalogue véhicules (catalogue local
+/// + API Ninjas + NHTSA vPIC, voir VehicleRepository). Les moteurs viennent
+/// des fiches API Ninjas premium si disponibles, sinon de [carModels].
+class CarBasicsFragment extends ConsumerStatefulWidget {
   const CarBasicsFragment({super.key});
 
   @override
-  State<CarBasicsFragment> createState() => _CarBasicsFragmentState();
+  ConsumerState<CarBasicsFragment> createState() => _CarBasicsFragmentState();
 }
 
-class _CarBasicsFragmentState extends State<CarBasicsFragment>
+class _CarBasicsFragmentState extends ConsumerState<CarBasicsFragment>
     with AutomaticKeepAliveClientMixin {
-  late String selectedManufacturer;
+  static const String _unknownEngine = 'Non précisé';
 
-  late String selectedModel;
-
-  late String selectedEngine;
-
-  late String selectedYear;
-
-  @override
-  void initState() {
-    selectedManufacturer = carModels.keys.first;
-    selectedModel = carModels[selectedManufacturer]!.keys.first;
-    selectedEngine = carModels[selectedManufacturer]![selectedModel]!.first;
-    selectedYear = "2000";
-    super.initState();
-  }
+  String? selectedManufacturer;
+  String? selectedModel;
+  String selectedEngine = _unknownEngine;
+  String selectedYear = DateTime.now().year.toString();
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final makesAsync = ref.watch(vehicleMakesProvider);
+
     return SingleChildScrollView(
       child: Column(
         children: [
@@ -58,60 +58,17 @@ class _CarBasicsFragmentState extends State<CarBasicsFragment>
                     ),
                   ),
                   SPACE_BIG,
-                  CustomDropDown(
-                    label: "Your car manufacturer",
-                    initialValue: selectedManufacturer,
-                    options: carModels.keys.map((e) => Option(e, e)).toList(),
-                    onSelected: (chosen) {
-                      if (chosen != null) {
-                        setState(() {
-                          log(chosen.toString(), name: "manufacturer");
-                          selectedManufacturer = chosen;
-                          selectedModel =
-                              carModels[selectedManufacturer]!.keys.first;
-                          selectedEngine =
-                              carModels[selectedManufacturer]![selectedModel]!
-                                  .first;
-                        });
-                      }
-                    },
+                  makesAsync.when(
+                    loading: () =>
+                        const _LoadingField(label: "Your car manufacturer"),
+                    error: (e, _) => _ErrorField(
+                      label: "Your car manufacturer",
+                      onRetry: () => ref.invalidate(vehicleMakesProvider),
+                    ),
+                    data: (makes) => _buildMakeDropDown(makes),
                   ),
                   SPACE_SMALL,
-                  CustomDropDown(
-                    label: "Your car model",
-                    initialValue: selectedModel,
-                    options: carModels[selectedManufacturer]!
-                        .keys
-                        .map((e) => Option(e, e))
-                        .toList(),
-                    onSelected: (chosen) {
-                      if (chosen != null) {
-                        setState(() {
-                          log(chosen.toString(), name: "model");
-                          selectedModel = chosen;
-                          selectedEngine =
-                              carModels[selectedManufacturer]![selectedModel]!
-                                  .first;
-                        });
-                      }
-                    },
-                  ),
-                  SPACE_SMALL,
-                  CustomDropDown(
-                    label: "Your car engine",
-                    initialValue: selectedEngine,
-                    options: carModels[selectedManufacturer]![selectedModel]!
-                        .map((e) => Option(e, e))
-                        .toList(),
-                    onSelected: (chosen) {
-                      if (chosen != null) {
-                        setState(() {
-                          log(chosen.toString(), name: "engine");
-                          selectedEngine = chosen;
-                        });
-                      }
-                    },
-                  ),
+                  if (selectedManufacturer != null) _buildModelSection(),
                   SPACE_SMALL,
                   CustomDropDown(
                     label: "Your car year",
@@ -139,10 +96,183 @@ class _CarBasicsFragmentState extends State<CarBasicsFragment>
     );
   }
 
+  Widget _buildMakeDropDown(List<VehicleMake> makes) {
+    if (makes.isEmpty) {
+      return _ErrorField(
+        label: "Your car manufacturer",
+        onRetry: () => ref.invalidate(vehicleMakesProvider),
+      );
+    }
+    final current = selectedManufacturer ?? makes.first.name;
+    if (selectedManufacturer == null) {
+      // Première construction : on retient la marque affichée par défaut.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && selectedManufacturer == null) {
+          setState(() => selectedManufacturer = current);
+        }
+      });
+    }
+    return CustomDropDown(
+      label: "Your car manufacturer",
+      initialValue: current,
+      options: makes.map((m) => Option(m.name, m.name)).toList(),
+      onSelected: (chosen) {
+        if (chosen != null && chosen != selectedManufacturer) {
+          setState(() {
+            log(chosen.toString(), name: "manufacturer");
+            selectedManufacturer = chosen;
+            selectedModel = null;
+            selectedEngine = _unknownEngine;
+          });
+        }
+      },
+    );
+  }
+
+  Widget _buildModelSection() {
+    final make = selectedManufacturer!;
+    final modelsAsync = ref.watch(vehicleModelsProvider(ModelsQuery(make)));
+
+    return modelsAsync.when(
+      loading: () => const _LoadingField(label: "Your car model"),
+      error: (e, _) => _ErrorField(
+        label: "Your car model",
+        onRetry: () => ref.invalidate(vehicleModelsProvider(ModelsQuery(make))),
+      ),
+      data: (models) {
+        final names = models.map((m) => m.name).toList();
+        if (names.isEmpty) names.add('Autre');
+        final model =
+            (selectedModel != null && names.contains(selectedModel))
+                ? selectedModel!
+                : names.first;
+        return Column(
+          children: [
+            CustomDropDown(
+              label: "Your car model",
+              initialValue: model,
+              options: names.map((n) => Option(n, n)).toList(),
+              onSelected: (chosen) {
+                if (chosen != null) {
+                  setState(() {
+                    log(chosen.toString(), name: "model");
+                    selectedModel = chosen;
+                    selectedEngine = _unknownEngine;
+                  });
+                }
+              },
+            ),
+            SPACE_SMALL,
+            _buildEngineDropDown(make, model),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildEngineDropDown(String make, String model) {
+    final specsAsync = ref.watch(carSpecificationsProvider(SpecsQuery(make,
+        model: model, year: int.tryParse(selectedYear))));
+    final fromApi = specsAsync.valueOrNull
+            ?.map((s) => s.engine ?? s.name)
+            .whereType<String>()
+            .toSet()
+            .toList() ??
+        const <String>[];
+    final fromLocal = carModels[make]?[model] ?? const <String>[];
+    final engines = <String>{...fromApi, ...fromLocal, _unknownEngine}.toList();
+    final engine =
+        engines.contains(selectedEngine) ? selectedEngine : engines.first;
+
+    return CustomDropDown(
+      label: "Your car engine",
+      initialValue: engine,
+      options: engines.map((e) => Option(e, e)).toList(),
+      onSelected: (chosen) {
+        if (chosen != null) {
+          setState(() {
+            log(chosen.toString(), name: "engine");
+            selectedEngine = chosen;
+          });
+        }
+      },
+    );
+  }
+
   @override
   bool get wantKeepAlive => true;
 }
 
+class _LoadingField extends StatelessWidget {
+  final String label;
+  const _LoadingField({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
+          child: Text(label,
+              style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.black,
+                  fontWeight: FontWeight.w500)),
+        ),
+        Container(
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: kBorderColor),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          alignment: Alignment.center,
+          child: const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ErrorField extends StatelessWidget {
+  final String label;
+  final VoidCallback onRetry;
+  const _ErrorField({required this.label, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
+          child: Text(label,
+              style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.black,
+                  fontWeight: FontWeight.w500)),
+        ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text('Liste indisponible.',
+                  style: TextStyle(color: kRedColor)),
+            ),
+            TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Motorisations connues, utilisées pour proposer des moteurs quand l'API
+/// ne fournit pas de fiche technique (API Ninjas premium non configurée).
 Map<String, Map<String, List<String>>> carModels = {
   'Toyota': {
     'Camry': ['2.5L Inline-4', '3.5L V6'],

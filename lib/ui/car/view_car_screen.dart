@@ -6,6 +6,7 @@ import 'package:caraudit/models/car_model.dart';
 import 'package:caraudit/ui/car/details/car_details_screen.dart';
 import 'package:caraudit/ui/car/details/d_main_screen.dart';
 import 'package:caraudit/ui/car/gallery_screen.dart';
+import 'package:caraudit/components/vehicle_specs_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -144,6 +145,8 @@ class _AssetDetailsScreenState extends ConsumerState<ViewCarScreen> {
               "Paint": car.paint,
             },
           ),
+          VehicleSpecsSection(vin: car.vinNumber),
+          SPACE_BIG,
         ],
       ),
     );

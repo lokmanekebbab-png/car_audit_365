@@ -1,16 +1,17 @@
-import 'dart:math';
-
+import 'package:caraudit/api/vehicle/api_exception.dart';
 import 'package:caraudit/components/custom_button.dart';
 import 'package:caraudit/components/sheet_header_widget.dart';
 import 'package:caraudit/components/text_field.dart';
 import 'package:caraudit/constants/colors.dart';
 import 'package:caraudit/constants/dimens.dart';
 import 'package:caraudit/constants/formatters.dart';
+import 'package:caraudit/helpers/dz_plate.dart';
 import 'package:caraudit/helpers/navigator.dart';
 import 'package:caraudit/helpers/sheeter.dart';
 import 'package:caraudit/models/car_model.dart';
+import 'package:caraudit/helpers/vin_utils.dart';
 import 'package:caraudit/providers/search_car_provider.dart';
-import 'package:caraudit/static/cars_data.dart';
+import 'package:caraudit/providers/vehicle_catalog_provider.dart';
 import 'package:caraudit/ui/car/view_car_screen.dart';
 import 'package:caraudit/ui/verify_car/verify_car_form.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ class SearchSheet extends ConsumerStatefulWidget {
 
 class _SearchSheetState extends ConsumerState<SearchSheet> {
   final _formKey = GlobalKey<FormState>();
+  bool _searching = false;
 
   @override
   Widget build(BuildContext context) {
@@ -80,12 +82,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                         controller: ref
                             .read(searchCarProvider.notifier)
                             .plateIdentifierCtr,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Field cannot be empty';
-                          }
-                          return null;
-                        },
+                        validator: DzPlate.validateSerial,
                         trailing: const InfoButton(),
                       ),
                     ),
@@ -99,12 +96,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                         controller:
                             ref.read(searchCarProvider.notifier).plateYearCtr,
                         formatters: [Formatters.digitsOnly],
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Field cannot be empty';
-                          }
-                          return null;
-                        },
+                        validator: DzPlate.validateCategoryYear,
                         trailing: const InfoButton(),
                       ),
                     ),
@@ -119,12 +111,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                             .read(searchCarProvider.notifier)
                             .plateDistrictCtr,
                         formatters: [Formatters.digitsOnly],
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Field cannot be empty';
-                          }
-                          return null;
-                        },
+                        validator: DzPlate.validateWilaya,
                         trailing: const InfoButton(),
                       ),
                     ),
@@ -132,44 +119,25 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                 )
               : CustomTextField(
                   hideLabel: true,
-                  hint: 'WA552663AW55',
+                  hint: 'VF15R440AJD183459',
                   controller:
                       ref.watch(searchCarProvider.notifier).vinNumberCtr,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Field cannot be empty';
-                    }
-                    return null;
-                  },
+                  validator: VinUtils.validate,
                   trailing: const InfoButton(),
                 ),
           SPACE_HUGE,
           CustomButton.filled(
-            text: "Search",
-            onPressed: () {
-              if (_formKey.currentState!.validate()) {
-                ref.read(searchCarProvider.notifier).setPlateNumber();
-                ref.read(searchCarProvider.notifier).setVinNumber();
-                if (checkSunny()) {
-                  ref.read(searchCarProvider.notifier).resetFormControllers();
-                  AppNavigator.fadeInPushReplacement(
-                      context, ViewCarScreen(car: sunnyCar));
-                } else {
-                  bool randomBool = Random().nextBool();
-                  if (randomBool) {
-                    Sheeter.showCupertinoSheet(
-                        context,
-                        Container(
-                          child: _buildNotFound(),
-                        ));
-                  } else {
-                    ref.read(searchCarProvider.notifier).resetFormControllers();
-                    AppNavigator.fadeInPushReplacement(
-                        context, ViewCarScreen(car: getCars(2).last));
-                  }
-                }
-              }
-            },
+            text: _searching ? "" : "Search",
+            enabled: !_searching,
+            onPressed: _onSearch,
+            child: _searching
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
+                  )
+                : null,
           ),
           SPACE_NORMAL,
         ],
@@ -177,55 +145,103 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     );
   }
 
-  _buildNotFound() {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: SvgPicture.asset(
-            'assets/icons/ic_not_found.svg',
-          ),
-        ),
-        const Text(
-          "CAR NOT FOUND",
-          style: TextStyle(
-              color: Colors.black, fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        const Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Text(
-            "We didn't find any car matching the plate number that you entered",
-            textAlign: TextAlign.center,
-            style: TextStyle(color: kSecondaryGrey),
-          ),
-        ),
-        CustomButton.filled(
-          text: "Search again",
-          onPressed: () {
-            ref.read(searchCarProvider.notifier).resetFormControllers();
-            AppNavigator.fadeInPushReplacement(
-                context, ViewCarScreen(car: getCars(1).first));
-          },
-        ),
-      ],
-    );
+  Future<void> _onSearch() async {
+    if (!_formKey.currentState!.validate()) return;
+    final notifier = ref.read(searchCarProvider.notifier);
+    final usePlate = ref.read(searchCarProvider).usePlate;
+    notifier.setPlateNumber();
+    notifier.setVinNumber();
+
+    // 1. Véhicules déjà connus de CarAudit365 (historique complet).
+    final known = _findKnownCar(usePlate);
+    if (known != null) {
+      notifier.resetFormControllers();
+      AppNavigator.fadeInPushReplacement(context, ViewCarScreen(car: known));
+      return;
+    }
+
+    // 2. Plaque inconnue : aucune base publique des immatriculations
+    //    algériennes n'existe, la recherche s'arrête ici.
+    if (usePlate) {
+      _showNotFound(
+          "We didn't find any car matching the plate number that you entered");
+      return;
+    }
+
+    // 3. VIN inconnu : identification du véhicule via les API.
+    setState(() => _searching = true);
+    try {
+      final vin = VinUtils.normalize(notifier.vinNumberCtr.text);
+      final result =
+          await ref.read(vehicleRepositoryProvider).decodeVin(vin);
+      if (!mounted) return;
+      if (!result.isIdentified) {
+        _showNotFound("Ce VIN n'est reconnu par aucune base constructeur.");
+        return;
+      }
+      notifier.resetFormControllers();
+      AppNavigator.fadeInPushReplacement(
+          context, ViewCarScreen(car: Car.fromVinDecode(result)));
+    } on ApiException catch (e) {
+      if (mounted) _showNotFound(e.userMessage);
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
   }
 
-  bool checkSunny() {
-    if (ref.read(searchCarProvider).plateNumber == "01750-108-25") {
-      print('found sunny by plate number');
-      return true;
+  Car? _findKnownCar(bool usePlate) {
+    final notifier = ref.read(searchCarProvider.notifier);
+    if (usePlate) {
+      final plate = DzPlate.fromParts(
+        serial: notifier.plateIdentifierCtr.text,
+        categoryAndYear: notifier.plateYearCtr.text,
+        wilaya: notifier.plateDistrictCtr.text,
+      );
+      if (plate == null) return null;
+      return getMyCars()
+          .where((c) => c.plateNumber == plate.formatted)
+          .firstOrNull;
     }
-    var vin = ref.read(searchCarProvider).vinNumber;
-    vin = vin?.toUpperCase();
+    final vin = VinUtils.normalize(notifier.vinNumberCtr.text);
+    return getMyCars()
+        .where((c) => c.vinNumber.isNotEmpty && c.vinNumber == vin)
+        .firstOrNull;
+  }
 
-    if (vin == "KNMC4C2HM8P680495") {
-      print('found sunny by vin number');
-      return true;
-    }
+  void _showNotFound(String message) {
+    Sheeter.showCupertinoSheet(context, _buildNotFound(message));
+  }
 
-    print('sunny not found');
-    return false;
+  Widget _buildNotFound(String message) {
+    return Builder(builder: (sheetContext) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: SvgPicture.asset(
+              'assets/icons/ic_not_found.svg',
+            ),
+          ),
+          const Text(
+            "CAR NOT FOUND",
+            style: TextStyle(
+                color: Colors.black, fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: kSecondaryGrey),
+            ),
+          ),
+          CustomButton.filled(
+            text: "Search again",
+            onPressed: () => AppNavigator.pop(sheetContext),
+          ),
+        ],
+      );
+    });
   }
 }
 
