@@ -4,6 +4,7 @@ import '../api/vehicle/api_exception.dart';
 import '../api/vehicle/api_ninjas_service.dart';
 import '../api/vehicle/auto_dev_service.dart';
 import '../api/vehicle/carapi_dev_service.dart';
+import '../api/vehicle/cardog_service.dart';
 import '../api/vehicle/carsxe_service.dart';
 import '../api/vehicle/sinoauto_service.dart';
 import '../api/vehicle/nhtsa_vpic_service.dart';
@@ -29,6 +30,7 @@ class VehicleRepository {
   final CarsXeService? _carsXe;
   final AutoDevService? _autoDev;
   final SinoAutoService? _sino;
+  final CardogService? _cardog;
   final VehicleCache _cache;
 
   VehicleRepository({
@@ -38,6 +40,7 @@ class VehicleRepository {
     CarsXeService? carsXe,
     AutoDevService? autoDev,
     SinoAutoService? sino,
+    CardogService? cardog,
     VehicleCache? cache,
   })  : _vpic = vpic,
         _ninjas = ninjas,
@@ -45,6 +48,7 @@ class VehicleRepository {
         _carsXe = carsXe,
         _autoDev = autoDev,
         _sino = sino,
+        _cardog = cardog,
         _cache = cache ?? VehicleCache();
 
   factory VehicleRepository.create() {
@@ -56,6 +60,7 @@ class VehicleRepository {
       carsXe: CarsXeService(client),
       autoDev: AutoDevService(client),
       sino: SinoAutoService(client),
+      cardog: CardogService(client),
     );
   }
 
@@ -217,6 +222,10 @@ class VehicleRepository {
       'SinoAuto360':
           ((_sino?.isConfigured ?? false) && SinoAutoService.isChinese(vin))
               ? () => _sino!.decodeVin(vin)
+              : null,
+      'Cardog':
+          ((_cardog?.isConfigured ?? false) && SinoAutoService.isChinese(vin))
+              ? () => _cardog!.decodeVin(vin)
               : null,
       'carapi.dev': (_carApi?.isConfigured ?? false)
           ? () => _carApi!.decodeVin(vin)

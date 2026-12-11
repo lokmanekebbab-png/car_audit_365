@@ -52,6 +52,7 @@ jobs:
           --dart-define=CARSXE_KEY=${{ secrets.CARSXE_KEY }}
           --dart-define=SINOAUTO_KEY=${{ secrets.SINOAUTO_KEY }}
           --dart-define=VEHICLEAPI_KEY=${{ secrets.VEHICLEAPI_KEY }}
+          --dart-define=CARDOG_KEY=${{ secrets.CARDOG_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:caraudit/api/vehicle/api_exception.dart';
 import 'package:caraudit/api/vehicle/api_ninjas_service.dart';
 import 'package:caraudit/api/vehicle/carapi_dev_service.dart';
+import 'package:caraudit/api/vehicle/cardog_service.dart';
 import 'package:caraudit/api/vehicle/nhtsa_vpic_service.dart';
 import 'package:caraudit/api/vehicle/vehicle_api_client.dart';
 import 'package:caraudit/models/vehicle_catalog.dart';
@@ -198,5 +199,38 @@ void main() {
 
     await repo.getModels('Dacia');
     expect(calls, 1, reason: 'le second appel doit venir du cache');
+  });
+
+  test('VIN chinois : Cardog donne marque, modèle et année', () async {
+    const cn = 'LGXCE4CB1R2065480';
+    final client = VehicleApiClient(httpClient: MockClient((req) async {
+      if (req.url.host == 'api.cardog.app') {
+        expect(req.url.path, '/v2/vin/$cn');
+        expect(req.headers['x-api-key'], 'cd');
+        return http.Response(
+          jsonEncode({
+            'vin': cn,
+            'valid': true,
+            'year': 2024,
+            'make': 'BYD',
+            'model': 'Seal',
+            'specHighlights': {'driveType': 'RWD'},
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return vpic([
+        {'VIN': cn, 'Make': '', 'Model': '', 'ErrorCode': '0'}
+      ]);
+    }));
+    final repo = VehicleRepository(
+      vpic: NhtsaVpicService(client),
+      ninjas: ApiNinjasService(client),
+      cardog: CardogService(client, apiKey: 'cd'),
+    );
+    final r = await repo.decodeVin(cn);
+    expect(r.displayName, 'BYD Seal 2024');
+    expect(r.driveType, 'RWD');
   });
 }

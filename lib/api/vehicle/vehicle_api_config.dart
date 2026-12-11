@@ -91,6 +91,14 @@ class VehicleApiConfig {
       String.fromEnvironment('VEHICLEAPI_KEY', defaultValue: '');
 
   // ---------------------------------------------------------------------------
+  // Cardog — décodage VIN, notamment marques chinoises
+  // https://cardog.app/docs  —  --dart-define=CARDOG_KEY=xxxxxxxx
+  // ---------------------------------------------------------------------------
+  static const String cardogBaseUrl = 'https://api.cardog.app';
+  static const String cardogKey =
+      String.fromEnvironment('CARDOG_KEY', defaultValue: '');
+
+  // ---------------------------------------------------------------------------
   // NHTSA Recalls — rappels constructeur (marché US), gratuit, sans clé
   // ---------------------------------------------------------------------------
   static const String nhtsaRecallsUrl =
