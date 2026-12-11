@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:caraudit/models/vehicle_catalog.dart';
 import 'package:caraudit/static/cars_data.dart';
 
 class Car {
@@ -43,6 +44,30 @@ class Car {
       this.abs = "Yes",
       this.sunroof = "No",
       this.airbags = 10});
+
+  /// Véhicule construit à partir d'un VIN décodé par les API externes.
+  /// Il n'a pas encore d'historique dans CarAudit365 : statut « Not Verified »,
+  /// kilométrage, plaque et couleur vides.
+  factory Car.fromVinDecode(VinDecodeResult r) => Car(
+        name: r.displayName.isNotEmpty ? r.displayName : 'Véhicule inconnu',
+        vinNumber: r.vin,
+        image: '',
+        status: 'Not Verified',
+        verified: false,
+        plateNumber: '',
+        fuelType: r.fuelType ?? '',
+        transmissionType: r.transmission ?? '',
+        motor: r.engineLabel ?? r.engineModel ?? '',
+        power: r.horsepower != null ? '${r.horsepower} ch' : '',
+        dateOfProduction: r.modelYear?.toString() ?? '',
+        mileage: '',
+        paint: '',
+        engineName: r.engineModel ?? '',
+        trim: r.trim ?? r.series ?? r.bodyClass ?? '',
+        abs: '',
+        sunroof: '',
+        airbags: 0,
+      );
 }
 
 List<Car> getCars(int number) {
