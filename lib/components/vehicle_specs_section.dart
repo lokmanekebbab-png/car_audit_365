@@ -65,9 +65,8 @@ class VehicleSpecsSection extends ConsumerWidget {
           'Transmission aux roues': r.driveType,
           'Portes': r.doors?.toString(),
           'Version': r.trim ?? r.series,
-          'Origine': [r.plantCity, r.plantCountry]
-              .whereType<String>()
-              .join(', '),
+          'Origine':
+              [r.plantCity, r.plantCountry].whereType<String>().join(', '),
         }),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -88,6 +87,8 @@ class VehicleSpecsSection extends ConsumerWidget {
 
   static String _sourceLabel(Set<DataSource> s) => [
         if (s.contains(DataSource.carApiDev)) 'carapi.dev',
+        if (s.contains(DataSource.carsXe)) 'CarsXE',
+        if (s.contains(DataSource.autoDev)) 'auto.dev',
         if (s.contains(DataSource.nhtsaVpic)) 'NHTSA vPIC',
         if (s.contains(DataSource.apiNinjas)) 'API Ninjas',
         if (s.contains(DataSource.localWmi)) 'analyse du VIN',

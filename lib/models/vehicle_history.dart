@@ -30,3 +30,34 @@ class StolenCheck {
 
   Map<String, dynamic> toJson() => {'stolen': stolen, 'countries': countries};
 }
+
+/// Rappel constructeur (campagne de sécurité).
+class RecallRecord {
+  final String campaign;
+  final String component;
+  final String summary;
+  final String date;
+
+  const RecallRecord({
+    required this.campaign,
+    required this.component,
+    required this.summary,
+    required this.date,
+  });
+}
+
+/// Photos trouvées, avec les sources qui les ont fournies.
+class PhotoSet {
+  final List<String> urls;
+  final List<String> sources;
+
+  /// false : photos du modèle (indicatives), pas du véhicule précis.
+  final bool exactVehicle;
+
+  const PhotoSet(
+      {this.urls = const [],
+      this.sources = const [],
+      this.exactVehicle = true});
+
+  bool get isEmpty => urls.isEmpty;
+}

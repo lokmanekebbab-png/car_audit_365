@@ -29,7 +29,8 @@ void main() {
   }
 
   http.Response vpic(List<Map<String, dynamic>> results) => http.Response(
-        jsonEncode({'Count': results.length, 'Message': 'ok', 'Results': results}),
+        jsonEncode(
+            {'Count': results.length, 'Message': 'ok', 'Results': results}),
         200,
         headers: {'content-type': 'application/json; charset=utf-8'},
       );
@@ -46,7 +47,8 @@ void main() {
           'ModelYear': '',
           'FuelTypePrimary': 'Diesel',
           'ErrorCode': '1',
-          'ErrorText': '1 - Check Digit (9th position) does not calculate properly',
+          'ErrorText':
+              '1 - Check Digit (9th position) does not calculate properly',
         }
       ]);
     }));
@@ -65,8 +67,7 @@ void main() {
     expect(r.sources, {DataSource.nhtsaVpic, DataSource.localWmi});
   });
 
-  test('VIN européen : carapi.dev donne le modèle et la bonne année',
-      () async {
+  test('VIN européen : carapi.dev donne le modèle et la bonne année', () async {
     final client = VehicleApiClient(httpClient: MockClient((req) async {
       if (req.url.host == 'api.carapi.dev') {
         expect(req.url.path, '/v1/vin-decode/VF3LPHNSRKS245059');
@@ -83,7 +84,10 @@ void main() {
               'bodyStyle': 'HATCHBACK',
               'registrationDate': '2019-07-31',
             },
-            'manufacturer': {'name': 'Automobiles Peugeot', 'country': 'France'},
+            'manufacturer': {
+              'name': 'Automobiles Peugeot',
+              'country': 'France'
+            },
           }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
@@ -96,7 +100,8 @@ void main() {
           'Model': '',
           'ModelYear': '1989',
           'ErrorCode': '1',
-          'ErrorText': '1 - Check Digit (9th position) does not calculate properly',
+          'ErrorText':
+              '1 - Check Digit (9th position) does not calculate properly',
         }
       ]);
     }));
@@ -171,8 +176,18 @@ void main() {
       calls++;
       expect(req.url.path, contains('GetModelsForMake/Dacia'));
       return vpic([
-        {'Make_ID': 1, 'Make_Name': 'DACIA', 'Model_ID': 9, 'Model_Name': 'Spring'},
-        {'Make_ID': 1, 'Make_Name': 'DACIA', 'Model_ID': 10, 'Model_Name': 'Logan'},
+        {
+          'Make_ID': 1,
+          'Make_Name': 'DACIA',
+          'Model_ID': 9,
+          'Model_Name': 'Spring'
+        },
+        {
+          'Make_ID': 1,
+          'Make_Name': 'DACIA',
+          'Model_ID': 10,
+          'Model_Name': 'Logan'
+        },
       ]);
     }));
 

@@ -54,6 +54,31 @@ class VehicleApiConfig {
   static const Duration historyCacheTtl = Duration(days: 7);
 
   // ---------------------------------------------------------------------------
+  // auto.dev — photos d'annonces et décodage VIN (surtout Amérique du Nord)
+  // https://docs.auto.dev — gratuit : 1 000 appels / mois
+  //   --dart-define=AUTO_DEV_KEY=xxxxxxxx
+  // ---------------------------------------------------------------------------
+  static const String autoDevBaseUrl = 'https://api.auto.dev';
+  static const String autoDevKey =
+      String.fromEnvironment('AUTO_DEV_KEY', defaultValue: '');
+
+  // ---------------------------------------------------------------------------
+  // CarsXE — décodage VIN international et photos du modèle
+  // https://docs.carsxe.com — Sandbox gratuit : 100 crédits
+  // (décodage : 5 crédits, images : 2 crédits)
+  //   --dart-define=CARSXE_KEY=xxxxxxxx
+  // ---------------------------------------------------------------------------
+  static const String carsXeBaseUrl = 'https://api.carsxe.com';
+  static const String carsXeKey =
+      String.fromEnvironment('CARSXE_KEY', defaultValue: '');
+
+  // ---------------------------------------------------------------------------
+  // NHTSA Recalls — rappels constructeur (marché US), gratuit, sans clé
+  // ---------------------------------------------------------------------------
+  static const String nhtsaRecallsUrl =
+      'https://api.nhtsa.gov/recalls/recallsByVehicle';
+
+  // ---------------------------------------------------------------------------
   // Réseau et cache
   // ---------------------------------------------------------------------------
   static const Duration requestTimeout = Duration(seconds: 15);

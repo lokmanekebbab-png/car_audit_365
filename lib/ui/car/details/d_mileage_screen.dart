@@ -131,9 +131,8 @@ class DMileageScreen extends StatelessWidget {
                           ? " (+$additionalMileage km)"
                           : " ($additionalMileage km, baisse suspecte)",
                       style: TextStyle(
-                          color: additionalMileage >= 0
-                              ? kGreenColor
-                              : kRedColor,
+                          color:
+                              additionalMileage >= 0 ? kGreenColor : kRedColor,
                           fontWeight: FontWeight.w800,
                           fontSize: 12),
                     ),

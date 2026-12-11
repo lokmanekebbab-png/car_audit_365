@@ -12,7 +12,12 @@ class HistoryAsyncView<T> extends ConsumerWidget {
   final ProviderBase<AsyncValue<T>> Function(String vin) provider;
   final Widget Function(BuildContext context, T value) builder;
 
+  /// false : la donnée a des sources gratuites, la clé carapi.dev
+  /// n'est pas indispensable.
+  final bool requiresCarApiKey;
+
   const HistoryAsyncView({
+    this.requiresCarApiKey = true,
     super.key,
     required this.vin,
     required this.provider,
@@ -26,7 +31,8 @@ class HistoryAsyncView<T> extends ConsumerWidget {
           'Numéro de châssis (VIN) absent ou invalide : '
           'impossible de rechercher l\'historique.');
     }
-    if (!ref.watch(vehicleHistoryRepositoryProvider).isConfigured) {
+    if (requiresCarApiKey &&
+        !ref.watch(vehicleHistoryRepositoryProvider).isConfigured) {
       return const HistoryMessage(
           'Source carapi.dev non configurée (clé API manquante).');
     }
@@ -38,7 +44,8 @@ class HistoryAsyncView<T> extends ConsumerWidget {
               children: [
                 CircularProgressIndicator(strokeWidth: 2),
                 SizedBox(height: 12),
-                Text('Recherche dans les bases en ligne…\n'
+                Text(
+                    'Recherche dans les bases en ligne…\n'
                     'La première recherche peut prendre jusqu\'à une minute.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: kSecondaryGrey)),
@@ -86,3 +93,14 @@ const kHistorySourceNote = Text(
   'Source : carapi.dev (bases européennes)',
   style: TextStyle(fontSize: 11, color: kSecondaryGrey),
 );
+
+class SourceNote extends StatelessWidget {
+  final List<String> sources;
+  const SourceNote(this.sources, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+        'Source${sources.length > 1 ? 's' : ''} : ${sources.join(' · ')}',
+        style: const TextStyle(fontSize: 11, color: kSecondaryGrey),
+      );
+}

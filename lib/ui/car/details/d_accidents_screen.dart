@@ -4,13 +4,70 @@ import 'package:caraudit/constants/dimens.dart';
 import 'package:caraudit/models/car_model.dart';
 import 'package:caraudit/models/vehicle_history.dart';
 import 'package:caraudit/providers/vehicle_history_provider.dart';
+import 'package:caraudit/api/vehicle/api_exception.dart';
+import 'package:caraudit/helpers/vin_utils.dart';
+import 'package:caraudit/providers/vehicle_catalog_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Accidents et signalements réels.
 ///
 /// carapi.dev ne fournit pas d'historique d'accidents : l'écran l'indique
 /// clairement au lieu d'afficher des données d'exemple, et montre le
 /// contrôle de vol réel (registres de police européens).
+class _Recalls extends ConsumerWidget {
+  final String vin;
+  const _Recalls({required this.vin});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const grey = TextStyle(fontSize: 13, color: kSecondaryGrey);
+    if (!VinUtils.isValid(vin)) {
+      return const Text('Numéro de châssis invalide.', style: grey);
+    }
+    final decoded = ref.watch(vinDecodeProvider(VinUtils.normalize(vin)));
+    final r = decoded.valueOrNull;
+    if (decoded.isLoading) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    if (r == null || r.make == null || r.model == null || r.modelYear == null) {
+      return const Text(
+          'Modèle ou année inconnus : recherche des rappels impossible.',
+          style: grey);
+    }
+    final q = ModelQuery(r.make!, r.model!, year: r.modelYear);
+    return ref.watch(recallsProvider(q)).when(
+          loading: () =>
+              const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          error: (e, _) => Text(
+              e is ApiException
+                  ? e.userMessage
+                  : 'Le service est momentanément indisponible.',
+              style: const TextStyle(fontSize: 13, color: kRedColor)),
+          data: (list) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (list.isEmpty)
+                Text('Aucun rappel publié pour $q.', style: grey)
+              else
+                for (final rc in list) ...[
+                  Text(rc.component,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  SPACE_TINY,
+                  Text(rc.summary, style: const TextStyle(fontSize: 12)),
+                  Text('${rc.campaign} · ${rc.date}',
+                      style:
+                          const TextStyle(fontSize: 11, color: kSecondaryGrey)),
+                  SPACE_NORMAL,
+                ],
+              SPACE_SMALL,
+              const SourceNote(['NHTSA (rappels publiés pour le marché US)']),
+            ],
+          ),
+        );
+  }
+}
+
 class DAccidentsScreen extends StatelessWidget {
   final Car car;
 
@@ -68,10 +125,15 @@ class DAccidentsScreen extends StatelessWidget {
             ),
           ),
           _card(
+            title: 'Rappels constructeur',
+            child: _Recalls(vin: car.vinNumber),
+          ),
+          _card(
             title: 'Historique d\'accidents',
             child: const Text(
-              'Aucune donnée d\'accident disponible : la base en ligne '
-              'utilisée (carapi.dev) ne publie pas les sinistres. '
+              'Aucune donnée d\'accident disponible : les bases en ligne '
+              'branchées (carapi.dev, CarsXE, auto.dev, NHTSA) ne publient '
+              'pas les sinistres européens. '
               'Aucun accident n\'est affiché tant qu\'une source fiable '
               'n\'est pas branchée.',
               style: TextStyle(fontSize: 13, color: kSecondaryGrey),

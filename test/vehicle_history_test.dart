@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:caraudit/api/vehicle/api_exception.dart';
+import 'package:caraudit/api/vehicle/auto_dev_service.dart';
 import 'package:caraudit/api/vehicle/carapi_dev_service.dart';
+import 'package:caraudit/api/vehicle/carsxe_service.dart';
 import 'package:caraudit/api/vehicle/vehicle_api_client.dart';
 import 'package:caraudit/repositories/vehicle_history_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +39,8 @@ void main() {
       });
     }));
     final photos = await repo.getPhotos(vin);
-    expect(photos, hasLength(2));
+    expect(photos.urls, hasLength(2));
+    expect(photos.sources, ['carapi.dev']);
     expect(called.path, '/v1/photos/$vin');
     expect(called.queryParameters['token'], 'test');
   });
@@ -64,10 +67,10 @@ void main() {
   });
 
   test('404 : aucune donnée, liste vide (rien d\'inventé)', () async {
-    final repo = repoWith(
-        MockClient((req) async => json({'error': 'not found'}, 404)));
+    final repo =
+        repoWith(MockClient((req) async => json({'error': 'not found'}, 404)));
     expect(await repo.getMileageHistory(vin), isEmpty);
-    expect(await repo.getPhotos(vin), isEmpty);
+    expect((await repo.getPhotos(vin)).isEmpty, isTrue);
   });
 
   test('photos vides : pas mises en cache, nouvelle recherche ensuite',
@@ -80,6 +83,51 @@ void main() {
     await repo.getPhotos(vin);
     await repo.getPhotos(vin);
     expect(calls, 2);
+  });
+
+  test('photos : carapi.dev + auto.dev réunies, sans doublon', () async {
+    final client = VehicleApiClient(httpClient: MockClient((req) async {
+      if (req.url.host == 'api.auto.dev') {
+        expect(req.headers['Authorization'], 'Bearer ad');
+        return json({
+          'data': {
+            'retail': ['https://img.example/1.jpg', 'https://ad.example/a.jpg']
+          }
+        });
+      }
+      return json({
+        'vin': vin,
+        'photos': ['https://img.example/1.jpg'],
+      });
+    }));
+    final repo = VehicleHistoryRepository(
+      api: CarApiDevService(client, apiKey: 'test'),
+      autoDev: AutoDevService(client, apiKey: 'ad'),
+    );
+    final set = await repo.getPhotos(vin);
+    expect(set.urls, ['https://img.example/1.jpg', 'https://ad.example/a.jpg']);
+    expect(set.sources, ['carapi.dev', 'auto.dev']);
+  });
+
+  test('photos du modèle : CarsXE en priorité', () async {
+    final client = VehicleApiClient(httpClient: MockClient((req) async {
+      expect(req.url.host, 'api.carsxe.com');
+      expect(req.url.queryParameters['make'], 'Peugeot');
+      return json({
+        'success': true,
+        'images': [
+          {'link': 'https://cx.example/308.jpg'}
+        ]
+      });
+    }));
+    final repo = VehicleHistoryRepository(
+      api: CarApiDevService(client, apiKey: ''),
+      carsXe: CarsXeService(client, apiKey: 'cx'),
+    );
+    final set = await repo.getModelPhotos('Peugeot', '308', year: 2019);
+    expect(set.urls, ['https://cx.example/308.jpg']);
+    expect(set.exactVehicle, isFalse);
+    expect(set.sources, ['CarsXE']);
   });
 
   test('contrôle de vol', () async {
@@ -101,7 +149,8 @@ void main() {
     }), key: '');
     expect(repo.isConfigured, isFalse);
     await expectLater(
-        repo.getPhotos(vin), throwsA(isA<ApiException>()));
+        repo.getMileageHistory(vin), throwsA(isA<ApiException>()));
+    expect((await repo.getPhotos(vin)).isEmpty, isTrue);
     expect(calls, 0);
   });
 }

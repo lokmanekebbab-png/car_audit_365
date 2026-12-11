@@ -44,7 +44,9 @@ class VehicleModelName {
 
   Map<String, dynamic> toJson() => {'make': make, 'name': name, 'id': id};
   factory VehicleModelName.fromJson(Map<String, dynamic> j) => VehicleModelName(
-      make: j['make'] as String, name: j['name'] as String, id: j['id'] as int?);
+      make: j['make'] as String,
+      name: j['name'] as String,
+      id: j['id'] as int?);
 
   @override
   bool operator ==(Object other) =>
@@ -58,7 +60,7 @@ class VehicleModelName {
 }
 
 /// Origine d'une information décodée.
-enum DataSource { nhtsaVpic, apiNinjas, localWmi, carApiDev }
+enum DataSource { nhtsaVpic, apiNinjas, localWmi, carApiDev, autoDev, carsXe }
 
 /// Résultat du décodage d'un numéro VIN.
 class VinDecodeResult {

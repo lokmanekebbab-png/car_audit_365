@@ -1,6 +1,7 @@
 import 'package:caraudit/components/history_async_view.dart';
 import 'package:caraudit/constants/dimens.dart';
 import 'package:caraudit/models/car_model.dart';
+import 'package:caraudit/models/vehicle_history.dart';
 import 'package:caraudit/providers/vehicle_history_provider.dart';
 import 'package:caraudit/constants/colors.dart';
 import 'package:caraudit/helpers/vin_utils.dart';
@@ -27,15 +28,16 @@ class GalleryScreen extends StatelessWidget {
               fontWeight: FontWeight.w700, color: Colors.black87, fontSize: 16),
         ),
         SPACE_NORMAL,
-        HistoryAsyncView<List<String>>(
+        HistoryAsyncView<PhotoSet>(
           vin: car.vinNumber,
+          requiresCarApiKey: false,
           provider: (vin) => vehiclePhotosProvider(vin),
-          builder: (context, photos) {
-            if (photos.isEmpty) return _ModelPhotos(vin: car.vinNumber);
+          builder: (context, set) {
+            if (set.isEmpty) return _ModelPhotos(vin: car.vinNumber);
             return Column(
               children: [
-                _PhotoStrip(photos: photos),
-                kHistorySourceNote,
+                _PhotoStrip(photos: set.urls),
+                SourceNote(set.sources),
               ],
             );
           },
@@ -46,7 +48,7 @@ class GalleryScreen extends StatelessWidget {
   }
 }
 
-/// Plan B : photos du modèle (Wikimedia Commons), clairement signalées.
+/// Plan B : photos du modèle (CarsXE ou Wikimedia), clairement signalées.
 class _ModelPhotos extends ConsumerWidget {
   final String vin;
   const _ModelPhotos({required this.vin});
@@ -63,13 +65,13 @@ class _ModelPhotos extends ConsumerWidget {
           child: CircularProgressIndicator(strokeWidth: 2));
     }
     if (r == null || r.make == null || r.model == null) return none;
-    final query = '${r.make} ${r.model}';
+    final query = ModelQuery(r.make!, r.model!, year: r.modelYear);
     return ref.watch(modelPhotosProvider(query)).when(
           loading: () => const Padding(
               padding: EdgeInsets.all(24),
               child: CircularProgressIndicator(strokeWidth: 2)),
           error: (_, __) => none,
-          data: (photos) => photos.isEmpty
+          data: (set) => set.isEmpty
               ? none
               : Column(
                   children: [
@@ -84,9 +86,8 @@ class _ModelPhotos extends ConsumerWidget {
                       ),
                     ),
                     SPACE_SMALL,
-                    _PhotoStrip(photos: photos),
-                    const Text('Source : Wikimedia Commons',
-                        style: TextStyle(fontSize: 11, color: kSecondaryGrey)),
+                    _PhotoStrip(photos: set.urls),
+                    SourceNote(set.sources),
                   ],
                 ),
         );

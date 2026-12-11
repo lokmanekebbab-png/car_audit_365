@@ -2,7 +2,9 @@ import 'dart:developer';
 
 import '../api/vehicle/api_exception.dart';
 import '../api/vehicle/api_ninjas_service.dart';
+import '../api/vehicle/auto_dev_service.dart';
 import '../api/vehicle/carapi_dev_service.dart';
+import '../api/vehicle/carsxe_service.dart';
 import '../api/vehicle/nhtsa_vpic_service.dart';
 import '../api/vehicle/vehicle_api_client.dart';
 import '../api/vehicle/vehicle_api_config.dart';
@@ -23,16 +25,22 @@ class VehicleRepository {
   final NhtsaVpicService _vpic;
   final ApiNinjasService _ninjas;
   final CarApiDevService? _carApi;
+  final CarsXeService? _carsXe;
+  final AutoDevService? _autoDev;
   final VehicleCache _cache;
 
   VehicleRepository({
     required NhtsaVpicService vpic,
     required ApiNinjasService ninjas,
     CarApiDevService? carApi,
+    CarsXeService? carsXe,
+    AutoDevService? autoDev,
     VehicleCache? cache,
   })  : _vpic = vpic,
         _ninjas = ninjas,
         _carApi = carApi,
+        _carsXe = carsXe,
+        _autoDev = autoDev,
         _cache = cache ?? VehicleCache();
 
   factory VehicleRepository.create() {
@@ -41,6 +49,8 @@ class VehicleRepository {
       vpic: NhtsaVpicService(client),
       ninjas: ApiNinjasService(client),
       carApi: CarApiDevService(client),
+      carsXe: CarsXeService(client),
+      autoDev: AutoDevService(client),
     );
   }
 
@@ -181,7 +191,7 @@ class VehicleRepository {
       throw ApiException(ApiErrorType.invalidInput, error);
     }
     final vin = VinUtils.normalize(input);
-    final key = 'vin2::$vin'; // v2 : années européennes corrigées
+    final key = 'vin3::$vin'; // v2 : années européennes corrigées
 
     final cached =
         await _cache.read(key, VehicleApiConfig.vinCacheTtl, _decodeVinJson);
@@ -190,14 +200,34 @@ class VehicleRepository {
     final offline = VinUtils.decodeOffline(vin);
     final northAmerican = VinUtils.isNorthAmerican(vin);
 
-    // carapi.dev : couvre bien les véhicules européens (modèle, année).
+    // Sources à clé, en cascade : la suivante n'est interrogée que si le
+    // modèle ou l'année manquent encore (économie de crédits).
+    //  1. carapi.dev : très bon sur les véhicules européens ;
+    //  2. CarsXE : décodeur international ;
+    //  3. auto.dev : surtout Amérique du Nord.
     VinDecodeResult? carApi;
-    final api = _carApi;
-    if (api != null && api.isConfigured) {
+    final cascade = <String, Future<VinDecodeResult> Function()?>{
+      'carapi.dev': (_carApi?.isConfigured ?? false)
+          ? () => _carApi!.decodeVin(vin)
+          : null,
+      'CarsXE': (_carsXe?.isConfigured ?? false)
+          ? () => _carsXe!.decodeVin(vin)
+          : null,
+      'auto.dev': (_autoDev?.isConfigured ?? false)
+          ? () => _autoDev!.decodeVin(vin)
+          : null,
+    };
+    for (final entry in cascade.entries) {
+      final fetch = entry.value;
+      if (fetch == null) continue;
+      if (carApi != null && carApi.model != null && carApi.modelYear != null) {
+        break;
+      }
       try {
-        carApi = await api.decodeVin(vin);
+        final r = await fetch();
+        carApi = carApi == null ? r : carApi.mergeWith(r);
       } on ApiException catch (e) {
-        log('carapi.dev decode: $e', name: 'VehicleRepository');
+        log('${entry.key} decode: $e', name: 'VehicleRepository');
       }
     }
 
