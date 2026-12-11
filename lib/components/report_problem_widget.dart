@@ -6,6 +6,7 @@ import 'package:caraudit/components/problem_selector_widget.dart';
 import 'package:caraudit/components/sheet_header.dart';
 import 'package:caraudit/components/text_field.dart';
 import 'package:caraudit/constants/dimens.dart';
+import 'package:caraudit/constants/formatters.dart';
 import 'package:caraudit/helpers/navigator.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -23,7 +24,10 @@ class _ReportProblemWidgetState extends State<ReportProblemWidget> {
 
   List<XFile> reportImages = [];
 
-  final TextEditingController _textEditingController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  var plateDistrictCtr = TextEditingController();
+  var plateYearCtr = TextEditingController();
+  var plateIdentifierCtr = TextEditingController();
 
   final List<Option> _options = [
     Option("Signaler un problème technique", "technical_problem"),
@@ -37,6 +41,7 @@ class _ReportProblemWidgetState extends State<ReportProblemWidget> {
     Option("Collision", "Collision"),
     Option("Rollover", "Rollover"),
     Option("Hit and Run", "Hit and Run"),
+    Option("Other...", "Other..."),
   ];
 
   @override
@@ -65,49 +70,180 @@ class _ReportProblemWidgetState extends State<ReportProblemWidget> {
               },
             ),
           ),
-          selectedOption == 'technical_problem'
-              ? Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                      child: CustomTextField(
-                          controller: _textEditingController,
-                          hint: "Describe the technical problem",
+          if (selectedOption == 'car_accident')
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SPACE_NORMAL,
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8, left: 10, right: 10),
+                  child: Text(
+                    'Enter the at fault car plate number',
+                    style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.black,
+                        fontWeight: FontWeight.w500),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: CustomTextField(
+                          keyboardType: TextInputType.number,
                           hideLabel: true,
-                          multiline: 7,
+                          hint: '145556',
+                          formatters: [Formatters.digitsOnly],
+                          controller: plateIdentifierCtr,
                           validator: (value) {
-                            if (value?.isEmpty ?? true) {
-                              return "Text field cannot be empty";
-                            } else if ((value?.length ?? 0) < 5) {
-                              return "Invalid description";
+                            if (value == null || value.isEmpty) {
+                              return 'Field cannot be empty';
                             }
                             return null;
-                          }),
-                    ),
-                  ],
-                )
-              : selectedOption == 'car_accident'
-                  ? Column(
-                      children: [
-                        SPACE_NORMAL,
-                        Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: CustomDropDown(
-                            label: "Select type of risk",
-                            initialValue: selectedRisk,
-                            options: _risks,
-                            onSelected: (chosen) {
-                              if (chosen != null) {
-                                setState(() {
-                                  selectedRisk = chosen;
-                                });
-                              }
-                            },
-                          ),
+                          },
                         ),
-                      ],
-                    )
-                  : Container(),
+                      ),
+                      SPACE_NORMAL,
+                      Expanded(
+                        flex: 5,
+                        child: CustomTextField(
+                          keyboardType: TextInputType.number,
+                          hideLabel: true,
+                          hint: '123',
+                          controller: plateYearCtr,
+                          formatters: [Formatters.digitsOnly],
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Field cannot be empty';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      SPACE_NORMAL,
+                      Expanded(
+                        flex: 4,
+                        child: CustomTextField(
+                          keyboardType: TextInputType.number,
+                          hideLabel: true,
+                          hint: '16',
+                          controller: plateDistrictCtr,
+                          formatters: [Formatters.digitsOnly],
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Field cannot be empty';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8, left: 10, right: 10),
+                  child: Text(
+                    'Enter the victim\'s car plate number',
+                    style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.black,
+                        fontWeight: FontWeight.w500),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: CustomTextField(
+                          keyboardType: TextInputType.number,
+                          hideLabel: true,
+                          hint: '145556',
+                          formatters: [Formatters.digitsOnly],
+                          controller: plateIdentifierCtr,
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Field cannot be empty';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      SPACE_NORMAL,
+                      Expanded(
+                        flex: 5,
+                        child: CustomTextField(
+                          keyboardType: TextInputType.number,
+                          hideLabel: true,
+                          hint: '123',
+                          controller: plateYearCtr,
+                          formatters: [Formatters.digitsOnly],
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Field cannot be empty';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      SPACE_NORMAL,
+                      Expanded(
+                        flex: 4,
+                        child: CustomTextField(
+                          keyboardType: TextInputType.number,
+                          hideLabel: true,
+                          hint: '16',
+                          controller: plateDistrictCtr,
+                          formatters: [Formatters.digitsOnly],
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Field cannot be empty';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: CustomDropDown(
+                    label: "Select type of risk",
+                    initialValue: selectedRisk,
+                    options: _risks,
+                    onSelected: (chosen) {
+                      if (chosen != null) {
+                        setState(() {
+                          selectedRisk = chosen;
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+            child: CustomTextField(
+                controller: _descriptionController,
+                hint: "Describe the problem",
+                hideLabel: true,
+                multiline: selectedOption == 'car_accident' ? 4 : 7,
+                validator: (value) {
+                  if (value?.isEmpty ?? true) {
+                    return "Text field cannot be empty";
+                  } else if ((value?.length ?? 0) < 5) {
+                    return "Invalid description";
+                  }
+                  return null;
+                }),
+          ),
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: ImagesPickerWidget(

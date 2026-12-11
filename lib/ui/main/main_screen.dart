@@ -9,7 +9,9 @@ import 'package:caraudit/ui/search/search_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/svg.dart';
+/*
 import 'package:shake/shake.dart';
+*/
 
 class MainScreen extends ConsumerStatefulWidget {
   const MainScreen({super.key});
@@ -25,12 +27,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 
   @override
   void initState() {
-    ShakeDetector detector = ShakeDetector.autoStart(onPhoneShake: () async {
+   /* ShakeDetector detector = ShakeDetector.autoStart(onPhoneShake: () async {
       if (_reportOpened) return;
       _reportOpened = true;
       await Sheeter.showSheet(context, const ReportProblemWidget())
           .then((value) => _reportOpened = false);
-    });
+    });*/
     super.initState();
   }
 

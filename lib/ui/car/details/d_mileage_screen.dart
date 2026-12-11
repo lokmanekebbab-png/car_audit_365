@@ -8,6 +8,114 @@ class DMileageScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    var mileageDown = [
+      buildMileageRow(
+          name: "",
+          city: "Company",
+          date: "01/07/2020",
+          mileage: "249407",
+          isFirst: true),
+      buildMileageRow(
+          name: "",
+          city: "Company",
+          date: "05/01/2021",
+          mileage: "256943",
+          additionalMileage: "7536"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "10/07/2021",
+          mileage: "265000",
+          additionalMileage: "8057"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "10/07/2021",
+          mileage: "265108",
+          additionalMileage: "108"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "08/11/2021",
+          mileage: "272589",
+          additionalMileage: "7481"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "24/11/2021",
+          mileage: "273233",
+          additionalMileage: "644"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "23/03/2022",
+          mileage: "279046",
+          additionalMileage: "5813"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "14/09/2022",
+          mileage: "287257",
+          additionalMileage: "8211"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "06/12/2022",
+          mileage: "292257",
+          additionalMileage: "5000"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "19/01/2023",
+          mileage: "294191",
+          additionalMileage: "1934"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "09/02/2023",
+          mileage: "294984",
+          additionalMileage: "793"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "20/03/2023",
+          mileage: "296561",
+          additionalMileage: "1577"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "23/04/2023",
+          mileage: "298311",
+          additionalMileage: "1750"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "17/07/2023",
+          mileage: "302613",
+          additionalMileage: "4302"),
+      buildMileageRow(
+          name: "",
+          city: "Personal",
+          date: "24/07/2023",
+          mileage: "303197",
+          additionalMileage: "584"),
+      buildMileageRow(
+        name: "",
+        city: "Personal",
+        date: "24/12/2023",
+        mileage: "310890",
+        additionalMileage: "7693",
+      ),
+      buildMileageRow(
+        name: "",
+        city: "Personal",
+        date: "24/12/2023",
+        mileage: "317200",
+        additionalMileage: "6310",
+      )
+    ];
+
+    var mileage = mileageDown.reversed.toList();
     return MediaQuery.removePadding(
       context: context,
       removeTop: true,
@@ -101,120 +209,7 @@ class DMileageScreen extends StatelessWidget {
                     child: ListView(
                       physics: const NeverScrollableScrollPhysics(),
                       shrinkWrap: true,
-                      children: [
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Company",
-                                        date: "01/07/2020",
-                                        mileage: "249407",
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Company",
-                                        date: "05/01/2021",
-                                        mileage: "256943",
-                                        additionalMileage: "7536"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "10/07/2021",
-                                        mileage: "265000",
-                                        additionalMileage: "8057"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "10/07/2021",
-                                        mileage: "265108",
-                                        additionalMileage: "108"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "08/11/2021",
-                                        mileage: "272589",
-                                        additionalMileage: "7481"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "24/11/2021",
-                                        mileage: "273233",
-                                        additionalMileage: "644"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "23/03/2022",
-                                        mileage: "279046",
-                                        additionalMileage: "5813"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "14/09/2022",
-                                        mileage: "287257",
-                                        additionalMileage: "8211"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "06/12/2022",
-                                        mileage: "292257",
-                                        additionalMileage: "5000"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "19/01/2023",
-                                        mileage: "294191",
-                                        additionalMileage: "1934"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "09/02/2023",
-                                        mileage: "294984",
-                                        additionalMileage: "793"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "20/03/2023",
-                                        mileage: "296561",
-                                        additionalMileage: "1577"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "23/04/2023",
-                                        mileage: "298311",
-                                        additionalMileage: "1750"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "17/07/2023",
-                                        mileage: "302613",
-                                        additionalMileage: "4302"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "24/07/2023",
-                                        mileage: "303197",
-                                        additionalMileage: "584"
-                                   ),
-                                    buildMileageRow(
-                                        name: "",
-                                        city: "Personal",
-                                        date: "24/12/2023",
-                                        mileage: "310890",
-                                        additionalMileage: "7693",
-                                        isFirst: true
-                                   )
-                                ]
+                      children: mileage,
                     ),
                   ),
                 ],

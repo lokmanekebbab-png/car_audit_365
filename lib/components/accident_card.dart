@@ -39,7 +39,7 @@ class AccidentCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      "Accident with a bike",
+                      "Car collision",
                       style: TextStyle(
                           color: Colors.black,
                           fontWeight: FontWeight.w600,
@@ -53,7 +53,7 @@ class AccidentCard extends StatelessWidget {
                       child: const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 8.0),
                         child: Text(
-                          "Alger bab ezzouar",
+                          "Constantine - Daksi",
                           style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w500),
                         ),
@@ -97,7 +97,7 @@ class AccidentCard extends StatelessWidget {
                         fontSize: 12),
                   ),
                   const Text(
-                    "Windshiled - Door - fender",
+                    "Bumper - Hood - Headlights - Right Front Fender - Front Axle/Suspension",
                     style: TextStyle(
                         color: Colors.black, fontWeight: FontWeight.w600),
                   ),
