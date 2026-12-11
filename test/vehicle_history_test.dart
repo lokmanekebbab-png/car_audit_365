@@ -70,6 +70,18 @@ void main() {
     expect(await repo.getPhotos(vin), isEmpty);
   });
 
+  test('photos vides : pas mises en cache, nouvelle recherche ensuite',
+      () async {
+    var calls = 0;
+    final repo = repoWith(MockClient((req) async {
+      calls++;
+      return json({'vin': vin, 'photos': []});
+    }));
+    await repo.getPhotos(vin);
+    await repo.getPhotos(vin);
+    expect(calls, 2);
+  });
+
   test('contrôle de vol', () async {
     final repo = repoWith(MockClient((req) async => json({
           'vin': vin,

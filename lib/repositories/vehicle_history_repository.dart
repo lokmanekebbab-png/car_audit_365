@@ -39,7 +39,10 @@ class VehicleHistoryRepository {
         await _cache.read(key, VehicleApiConfig.historyCacheTtl, decode);
     if (hit != null) return hit;
     final value = await fetch();
-    await _cache.write(key, encode(value));
+    // Un résultat vide n'est pas gardé : la base peut s'enrichir, et la
+    // prochaine ouverture refera la recherche.
+    final empty = value is List && value.isEmpty;
+    if (!empty) await _cache.write(key, encode(value));
     return value;
   }
 
