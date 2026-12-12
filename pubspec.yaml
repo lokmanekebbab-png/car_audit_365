@@ -33,6 +33,8 @@ dependencies:
   # Rapport PDF (génération + partage / enregistrement)
   pdf: 3.11.3
   printing: 5.14.2
+  # Lecture du VIN par la caméra (sur le téléphone, sans Internet)
+  google_mlkit_text_recognition: 0.14.0
 
 dev_dependencies:
   flutter_test:

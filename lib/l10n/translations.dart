@@ -318,4 +318,54 @@ const Map<String, Tr> kTranslations = {
       'تم نسخ رسالتك. الصقها في بريد إلكتروني إلى {mail}.',
       'Your message has been copied. Paste it into an email to {mail}.',
       '你的留言已复制，请粘贴到发送给 {mail} 的邮件中。'),
+
+  // Plaque et scan
+  'Scanner le code VIN': Tr('مسح رمز VIN بالكاميرا', 'Scan the VIN', '扫描VIN码'),
+  'Aucun VIN détecté': Tr('لم يتم العثور على VIN', 'No VIN detected', '未检测到VIN码'),
+  'Rapproche-toi du numéro, évite les reflets et garde le texte bien droit, puis réessaie.':
+      Tr(
+          'اقترب من الرقم، تجنب الانعكاسات وحافظ على النص مستقيمًا، ثم أعد المحاولة.',
+          'Move closer to the number, avoid reflections and keep the text straight, then try again.',
+          '请靠近号码，避免反光并保持文字水平，然后重试。'),
+  'Quel numéro est le VIN ?':
+      Tr('أي رقم هو VIN؟', 'Which number is the VIN?', '哪个号码是VIN码？'),
+  "Pays d'immatriculation":
+      Tr('بلد التسجيل', 'Registration country', '注册国家'),
+  'Algérie': Tr('الجزائر', 'Algeria', '阿尔及利亚'),
+  'France': Tr('فرنسا', 'France', '法国'),
+  'Espagne': Tr('إسبانيا', 'Spain', '西班牙'),
+  'Italie': Tr('إيطاليا', 'Italy', '意大利'),
+  'Portugal': Tr('البرتغال', 'Portugal', '葡萄牙'),
+  'Allemagne': Tr('ألمانيا', 'Germany', '德国'),
+  'Tunisie': Tr('تونس', 'Tunisia', '突尼斯'),
+  'Royaume-Uni': Tr('المملكة المتحدة', 'United Kingdom', '英国'),
+  'Irlande': Tr('أيرلندا', 'Ireland', '爱尔兰'),
+  'Pas de base publique pour les plaques algériennes': Tr(
+      'لا توجد قاعدة بيانات عامة للوحات الجزائرية',
+      'No public database for Algerian plates',
+      '阿尔及利亚车牌没有公开数据库'),
+  'Scanne ou saisis le numéro VIN (carte grise, case E) pour obtenir le rapport. La recherche par plaque fonctionne pour les véhicules immatriculés en France, Espagne, Italie, Portugal, Allemagne, Tunisie, Royaume-Uni et Irlande.':
+      Tr(
+          'امسح أو أدخل رقم VIN (البطاقة الرمادية، الخانة E) للحصول على التقرير. البحث باللوحة يعمل للسيارات المسجلة في فرنسا، إسبانيا، إيطاليا، البرتغال، ألمانيا، تونس، المملكة المتحدة وأيرلندا.',
+          'Scan or enter the VIN (registration card, box E) to get the report. Plate search works for vehicles registered in France, Spain, Italy, Portugal, Germany, Tunisia, the United Kingdom and Ireland.',
+          '请扫描或输入VIN码（行驶证E栏）以获取报告。车牌查询适用于在法国、西班牙、意大利、葡萄牙、德国、突尼斯、英国和爱尔兰注册的车辆。'),
+  "Saisis l'immatriculation complète.": Tr('أدخل رقم اللوحة كاملًا.',
+      'Enter the full plate number.', '请输入完整车牌号。'),
+  'Recherche par immatriculation indisponible : identifiant RegCheck non configuré.':
+      Tr(
+          'البحث باللوحة غير متاح: معرف RegCheck غير مُعدّ.',
+          'Plate search unavailable: RegCheck username not configured.',
+          '车牌查询不可用：未配置RegCheck账号。'),
+  'Véhicule trouvé': Tr('تم العثور على السيارة', 'Vehicle found', '已找到车辆'),
+  'Ce pays ne fournit pas le VIN avec la plaque. Scanne ou saisis le VIN pour obtenir le rapport complet.':
+      Tr(
+          'هذا البلد لا يوفر رقم VIN مع اللوحة. امسح أو أدخل VIN للحصول على التقرير الكامل.',
+          'This country does not provide the VIN with the plate. Scan or enter the VIN to get the full report.',
+          '该国家的车牌查询不提供VIN码。请扫描或输入VIN码以获取完整报告。'),
+  'Immatriculation introuvable.':
+      Tr('اللوحة غير موجودة.', 'Plate not found.', '未找到该车牌。'),
+  'Recherche impossible pour le moment. Réessaie plus tard.': Tr(
+      'تعذر البحث حاليًا. أعد المحاولة لاحقًا.',
+      'Search unavailable right now. Try again later.',
+      '暂时无法查询，请稍后再试。'),
 };

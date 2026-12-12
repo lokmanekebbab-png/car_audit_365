@@ -34,7 +34,7 @@ jobs:
       - run: flutter pub get
 
       - name: Tests des API véhicules
-        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart test/vehicle_history_test.dart test/chargily_service_test.dart test/report_test.dart
+        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart test/vehicle_history_test.dart test/chargily_service_test.dart test/report_test.dart test/vin_scan_plate_test.dart
 
       # Clé API Ninjas facultative : Settings > Secrets and variables > Actions
       # > New repository secret, nom API_NINJAS_KEY. Sans secret, l'app
@@ -45,6 +45,7 @@ jobs:
       # Sans secret, la source correspondante est simplement ignorée.
       # Paiement Chargily Pay : secret CHARGILY_SECRET_KEY (test_sk_… ou
       # live_sk_…). Sans secret, le paiement CIB/Edahabia affiche un message.
+      # Recherche par plaque étrangère (RegCheck) : secret REGCHECK_USERNAME.
       - name: Build APK
         run: >
           flutter build apk --release
@@ -56,6 +57,7 @@ jobs:
           --dart-define=VEHICLEAPI_KEY=${{ secrets.VEHICLEAPI_KEY }}
           --dart-define=CARDOG_KEY=${{ secrets.CARDOG_KEY }}
           --dart-define=CHARGILY_SECRET_KEY=${{ secrets.CHARGILY_SECRET_KEY }}
+          --dart-define=REGCHECK_USERNAME=${{ secrets.REGCHECK_USERNAME }}
 
       - uses: actions/upload-artifact@v4
         with:

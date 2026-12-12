@@ -1,4 +1,8 @@
+import 'package:caraudit/api/vehicle/api_exception.dart';
+import 'package:caraudit/api/vehicle/regcheck_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
+import 'package:caraudit/report/car_report.dart';
+import 'package:caraudit/ui/check/vin_scanner.dart';
 import 'package:caraudit/helpers/vin_utils.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/account_store.dart';
@@ -23,6 +27,11 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   final _vin = TextEditingController();
   bool _usePlate = false;
   String? _error;
+  bool _busy = false;
+
+  /// null = Algérie (aucune base publique pour les plaques algériennes).
+  PlateCountry? _country;
+  final _regcheck = RegCheckService();
 
   @override
   void dispose() {
@@ -30,22 +39,81 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     super.dispose();
   }
 
+  void _openVin(String vin) => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => VehiclePreviewScreen(vin: VinUtils.normalize(vin))));
+
   void _submit() {
     FocusScope.of(context).unfocus();
     if (_usePlate) {
-      setState(() => _error = context.tr(
-          "La recherche par immatriculation arrive bientôt. Utilise le numéro VIN (carte grise, case E)."));
+      _searchPlate();
       return;
     }
     final err = VinUtils.validate(_vin.text);
     if (err != null) {
-      setState(() => _error = context.tr('Numéro VIN invalide : 17 caractères, lettres et chiffres.'));
+      setState(() => _error = context
+          .tr('Numéro VIN invalide : 17 caractères, lettres et chiffres.'));
       return;
     }
     setState(() => _error = null);
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) =>
-            VehiclePreviewScreen(vin: VinUtils.normalize(_vin.text))));
+    _openVin(_vin.text);
+  }
+
+  Future<void> _scan() async {
+    final vin = await scanVinWithCamera(context);
+    if (vin == null || !mounted) return;
+    setState(() {
+      _usePlate = false;
+      _error = null;
+      _vin.text = vin;
+    });
+    _openVin(vin);
+  }
+
+  Future<void> _searchPlate() async {
+    final country = _country;
+    if (country == null) return;
+    if (_vin.text.trim().length < 4) {
+      setState(() => _error = context.tr("Saisis l'immatriculation complète."));
+      return;
+    }
+    if (!_regcheck.isConfigured) {
+      setState(() => _error = context.tr(
+          'Recherche par immatriculation indisponible : identifiant RegCheck non configuré.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final r = await _regcheck.lookup(_vin.text, country);
+      if (!mounted) return;
+      if (r.vin != null) {
+        _openVin(r.vin!);
+      } else {
+        await showDialog<void>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(r.title.isEmpty ? c.tr('Véhicule trouvé') : r.title),
+            content: Text(c.tr(
+                "Ce pays ne fournit pas le VIN avec la plaque. Scanne ou saisis le VIN pour obtenir le rapport complet.")),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(c), child: const Text('OK'))
+            ],
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _error = e.type == ApiErrorType.notFound
+            ? context.tr('Immatriculation introuvable.')
+            : context.tr(
+                'Recherche impossible pour le moment. Réessaie plus tard.'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _vinHelp() => showModalBottomSheet<void>(
@@ -128,33 +196,76 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                 }),
               ),
               const SizedBox(height: 18),
-              TextField(
-                controller: _vin,
-                textCapitalization: TextCapitalization.characters,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9 -]')),
-                  LengthLimitingTextInputFormatter(_usePlate ? 14 : 17),
-                ],
-                style: const TextStyle(fontSize: 18, letterSpacing: 1),
-                onSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  hintText: context.tr(
-                      _usePlate ? "Entrer l'immatriculation" : 'Entrer le VIN ici'),
-                  errorText: _error,
-                  errorMaxLines: 3,
-                  suffixIcon: IconButton(
-                      onPressed: _vinHelp,
-                      icon: Icon(Icons.help, color: context.muted)),
+              if (_usePlate) ...[
+                DropdownButtonFormField<PlateCountry?>(
+                  value: _country,
+                  decoration: InputDecoration(
+                      labelText: context.tr("Pays d'immatriculation")),
+                  items: [
+                    DropdownMenuItem(
+                        value: null, child: Text(context.tr('Algérie'))),
+                    for (final c in kPlateCountries)
+                      DropdownMenuItem(
+                          value: c, child: Text(context.tr(c.name))),
+                  ],
+                  onChanged: (c) => setState(() {
+                    _country = c;
+                    _error = null;
+                  }),
                 ),
-              ),
+                const SizedBox(height: 14),
+              ],
+              if (_usePlate && _country == null)
+                Callout(
+                  level: ReportLevel.unknown,
+                  title: context
+                      .tr("Pas de base publique pour les plaques algériennes"),
+                  body: context.tr(
+                      'Scanne ou saisis le numéro VIN (carte grise, case E) pour obtenir le rapport. La recherche par plaque fonctionne pour les véhicules immatriculés en France, Espagne, Italie, Portugal, Allemagne, Tunisie, Royaume-Uni et Irlande.'),
+                )
+              else
+                TextField(
+                  controller: _vin,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9 -]')),
+                    LengthLimitingTextInputFormatter(_usePlate ? 14 : 17),
+                  ],
+                  style: const TextStyle(fontSize: 18, letterSpacing: 1),
+                  onSubmitted: (_) => _submit(),
+                  decoration: InputDecoration(
+                    hintText: context.tr(_usePlate
+                        ? "Entrer l'immatriculation"
+                        : 'Entrer le VIN ici'),
+                    errorText: _error,
+                    errorMaxLines: 3,
+                    suffixIcon: IconButton(
+                        onPressed: _vinHelp,
+                        icon: Icon(Icons.help, color: context.muted)),
+                  ),
+                ),
               const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _submit,
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(context.tr('Vérifie une auto')),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.chevron_right),
-                ]),
+              if (!(_usePlate && _country == null))
+                ElevatedButton(
+                  onPressed: _busy ? null : _submit,
+                  child: _busy
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                              Text(context.tr('Vérifie une auto')),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.chevron_right),
+                            ]),
+                ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _scan,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: Text(context.tr('Scanner le code VIN')),
               ),
             ]),
           ),
@@ -204,11 +315,6 @@ class _Hero extends StatelessWidget {
               ),
             ),
           ),
-        ),
-        Positioned(
-          right: 6,
-          top: 0,
-          child: Image.asset('assets/images/logo_emblem.png', height: 44),
         ),
       ]),
     );

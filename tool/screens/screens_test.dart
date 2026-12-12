@@ -53,7 +53,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     {ThemeMode mode = ThemeMode.light,
     AppLang lang = AppLang.fr,
     AccountState? account,
-    double scroll = 0}) async {
+    double scroll = 0,
+    String? tap}) async {
   tester.view.physicalSize = const Size(1080, 2280);
   tester.view.devicePixelRatio = 2.75;
   final acc = (account ?? const AccountState(loaded: true))
@@ -86,6 +87,10 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     }
   });
   await tester.pumpAndSettle();
+  if (tap != null) {
+    await tester.tap(find.text(tap).first);
+    await tester.pumpAndSettle();
+  }
   await tester.runAsync(() async {
     for (final e in find.byType(Image).evaluate()) {
       await precacheImage((e.widget as Image).image, e);
@@ -146,6 +151,8 @@ void main() {
   testWidgets('14 arabe offres', (t) => shot(t, '14_arabe_offres', const OffersScreen(), lang: AppLang.ar));
   testWidgets('15 chinois', (t) => shot(t, '15_chinois_rapport', ReportScreen(report: sampleReport()), lang: AppLang.zh, scroll: 1500));
   testWidgets('16 anglais', (t) => shot(t, '16_anglais_compte', const AccountScreen(), lang: AppLang.en, account: withReports));
+  testWidgets('17 plaque', (t) => shot(t, '17_plaque_algerie', const CheckScreen(), tap: 'IMM', scroll: 250));
+  testWidgets('18 vin scan', (t) => shot(t, '18_vin_scanner', const CheckScreen(), scroll: 250));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }
