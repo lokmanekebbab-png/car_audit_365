@@ -649,4 +649,6 @@ const Map<String, Tr> kTranslations = {
       Tr("يشغّل الشعار الصوتي لـ CarAudit365 عند الفتح (أبدًا في الوضع الصامت).", "Plays the CarAudit365 sound signature at launch (never in silent mode).", "启动时播放CarAudit365声音标识（静音模式下不播放）。"),
   "Vérifie avant d'acheter":
       Tr("تحقّق قبل الشراء", "Check before you buy", "买车之前先查询"),
+  "Accidents":
+      Tr("الحوادث", "Accidents", "事故"),
 };

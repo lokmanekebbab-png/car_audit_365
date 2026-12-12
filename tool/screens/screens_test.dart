@@ -280,9 +280,14 @@ void main() {
     await shot(t, name, const SplashScreen(), mode: ThemeMode.dark);
     SplashScreen.debugFreezeAt = null;
   }
-  testWidgets('43 demarrage a', (t) => splash(t, '43_demarrage_radar_0s5', .5));
-  testWidgets('44 demarrage b', (t) => splash(t, '44_demarrage_radar_1s5', 1.5));
+  testWidgets('43 demarrage a', (t) => splash(t, '43_demarrage_radar_0s6', .6));
+  testWidgets('44 demarrage b', (t) => splash(t, '44_demarrage_radar_1s2', 1.2));
   testWidgets('45 demarrage c', (t) => splash(t, '45_demarrage_radar_fin', 2.9));
+  if (Platform.environment['SPLASH_VIDEO'] == '1') {
+    for (var f = 0; f < 90; f++) {
+      testWidgets('video $f', (t) => splash(t, 'video/f${f.toString().padLeft(3, '0')}', f / 30));
+    }
+  }
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }
