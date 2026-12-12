@@ -7,6 +7,13 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Rappels d'échéances du carnet (contrôle technique, assurance, vignette) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Contact d'urgence : SMS automatique et photos avant/arrière après un
+         choc sans réponse, seulement si l'utilisateur l'a activé. -->
+    <uses-permission android:name="android.permission.SEND_SMS"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.front" android:required="false"/>
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
         android:label="CarAudit365"

@@ -193,6 +193,80 @@ async function sha256Hex(buf) {
   return toHex(await crypto.subtle.digest('SHA-256', buf));
 }
 
+// ------------------------------------------------------- Alerte SOS
+// Après un choc sans réponse : photos avant/arrière + position, visibles par
+// le contact d'urgence via un lien privé, supprimées après 7 jours (loi 18-07).
+const SOS_TTL_MS = 7 * 24 * 3600 * 1000;
+const SOS_PHOTO_MAX = 4 * 1024 * 1024;
+const SOS_PER_HOUR = 5;
+const SOS_ID_RE = /^[A-Za-z0-9_-]{22}$/;
+
+function newSosId() {
+  return b64url(crypto.getRandomValues(new Uint8Array(16)));
+}
+
+function validSosId(id) { return SOS_ID_RE.test(String(id || '')); }
+
+/** Vrai si les octets commencent comme un JPEG. */
+function isJpeg(bytes) {
+  const b = new Uint8Array(bytes);
+  return b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** Page vue par le contact d'urgence (français + arabe). */
+function sosPage(meta, id) {
+  const at = new Date(meta.at || meta.createdAt);
+  const fmt = (o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', ...o }).format(at);
+  const when = `${fmt({ day: '2-digit', month: '2-digit', year: 'numeric' })} ${fmt({ hour: '2-digit', minute: '2-digit' })}`;
+  const until = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', day: '2-digit', month: '2-digit', year: 'numeric' })
+    .format(new Date(new Date(meta.createdAt).getTime() + SOS_TTL_MS));
+  const hasPos = Number.isFinite(meta.lat) && Number.isFinite(meta.lng);
+  const maps = hasPos ? `https://maps.google.com/?q=${meta.lat.toFixed(6)},${meta.lng.toFixed(6)}` : null;
+  const photos = (meta.photos || []).map((slot) => {
+    const label = slot === 'front' ? 'Caméra avant / الكاميرا الأمامية' : 'Caméra arrière / الكاميرا الخلفية';
+    return `<figure><img src="/s/${id}/${slot}.jpg" alt="${escapeHtml(label)}"><figcaption>${escapeHtml(label)}</figcaption></figure>`;
+  }).join('');
+  return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Alerte SOS – CarAudit365</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f4f5;color:#0a0a0a}
+header{background:#e11d48;color:#fff;padding:18px 16px}
+h1{margin:0;font-size:22px}
+main{padding:16px;max-width:640px;margin:auto}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px}
+.ar{direction:rtl;text-align:right}
+a.btn{display:block;text-align:center;padding:14px;border-radius:12px;margin:8px 0;font-weight:700;text-decoration:none}
+.call{background:#e11d48;color:#fff}.map{background:#facc15;color:#0a0a0a}
+figure{margin:0 0 12px}img{width:100%;border-radius:12px;background:#ddd}
+figcaption{font-size:13px;color:#555;margin-top:4px}
+small{color:#666}
+</style></head><body>
+<header><h1>Alerte SOS – choc ou chute détecté</h1><div class="ar">تنبيه طوارئ – تم رصد صدمة أو سقوط</div></header>
+<main>
+<div class="card">
+<p>Le téléphone de la personne qui t'a choisi comme contact d'urgence a détecté un choc violent ou une chute le <b>${escapeHtml(when)}</b> (heure d'Algérie), sans réponse de sa part.</p>
+<p><b>Appelle-la d'abord.</b> Si elle ne répond pas, préviens les secours avec la position ci-dessous.</p>
+<p class="ar">اتصل بها أولاً. إذا لم تجب، اتصل بالنجدة مع الموقع أدناه.</p>
+</div>
+<div class="card">
+${maps ? `<a class="btn map" href="${maps}">Voir la position / عرض الموقع</a><small>Précision ± ${escapeHtml(Math.round(meta.accuracy || 0))} m</small>` : '<p>Position indisponible / الموقع غير متوفر</p>'}
+<a class="btn call" href="tel:14">14 – Protection civile / الحماية المدنية</a>
+<a class="btn call" href="tel:17">17 – Police / الشرطة</a>
+<a class="btn call" href="tel:1055">1055 – Gendarmerie / الدرك الوطني</a>
+</div>
+${photos ? `<div class="card">${photos}</div>` : ''}
+<p><small>Lien privé : ne le partage qu'avec les secours. Photos et position supprimées automatiquement le ${escapeHtml(until)}. – CarAudit365</small></p>
+</main></body></html>`;
+}
+
 // Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
 //
 // - POST /checkout  : crée le paiement Chargily (prix fixés ici)
@@ -205,6 +279,9 @@ async function sha256Hex(buf) {
 // - DELETE /media/...: supprime un média (auteur)
 // - PUT  /catalog    : photo floutée pour la base partagée (marque/modèle)
 // - GET  /media/c/...: photo de la base partagée (tout utilisateur connecté)
+// - POST /sos        : alerte après un choc (photos avant/arrière + position)
+// - GET  /s/{id}     : page de l'alerte pour le contact d'urgence (lien privé)
+// - DELETE /sos/{id} : « je vais bien », supprime l'alerte (auteur)
 //
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
@@ -472,11 +549,131 @@ async function catalogMedia(req, env, user, key) {
   return json({ error: 'not_found' }, 404);
 }
 
+// ------------------------------------------------------------ Alerte SOS
+
+const SOS_SLOTS = ['front', 'back'];
+const privateHeaders = {
+  'cache-control': 'private, no-store',
+  'x-robots-tag': 'noindex, nofollow',
+  'referrer-policy': 'no-referrer',
+};
+
+async function sosDelete(env, id) {
+  await Promise.all(['meta.json', ...SOS_SLOTS.map((s) => `${s}.jpg`)]
+    .map((f) => env.MEDIA.delete(`sos/${id}/${f}`)));
+}
+
+async function sosMeta(env, id) {
+  const o = await env.MEDIA.get(`sos/${id}/meta.json`);
+  if (!o) return null;
+  const meta = JSON.parse(await new Response(o.body).text());
+  if (Date.now() - new Date(meta.createdAt).getTime() > SOS_TTL_MS) {
+    await sosDelete(env, id);
+    return null;
+  }
+  return meta;
+}
+
+/** Repères sosu/{uid}/{horodatage}-{id} : limite d'envoi + suppression à 7 jours. */
+async function sosHousekeeping(env, uid) {
+  const now = Date.now();
+  const list = await env.MEDIA.list({ prefix: `sosu/${uid}/`, limit: 1000 });
+  let recent = 0;
+  for (const o of list.objects || []) {
+    const m = /\/(\d+)-([A-Za-z0-9_-]{22})$/.exec(o.key);
+    if (!m) continue;
+    const age = now - Number(m[1]);
+    if (age > SOS_TTL_MS) {
+      await sosDelete(env, m[2]);
+      await env.MEDIA.delete(o.key);
+    } else if (age < 3600_000) {
+      recent++;
+    }
+  }
+  return recent;
+}
+
+async function sosCreate(req, env, user, url) {
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  if (Number(req.headers.get('content-length') || 0) > 2 * SOS_PHOTO_MAX + 64 * 1024) {
+    throw new HttpError(413, 'too_large');
+  }
+  if ((await sosHousekeeping(env, user.uid)) >= SOS_PER_HOUR) throw new HttpError(429, 'too_many');
+  let form;
+  try {
+    form = await req.formData();
+  } catch {
+    throw new HttpError(400, 'bad_form');
+  }
+  const num = (k, lo, hi) => {
+    const v = Number(form.get(k));
+    return form.get(k) != null && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
+  };
+  const id = newSosId();
+  const photos = [];
+  for (const slot of SOS_SLOTS) {
+    const f = form.get(slot);
+    if (!f || typeof f === 'string') continue;
+    const buf = await f.arrayBuffer();
+    if (buf.byteLength > SOS_PHOTO_MAX) throw new HttpError(413, 'too_large');
+    if (!isJpeg(buf)) throw new HttpError(400, 'not_jpeg');
+    await env.MEDIA.put(`sos/${id}/${slot}.jpg`, buf, {
+      httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { uid: user.uid },
+    });
+    photos.push(slot);
+  }
+  const at = new Date(String(form.get('at') || ''));
+  const createdAt = new Date().toISOString();
+  const meta = {
+    uid: user.uid,
+    at: Number.isNaN(at.getTime()) ? createdAt : at.toISOString(),
+    createdAt,
+    lat: num('lat', -90, 90),
+    lng: num('lng', -180, 180),
+    accuracy: num('accuracy', 0, 100000),
+    photos,
+  };
+  await env.MEDIA.put(`sos/${id}/meta.json`, JSON.stringify(meta), {
+    httpMetadata: { contentType: 'application/json' }, customMetadata: { uid: user.uid },
+  });
+  await env.MEDIA.put(`sosu/${user.uid}/${Date.now()}-${id}`, '');
+  return json({ id, url: `${url.origin}/s/${id}`, expiresAt: new Date(Date.now() + SOS_TTL_MS).toISOString() });
+}
+
+/** Partie publique : page et photos, seulement avec l'identifiant secret. */
+async function sosPublic(req, env, p) {
+  const m = /^\/s\/([A-Za-z0-9_-]{22})(?:\/(front|back)\.jpg)?$/.exec(p);
+  if (!m || req.method !== 'GET' || !env.MEDIA) return null;
+  const meta = await sosMeta(env, m[1]);
+  if (!meta) {
+    return new Response('<!DOCTYPE html><meta charset="utf-8"><p>Alerte expirée ou supprimée. / انتهت صلاحية التنبيه.</p>',
+      { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', ...privateHeaders } });
+  }
+  if (!m[2]) {
+    return new Response(sosPage(meta, m[1]), {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
+        ...privateHeaders,
+      },
+    });
+  }
+  const o = await env.MEDIA.get(`sos/${m[1]}/${m[2]}.jpg`);
+  if (!o) return json({ error: 'not_found' }, 404);
+  return new Response(o.body, { headers: { 'content-type': 'image/jpeg', ...privateHeaders } });
+}
+
 async function route(req, env) {
   const url = new URL(req.url);
   const p = url.pathname;
 
   if (req.method === 'GET' && p === '/') return json({ ok: true, service: 'caraudit365' });
+
+  if (p.startsWith('/s/')) {
+    const r = await sosPublic(req, env, p);
+    if (r) return r;
+    return json({ error: 'not_found' }, 404);
+  }
 
   if (req.method === 'POST' && p === '/webhook') {
     const raw = await req.text();
@@ -502,6 +699,15 @@ async function route(req, env) {
 
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
   if (req.method === 'PUT' && p === '/catalog') return catalogPut(req, env, user, url);
+  if (req.method === 'POST' && p === '/sos') return sosCreate(req, env, user, url);
+  if (req.method === 'DELETE' && p.startsWith('/sos/')) {
+    const id = p.slice('/sos/'.length);
+    if (!validSosId(id) || !env.MEDIA) throw new HttpError(400, 'bad_id');
+    const meta = await sosMeta(env, id);
+    if (meta && meta.uid !== user.uid) throw new HttpError(403, 'not_yours');
+    if (meta) await sosDelete(env, id);
+    return json({ ok: true });
+  }
 
   const body = await req.json().catch(() => ({}));
 

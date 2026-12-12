@@ -189,3 +189,77 @@ export function validEntryId(id) { return ID_RE.test(String(id || '')); }
 export async function sha256Hex(buf) {
   return toHex(await crypto.subtle.digest('SHA-256', buf));
 }
+
+// ------------------------------------------------------- Alerte SOS
+// Après un choc sans réponse : photos avant/arrière + position, visibles par
+// le contact d'urgence via un lien privé, supprimées après 7 jours (loi 18-07).
+export const SOS_TTL_MS = 7 * 24 * 3600 * 1000;
+export const SOS_PHOTO_MAX = 4 * 1024 * 1024;
+export const SOS_PER_HOUR = 5;
+const SOS_ID_RE = /^[A-Za-z0-9_-]{22}$/;
+
+export function newSosId() {
+  return b64url(crypto.getRandomValues(new Uint8Array(16)));
+}
+
+export function validSosId(id) { return SOS_ID_RE.test(String(id || '')); }
+
+/** Vrai si les octets commencent comme un JPEG. */
+export function isJpeg(bytes) {
+  const b = new Uint8Array(bytes);
+  return b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+}
+
+export function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** Page vue par le contact d'urgence (français + arabe). */
+export function sosPage(meta, id) {
+  const at = new Date(meta.at || meta.createdAt);
+  const fmt = (o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', ...o }).format(at);
+  const when = `${fmt({ day: '2-digit', month: '2-digit', year: 'numeric' })} ${fmt({ hour: '2-digit', minute: '2-digit' })}`;
+  const until = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', day: '2-digit', month: '2-digit', year: 'numeric' })
+    .format(new Date(new Date(meta.createdAt).getTime() + SOS_TTL_MS));
+  const hasPos = Number.isFinite(meta.lat) && Number.isFinite(meta.lng);
+  const maps = hasPos ? `https://maps.google.com/?q=${meta.lat.toFixed(6)},${meta.lng.toFixed(6)}` : null;
+  const photos = (meta.photos || []).map((slot) => {
+    const label = slot === 'front' ? 'Caméra avant / الكاميرا الأمامية' : 'Caméra arrière / الكاميرا الخلفية';
+    return `<figure><img src="/s/${id}/${slot}.jpg" alt="${escapeHtml(label)}"><figcaption>${escapeHtml(label)}</figcaption></figure>`;
+  }).join('');
+  return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Alerte SOS – CarAudit365</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f4f5;color:#0a0a0a}
+header{background:#e11d48;color:#fff;padding:18px 16px}
+h1{margin:0;font-size:22px}
+main{padding:16px;max-width:640px;margin:auto}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px}
+.ar{direction:rtl;text-align:right}
+a.btn{display:block;text-align:center;padding:14px;border-radius:12px;margin:8px 0;font-weight:700;text-decoration:none}
+.call{background:#e11d48;color:#fff}.map{background:#facc15;color:#0a0a0a}
+figure{margin:0 0 12px}img{width:100%;border-radius:12px;background:#ddd}
+figcaption{font-size:13px;color:#555;margin-top:4px}
+small{color:#666}
+</style></head><body>
+<header><h1>Alerte SOS – choc ou chute détecté</h1><div class="ar">تنبيه طوارئ – تم رصد صدمة أو سقوط</div></header>
+<main>
+<div class="card">
+<p>Le téléphone de la personne qui t'a choisi comme contact d'urgence a détecté un choc violent ou une chute le <b>${escapeHtml(when)}</b> (heure d'Algérie), sans réponse de sa part.</p>
+<p><b>Appelle-la d'abord.</b> Si elle ne répond pas, préviens les secours avec la position ci-dessous.</p>
+<p class="ar">اتصل بها أولاً. إذا لم تجب، اتصل بالنجدة مع الموقع أدناه.</p>
+</div>
+<div class="card">
+${maps ? `<a class="btn map" href="${maps}">Voir la position / عرض الموقع</a><small>Précision ± ${escapeHtml(Math.round(meta.accuracy || 0))} m</small>` : '<p>Position indisponible / الموقع غير متوفر</p>'}
+<a class="btn call" href="tel:14">14 – Protection civile / الحماية المدنية</a>
+<a class="btn call" href="tel:17">17 – Police / الشرطة</a>
+<a class="btn call" href="tel:1055">1055 – Gendarmerie / الدرك الوطني</a>
+</div>
+${photos ? `<div class="card">${photos}</div>` : ''}
+<p><small>Lien privé : ne le partage qu'avec les secours. Photos et position supprimées automatiquement le ${escapeHtml(until)}. – CarAudit365</small></p>
+</main></body></html>`;
+}

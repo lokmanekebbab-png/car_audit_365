@@ -45,17 +45,20 @@ import io.flutter.plugin.common.MethodChannel;
 /**
  * Canal "caraudit/safety" : appels d'urgence (composeur), SMS et partage
  * pré-remplis, position GPS. Canal "caraudit/accel" : accéléromètre pour la
- * détection de chute. Rien n'est envoyé sans action de l'utilisateur.
+ * détection de chute. Seule exception : l'alerte au contact d'urgence,
+ * envoyée par SMS sans réponse après un choc, si l'utilisateur l'a activée.
  */
 public class MainActivity extends FlutterActivity {
     private static final String SAFETY = "caraudit/safety";
     private static final String ACCEL = "caraudit/accel";
     private static final int REQ_LOCATION = 4210;
     private static final int REQ_NOTIF = 4211;
+    private static final int REQ_SOS = 4212;
     private static final long FRESH_MS = 2 * 60 * 1000;
     private static final long FIX_TIMEOUT_MS = 12000;
 
     private MethodChannel.Result pendingLocation;
+    private MethodChannel.Result pendingSos;
     private SensorEventListener accelListener;
 
     @Override
@@ -123,6 +126,17 @@ public class MainActivity extends FlutterActivity {
                         }
                         case "location":
                             location(result);
+                            break;
+                        case "sosPermissions":
+                            sosPermissions(Boolean.TRUE.equals(call.argument("sms")),
+                                    Boolean.TRUE.equals(call.argument("camera")), result);
+                            break;
+                        case "sendSms":
+                            result.success(sendSms((String) call.argument("number"),
+                                    (String) call.argument("body")));
+                            break;
+                        case "capturePhotos":
+                            SosCamera.captureBoth(this, result::success);
                             break;
                         case "scheduleReminder": {
                             Number at = call.argument("at");
@@ -259,6 +273,60 @@ public class MainActivity extends FlutterActivity {
                 Uri.parse("https://wa.me/?text=" + Uri.encode(text))));
     }
 
+    private boolean granted(String p) {
+        return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private Map<String, Object> sosPermissionState() {
+        Map<String, Object> m = new HashMap<>();
+        m.put("sms", granted(Manifest.permission.SEND_SMS));
+        m.put("camera", granted(Manifest.permission.CAMERA));
+        m.put("location", hasLocationPermission());
+        return m;
+    }
+
+    /** Alerte contact d'urgence : SMS, caméra et position, demandés ensemble. */
+    private void sosPermissions(boolean sms, boolean camera, MethodChannel.Result result) {
+        List<String> ask = new ArrayList<>();
+        if (sms && !granted(Manifest.permission.SEND_SMS)) ask.add(Manifest.permission.SEND_SMS);
+        if (camera && !granted(Manifest.permission.CAMERA)) ask.add(Manifest.permission.CAMERA);
+        if (!hasLocationPermission()) {
+            ask.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            ask.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (ask.isEmpty()) {
+            result.success(sosPermissionState());
+            return;
+        }
+        if (pendingSos != null) pendingSos.success(sosPermissionState());
+        pendingSos = result;
+        requestPermissions(ask.toArray(new String[0]), REQ_SOS);
+    }
+
+    /**
+     * Envoie le SMS d'alerte directement (sans ouvrir l'application SMS).
+     * Seulement avec la permission SEND_SMS accordée par l'utilisateur.
+     */
+    private String sendSms(String number, String body) {
+        if (number == null || body == null || !number.matches("\\+?[0-9]{6,16}")) return "error";
+        if (!granted(Manifest.permission.SEND_SMS)) return "no_permission";
+        try {
+            android.telephony.SmsManager sm = Build.VERSION.SDK_INT >= 31
+                    ? getSystemService(android.telephony.SmsManager.class)
+                    : android.telephony.SmsManager.getDefault();
+            if (sm == null) return "error";
+            ArrayList<String> parts = sm.divideMessage(body);
+            if (parts.size() > 1) {
+                sm.sendMultipartTextMessage(number, null, parts, null, null);
+            } else {
+                sm.sendTextMessage(number, null, body, null, null);
+            }
+            return "sent";
+        } catch (Exception e) {
+            return "error";
+        }
+    }
+
     private boolean hasLocationPermission() {
         if (Build.VERSION.SDK_INT < 23) return true;
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -280,6 +348,12 @@ public class MainActivity extends FlutterActivity {
     @Override
     public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] grants) {
         super.onRequestPermissionsResult(code, perms, grants);
+        if (code == REQ_SOS && pendingSos != null) {
+            MethodChannel.Result r = pendingSos;
+            pendingSos = null;
+            r.success(sosPermissionState());
+            return;
+        }
         if (code != REQ_LOCATION || pendingLocation == null) return;
         MethodChannel.Result r = pendingLocation;
         pendingLocation = null;

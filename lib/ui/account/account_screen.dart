@@ -13,6 +13,8 @@ import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
+import 'package:caraudit/safety/sos.dart';
+import 'package:caraudit/ui/safety/emergency_contact_screen.dart';
 import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +28,7 @@ class AccountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(accountProvider);
     final notifier = ref.read(accountProvider.notifier);
+    final sosContact = ref.watch(emergencyContactProvider);
     final user = ref.watch(authUserProvider).valueOrNull ??
         ref.read(authServiceProvider).currentUser;
     void push(Widget w) =>
@@ -50,13 +53,17 @@ class AccountScreen extends ConsumerWidget {
         );
 
     Widget tile(IconData? icon, String title,
-            {Widget? trailing, VoidCallback? onTap, Color? color}) =>
+            {Widget? trailing,
+            VoidCallback? onTap,
+            Color? color,
+            String? subtitle}) =>
         ListTile(
           leading: icon == null
               ? null
               : Icon(icon, color: color ?? context.muted, size: 22),
           title: Text(context.tr(title),
               style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+          subtitle: subtitle == null ? null : Text(subtitle),
           trailing: trailing ?? const Icon(Icons.chevron_right),
           onTap: onTap,
         );
@@ -87,6 +94,11 @@ class AccountScreen extends ConsumerWidget {
             tile(Icons.sos, 'Signaler un incident',
                 color: CaTheme.danger,
                 onTap: () => push(const IncidentScreen())),
+            tile(Icons.contact_emergency_outlined, "Contact d'urgence",
+                subtitle: sosContact == null
+                    ? context.tr('Aucun : personne ne sera prévenu')
+                    : '${sosContact.name} · ${sosContact.phone}',
+                onTap: () => push(const EmergencyContactScreen())),
             SwitchListTile(
               key: const Key('fall-switch'),
               secondary: const Icon(Icons.vibration),

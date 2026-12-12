@@ -278,3 +278,90 @@ test('base partagée : photo floutée classée par marque/modèle', async () => 
   assert.equal((await call(up.key, t2, 'DELETE')).status, 200); // administrateur
   assert.equal(bucket.m.size, 0);
 });
+
+// ------------------------------------------------------- alerte SOS
+function fakeListBucket() {
+  const b = fakeBucket();
+  b.list = async ({ prefix }) => ({ objects: [...b.m.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) });
+  const put = b.put;
+  b.put = async (k, v, o) => put(k, typeof v === 'string' ? new TextEncoder().encode(v) : v, o);
+  return b;
+}
+
+test('alerte SOS : envoi, page privée, photos, suppression, limite', async () => {
+  fakeWorld();
+  const bucket = fakeListBucket();
+  const menv = { ...env, MEDIA: bucket };
+  const t1 = await idToken(goodClaims('u1'));
+  const t2 = await idToken(goodClaims('u2'));
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const send = (tok, { front = jpg, lat = '36.365', extra } = {}) => {
+    const fd = new FormData();
+    fd.set('at', '2026-12-12T14:00:00Z');
+    if (lat) { fd.set('lat', lat); fd.set('lng', '6.6147'); fd.set('accuracy', '12'); }
+    if (front) fd.set('front', new Blob([front], { type: 'image/jpeg' }), 'front.jpg');
+    fd.set('back', new Blob([jpg], { type: 'image/jpeg' }), 'back.jpg');
+    if (extra) extra(fd);
+    return worker.fetch(new Request('https://api.test/sos', {
+      method: 'POST', headers: tok ? { authorization: `Bearer ${tok}` } : {}, body: fd,
+    }), menv);
+  };
+  const get = (path, e = menv) => worker.fetch(new Request(`https://api.test${path}`), e);
+
+  assert.equal((await send(null)).status, 401);
+  assert.equal((await send(t1, { front: new Uint8Array([1, 2, 3, 4]) })).status, 400);
+
+  const r = await send(t1);
+  assert.equal(r.status, 200);
+  const { id, url } = await r.json();
+  assert.match(id, /^[A-Za-z0-9_-]{22}$/);
+  assert.equal(url, `https://api.test/s/${id}`);
+
+  // Page publique (sans connexion) : position, numéros, photos, pas d'indexation.
+  const page = await get(`/s/${id}`);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow');
+  const html = await page.text();
+  assert.match(html, /maps\.google\.com\/\?q=36\.365000,6\.614700/);
+  assert.match(html, /tel:14/);
+  assert.match(html, new RegExp(`/s/${id}/front\\.jpg`));
+  assert.doesNotMatch(html, /u1/);
+  const photo = await get(`/s/${id}/back.jpg`);
+  assert.equal(photo.status, 200);
+  assert.equal(photo.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await get(`/s/${id}/meta.json`)).status, 404);
+  assert.equal((await get('/s/AAAAAAAAAAAAAAAAAAAAAA')).status, 404);
+
+  // Seul l'auteur supprime.
+  const del = (tok) => worker.fetch(new Request(`https://api.test/sos/${id}`, {
+    method: 'DELETE', headers: { authorization: `Bearer ${tok}` } }), menv);
+  assert.equal((await del(t2)).status, 403);
+  assert.equal((await del(t1)).status, 200);
+  assert.equal((await get(`/s/${id}`)).status, 404);
+  assert.equal((await get(`/s/${id}/front.jpg`)).status, 404);
+
+  // Sans position : la page le dit.
+  const r2 = await (await send(t1, { lat: null })).json();
+  assert.match(await (await get(`/s/${r2.id}`)).text(), /Position indisponible/);
+
+  // Expiration après 7 jours.
+  const metaKey = `sos/${r2.id}/meta.json`;
+  const meta = JSON.parse(new TextDecoder().decode(bucket.m.get(metaKey).body));
+  meta.createdAt = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+  await bucket.put(metaKey, JSON.stringify(meta));
+  assert.equal((await get(`/s/${r2.id}`)).status, 404);
+  assert.equal(bucket.m.has(`sos/${r2.id}/front.jpg`), false);
+
+  // Limite : 5 alertes par heure.
+  for (let i = 0; i < 3; i++) assert.equal((await send(t1)).status, 200);
+  assert.equal((await send(t1)).status, 429);
+  assert.equal((await send(t2)).status, 200);
+
+  // Repères de plus de 7 jours : alerte supprimée au passage suivant.
+  const old = await (await send(t2)).json();
+  const marker = [...bucket.m.keys()].find((k) => k.endsWith(`-${old.id}`));
+  bucket.m.set(marker.replace(/\/\d+-/, `/${Date.now() - 8 * 24 * 3600 * 1000}-`), bucket.m.get(marker));
+  bucket.m.delete(marker);
+  await send(t2);
+  assert.equal(bucket.m.has(`sos/${old.id}/meta.json`), false);
+});

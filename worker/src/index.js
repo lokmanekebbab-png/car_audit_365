@@ -10,6 +10,9 @@
 // - DELETE /media/...: supprime un média (auteur)
 // - PUT  /catalog    : photo floutée pour la base partagée (marque/modèle)
 // - GET  /media/c/...: photo de la base partagée (tout utilisateur connecté)
+// - POST /sos        : alerte après un choc (photos avant/arrière + position)
+// - GET  /s/{id}     : page de l'alerte pour le contact d'urgence (lien privé)
+// - DELETE /sos/{id} : « je vais bien », supprime l'alerte (auteur)
 //
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
@@ -18,6 +21,7 @@
 import {
   MEDIA_LIMITS, MEDIA_TYPES, buildMediaKey, mediaKind, parseMediaKey, sha256Hex, validEntryId,
   buildCatalogKey, parseCatalogKey, validSlug,
+  SOS_TTL_MS, SOS_PHOTO_MAX, SOS_PER_HOUR, newSosId, validSosId, isJpeg, sosPage,
   OFFERS, chargilyBase, fieldsToObj, normalizeVin, objToFields,
   signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
 } from './lib.js';
@@ -283,11 +287,131 @@ async function catalogMedia(req, env, user, key) {
   return json({ error: 'not_found' }, 404);
 }
 
+// ------------------------------------------------------------ Alerte SOS
+
+const SOS_SLOTS = ['front', 'back'];
+const privateHeaders = {
+  'cache-control': 'private, no-store',
+  'x-robots-tag': 'noindex, nofollow',
+  'referrer-policy': 'no-referrer',
+};
+
+async function sosDelete(env, id) {
+  await Promise.all(['meta.json', ...SOS_SLOTS.map((s) => `${s}.jpg`)]
+    .map((f) => env.MEDIA.delete(`sos/${id}/${f}`)));
+}
+
+async function sosMeta(env, id) {
+  const o = await env.MEDIA.get(`sos/${id}/meta.json`);
+  if (!o) return null;
+  const meta = JSON.parse(await new Response(o.body).text());
+  if (Date.now() - new Date(meta.createdAt).getTime() > SOS_TTL_MS) {
+    await sosDelete(env, id);
+    return null;
+  }
+  return meta;
+}
+
+/** Repères sosu/{uid}/{horodatage}-{id} : limite d'envoi + suppression à 7 jours. */
+async function sosHousekeeping(env, uid) {
+  const now = Date.now();
+  const list = await env.MEDIA.list({ prefix: `sosu/${uid}/`, limit: 1000 });
+  let recent = 0;
+  for (const o of list.objects || []) {
+    const m = /\/(\d+)-([A-Za-z0-9_-]{22})$/.exec(o.key);
+    if (!m) continue;
+    const age = now - Number(m[1]);
+    if (age > SOS_TTL_MS) {
+      await sosDelete(env, m[2]);
+      await env.MEDIA.delete(o.key);
+    } else if (age < 3600_000) {
+      recent++;
+    }
+  }
+  return recent;
+}
+
+async function sosCreate(req, env, user, url) {
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  if (Number(req.headers.get('content-length') || 0) > 2 * SOS_PHOTO_MAX + 64 * 1024) {
+    throw new HttpError(413, 'too_large');
+  }
+  if ((await sosHousekeeping(env, user.uid)) >= SOS_PER_HOUR) throw new HttpError(429, 'too_many');
+  let form;
+  try {
+    form = await req.formData();
+  } catch {
+    throw new HttpError(400, 'bad_form');
+  }
+  const num = (k, lo, hi) => {
+    const v = Number(form.get(k));
+    return form.get(k) != null && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
+  };
+  const id = newSosId();
+  const photos = [];
+  for (const slot of SOS_SLOTS) {
+    const f = form.get(slot);
+    if (!f || typeof f === 'string') continue;
+    const buf = await f.arrayBuffer();
+    if (buf.byteLength > SOS_PHOTO_MAX) throw new HttpError(413, 'too_large');
+    if (!isJpeg(buf)) throw new HttpError(400, 'not_jpeg');
+    await env.MEDIA.put(`sos/${id}/${slot}.jpg`, buf, {
+      httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { uid: user.uid },
+    });
+    photos.push(slot);
+  }
+  const at = new Date(String(form.get('at') || ''));
+  const createdAt = new Date().toISOString();
+  const meta = {
+    uid: user.uid,
+    at: Number.isNaN(at.getTime()) ? createdAt : at.toISOString(),
+    createdAt,
+    lat: num('lat', -90, 90),
+    lng: num('lng', -180, 180),
+    accuracy: num('accuracy', 0, 100000),
+    photos,
+  };
+  await env.MEDIA.put(`sos/${id}/meta.json`, JSON.stringify(meta), {
+    httpMetadata: { contentType: 'application/json' }, customMetadata: { uid: user.uid },
+  });
+  await env.MEDIA.put(`sosu/${user.uid}/${Date.now()}-${id}`, '');
+  return json({ id, url: `${url.origin}/s/${id}`, expiresAt: new Date(Date.now() + SOS_TTL_MS).toISOString() });
+}
+
+/** Partie publique : page et photos, seulement avec l'identifiant secret. */
+async function sosPublic(req, env, p) {
+  const m = /^\/s\/([A-Za-z0-9_-]{22})(?:\/(front|back)\.jpg)?$/.exec(p);
+  if (!m || req.method !== 'GET' || !env.MEDIA) return null;
+  const meta = await sosMeta(env, m[1]);
+  if (!meta) {
+    return new Response('<!DOCTYPE html><meta charset="utf-8"><p>Alerte expirée ou supprimée. / انتهت صلاحية التنبيه.</p>',
+      { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', ...privateHeaders } });
+  }
+  if (!m[2]) {
+    return new Response(sosPage(meta, m[1]), {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
+        ...privateHeaders,
+      },
+    });
+  }
+  const o = await env.MEDIA.get(`sos/${m[1]}/${m[2]}.jpg`);
+  if (!o) return json({ error: 'not_found' }, 404);
+  return new Response(o.body, { headers: { 'content-type': 'image/jpeg', ...privateHeaders } });
+}
+
 async function route(req, env) {
   const url = new URL(req.url);
   const p = url.pathname;
 
   if (req.method === 'GET' && p === '/') return json({ ok: true, service: 'caraudit365' });
+
+  if (p.startsWith('/s/')) {
+    const r = await sosPublic(req, env, p);
+    if (r) return r;
+    return json({ error: 'not_found' }, 404);
+  }
 
   if (req.method === 'POST' && p === '/webhook') {
     const raw = await req.text();
@@ -313,6 +437,15 @@ async function route(req, env) {
 
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
   if (req.method === 'PUT' && p === '/catalog') return catalogPut(req, env, user, url);
+  if (req.method === 'POST' && p === '/sos') return sosCreate(req, env, user, url);
+  if (req.method === 'DELETE' && p.startsWith('/sos/')) {
+    const id = p.slice('/sos/'.length);
+    if (!validSosId(id) || !env.MEDIA) throw new HttpError(400, 'bad_id');
+    const meta = await sosMeta(env, id);
+    if (meta && meta.uid !== user.uid) throw new HttpError(403, 'not_yours');
+    if (meta) await sosDelete(env, id);
+    return json({ ok: true });
+  }
 
   const body = await req.json().catch(() => ({}));
 

@@ -28,6 +28,8 @@ import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/radar_scope.dart';
+import 'package:caraudit/safety/sos.dart';
+import 'package:caraudit/ui/safety/emergency_contact_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -44,6 +46,26 @@ import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _Contact extends EmergencyContactNotifier {
+  _Contact(EmergencyContact? c) : super(autoLoad: false) {
+    state = c;
+  }
+}
+
+/// Alerte simulée (pas de GPS, caméra ni SMS pendant les captures).
+class _FakeSos extends SosService {
+  final SosResult result;
+  const _FakeSos(this.result);
+  @override
+  Future<SosResult> trigger(EmergencyContact c, {DateTime? now}) async =>
+      result;
+}
+
+final _karim = EmergencyContact(
+    name: 'Karim (frère)',
+    phone: '+213661234567',
+    consentAt: DateTime(2026, 12, 12));
 
 class _Acc extends AccountNotifier {
   _Acc(AccountState s) : super(autoLoad: false) {
@@ -94,6 +116,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     bool stolen = false,
     bool settle = true,
     AppUser? user,
+    EmergencyContact? sosContact,
     String? tap}) async {
   tester.view.physicalSize = const Size(1080, 2280);
   tester.view.devicePixelRatio = 2.75;
@@ -102,6 +125,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
   await tester.pumpWidget(ProviderScope(
     overrides: [
       accountProvider.overrideWith((ref) => _Acc(acc)),
+      emergencyContactProvider.overrideWith((ref) => _Contact(sosContact)),
       authServiceProvider.overrideWithValue(_StaticAuth(user)),
       authUserProvider.overrideWith((ref) => Stream.value(user)),
       maintenanceRepositoryProvider.overrideWithValue(_sampleCarnet()),
@@ -816,4 +840,48 @@ void main() {
       RadarScanView.debugFreezeAt = null;
     });
   }
+
+  // Contact d'urgence (alerte après un choc)
+  final sosFix = GeoFix(36.36500, 6.61470, 12, DateTime(2026, 12, 12, 15, 42));
+  testWidgets(
+      '71 contact urgence',
+      (t) => shot(t, '71_contact_urgence', const EmergencyContactScreen(),
+          sosContact: _karim));
+  testWidgets(
+      '72 chute contact',
+      (t) => shot(t, '72_chute_avec_contact', const FallAlertScreen(),
+          sosContact: _karim, settle: false));
+  testWidgets(
+      '73 alerte envoyee',
+      (t) => shot(
+          t,
+          '73_alerte_envoyee',
+          IncidentScreen(
+              initialType: IncidentType.accident,
+              afterFall: true,
+              debugLocation: GeoResult.ok(sosFix),
+              sosContact: _karim,
+              sosService: _FakeSos(SosResult(SosDelivery.sent,
+                  fix: sosFix,
+                  photos: 2,
+                  upload: const SosUpload('x', 'https://x/s/x'))))));
+  testWidgets(
+      '74 compte contact',
+      (t) => shot(t, '74_compte_contact_urgence', const AccountScreen(),
+          account: withReports, sosContact: _karim, scroll: 200));
+  testWidgets(
+      '75 arabe alerte',
+      (t) => shot(
+          t,
+          '75_arabe_alerte_envoyee',
+          IncidentScreen(
+              initialType: IncidentType.accident,
+              afterFall: true,
+              debugLocation: GeoResult.ok(sosFix),
+              sosContact: _karim,
+              sosService: _FakeSos(SosResult(SosDelivery.sent,
+                  fix: sosFix,
+                  photos: 2,
+                  upload: const SosUpload('x', 'https://x/s/x')))),
+          lang: AppLang.ar));
 }

@@ -1,0 +1,208 @@
+import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/report/car_report.dart';
+import 'package:caraudit/safety/safety_service.dart';
+import 'package:caraudit/safety/sos.dart';
+import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Message qui prévient la personne qu'elle a été choisie comme contact
+/// d'urgence (elle sait ainsi pourquoi elle pourrait recevoir une alerte).
+const kSosInviteSms =
+    "CarAudit365 : je t'ai choisi comme contact d'urgence. Si mon telephone "
+    'detecte un choc violent ou une chute et que je ne reponds pas, tu '
+    'recevras un SMS avec ma position GPS et un lien vers des photos (valable '
+    '7 jours). Appelle-moi, puis le 14 ou le 17 si je ne reponds pas.';
+
+/// Choix du contact d'urgence et consentements (loi 18-07).
+class EmergencyContactScreen extends ConsumerStatefulWidget {
+  final SosNative native;
+  final SafetyService safety;
+  const EmergencyContactScreen(
+      {super.key,
+      this.native = const SosNative(),
+      this.safety = const SafetyService()});
+
+  @override
+  ConsumerState<EmergencyContactScreen> createState() =>
+      _EmergencyContactScreenState();
+}
+
+class _EmergencyContactScreenState
+    extends ConsumerState<EmergencyContactScreen> {
+  final _form = GlobalKey<FormState>();
+  late final EmergencyContact? _initial = ref.read(emergencyContactProvider);
+  late final _name = TextEditingController(text: _initial?.name ?? '');
+  late final _phone = TextEditingController(text: _initial?.phone ?? '');
+  late bool _autoSms = _initial?.autoSms ?? true;
+  late bool _photos = _initial?.photos ?? true;
+  late bool _consent = _initial != null;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  void _snack(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    if (!_consent) {
+      _snack(context.tr('Coche la case de consentement pour continuer.'));
+      return;
+    }
+    setState(() => _saving = true);
+    final c = EmergencyContact(
+      name: _name.text.trim(),
+      phone: normalizePhone(_phone.text)!,
+      autoSms: _autoSms,
+      photos: _photos,
+      consentAt: DateTime.now(),
+    );
+    final granted =
+        await widget.native.requestPermissions(sms: _autoSms, camera: _photos);
+    await ref.read(emergencyContactProvider.notifier).save(c);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    final missing = [
+      if (_autoSms && granted['sms'] == false) context.tr('SMS'),
+      if (_photos && granted['camera'] == false) context.tr('caméra'),
+      if (granted['location'] == false) context.tr('position'),
+    ];
+    _snack(missing.isEmpty
+        ? context.tr("Contact d'urgence enregistré.")
+        : context.tr(
+            'Contact enregistré, mais permission refusée : {p}. Tu peux la donner dans les réglages du téléphone.',
+            {'p': missing.join(', ')}));
+  }
+
+  Future<void> _invite() async {
+    final c = ref.read(emergencyContactProvider);
+    if (c == null) return;
+    final r =
+        c.autoSms ? await widget.native.sendSms(c.phone, kSosInviteSms) : '';
+    if (r == 'sent') {
+      if (mounted) {
+        _snack(context.tr('SMS envoyé à {name}.', {'name': c.name}));
+      }
+      return;
+    }
+    final ok = await widget.safety.sms(kSosInviteSms, number: c.phone);
+    if (!ok && mounted) {
+      _snack(context.tr("Aucune application disponible pour cette action."));
+    }
+  }
+
+  Future<void> _remove() async {
+    await ref.read(emergencyContactProvider.notifier).clear();
+    if (!mounted) return;
+    setState(() {
+      _name.clear();
+      _phone.clear();
+      _consent = false;
+    });
+    _snack(context.tr("Contact d'urgence supprimé."));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = ref.watch(emergencyContactProvider);
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr("Contact d'urgence"))),
+      body: Form(
+        key: _form,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Callout(
+            level: ReportLevel.unknown,
+            title: context.tr('Comment ça marche ?'),
+            body: context.tr(
+                "Si le téléphone détecte une chute ou un choc violent pendant que l'application est ouverte, l'écran « Tout va bien ? » s'affiche 30 secondes. Sans réponse, ton contact reçoit un SMS avec ta position GPS et un lien vers une photo de la caméra avant et de la caméra arrière. Si tu réponds « Je vais bien », rien n'est envoyé."),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            key: const Key('sos-name'),
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+                labelText: context.tr('Nom du contact'),
+                prefixIcon: const Icon(Icons.person_outline)),
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? context.tr('Indique un nom.')
+                : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('sos-phone'),
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+                labelText: context.tr('Numéro de téléphone'),
+                hintText: '05 / 06 / 07 …',
+                prefixIcon: const Icon(Icons.phone_outlined)),
+            validator: (v) => normalizePhone(v ?? '') == null
+                ? context.tr('Numéro invalide (ex. 0661 23 45 67).')
+                : null,
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            key: const Key('sos-auto'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.tr('Envoyer le SMS automatiquement')),
+            subtitle: Text(context.tr(
+                "Sinon, l'application SMS s'ouvre avec le message et il faut appuyer sur Envoyer.")),
+            value: _autoSms,
+            onChanged: (v) => setState(() => _autoSms = v),
+          ),
+          SwitchListTile(
+            key: const Key('sos-photos'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.tr('Joindre les photos avant et arrière')),
+            subtitle: Text(context.tr(
+                'Nécessite un compte Google connecté et Internet. Photos visibles par lien privé, supprimées après 7 jours.')),
+            value: _photos,
+            onChanged: (v) => setState(() => _photos = v),
+          ),
+          const SizedBox(height: 4),
+          CheckboxListTile(
+            key: const Key('sos-consent'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _consent,
+            onChanged: (v) => setState(() => _consent = v ?? false),
+            title: Text(
+              context.tr(
+                  "J'accepte qu'en cas d'alerte sans réponse, ma position et ces photos soient transmises uniquement à ce contact (loi 18-07). J'ai informé cette personne."),
+              style: const TextStyle(fontSize: 13.5),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            key: const Key('sos-save'),
+            onPressed: _saving ? null : _save,
+            child: Text(context.tr('Enregistrer')),
+          ),
+          if (saved != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const Key('sos-invite'),
+              icon: const Icon(Icons.sms_outlined),
+              label: Text(
+                  context.tr('Prévenir {name} par SMS', {'name': saved.name})),
+              onPressed: _invite,
+            ),
+            TextButton(
+              key: const Key('sos-remove'),
+              onPressed: _remove,
+              child:
+                  Text(context.tr('Supprimer le contact et mon consentement')),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}

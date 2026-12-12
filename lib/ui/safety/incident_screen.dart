@@ -2,6 +2,7 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
+import 'package:caraudit/safety/sos.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'dart:io';
 
@@ -23,6 +24,10 @@ class IncidentScreen extends StatefulWidget {
   /// Pour les tests et captures : pas d'appel au GPS.
   final GeoResult? debugLocation;
 
+  /// Contact d'urgence à prévenir automatiquement (après une chute).
+  final EmergencyContact? sosContact;
+  final SosService? sosService;
+
   const IncidentScreen({
     super.key,
     this.initialType = IncidentType.theft,
@@ -31,6 +36,8 @@ class IncidentScreen extends StatefulWidget {
     this.stolenCountries = const [],
     this.afterFall = false,
     this.debugLocation,
+    this.sosContact,
+    this.sosService,
   });
 
   @override
@@ -49,14 +56,125 @@ class _IncidentScreenState extends State<IncidentScreen> {
   final List<SceneMedia> _media = [];
   static const _maxMedia = 6;
 
+  /// Alerte au contact d'urgence : null = pas d'alerte.
+  bool _sosRunning = false;
+  SosResult? _sos;
+  SosDelivery? _sosCancel;
+
   @override
   void initState() {
     super.initState();
     if (widget.debugLocation != null) {
       _geo = widget.debugLocation;
-    } else {
+    }
+    if (widget.sosContact != null) {
+      _sendSos();
+    } else if (widget.debugLocation == null) {
       _locate();
     }
+  }
+
+  Future<void> _sendSos() async {
+    final c = widget.sosContact!;
+    setState(() {
+      _sosRunning = true;
+      _locating = widget.debugLocation == null;
+    });
+    final r = await (widget.sosService ?? const SosService()).trigger(c);
+    if (!mounted) return;
+    setState(() {
+      _sos = r;
+      _sosRunning = false;
+      _locating = false;
+      if (widget.debugLocation == null) {
+        _geo = r.fix != null
+            ? GeoResult.ok(r.fix!)
+            : const GeoResult.fail(GeoError.unavailable);
+      }
+    });
+  }
+
+  Future<void> _cancelSos() async {
+    final d = await (widget.sosService ?? const SosService())
+        .cancel(widget.sosContact!, _sos!);
+    if (mounted) setState(() => _sosCancel = d);
+  }
+
+  Widget _sosCard(BuildContext context) {
+    final c = widget.sosContact!;
+    final r = _sos;
+    if (_sosRunning || r == null) {
+      return CaCard(
+        key: const Key('sos-sending'),
+        child: Row(children: [
+          const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5)),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Text(context.tr(
+                  "Envoi de l'alerte à {name} (position et photos)…",
+                  {'name': c.name}))),
+        ]),
+      );
+    }
+    final withLink = r.upload != null;
+    final (ReportLevel level, String title, String body) = switch (r.delivery) {
+      SosDelivery.sent => (
+          ReportLevel.ok,
+          context.tr('Alerte envoyée à {name}', {'name': c.name}),
+          context.tr(
+              withLink
+                  ? 'SMS envoyé avec ta position et le lien des photos (supprimées après 7 jours).'
+                  : 'SMS envoyé avec ta position.',
+              {}),
+        ),
+      SosDelivery.prefilled => (
+          ReportLevel.warning,
+          context.tr('Appuie sur Envoyer dans ton application SMS'),
+          context.tr(
+              "Le message d'alerte pour {name} est prêt. L'envoi automatique n'est pas autorisé sur ce téléphone.",
+              {'name': c.name}),
+        ),
+      SosDelivery.failed => (
+          ReportLevel.warning,
+          context.tr("L'alerte n'a pas pu partir"),
+          context
+              .tr('Appelle toi-même les secours ou {name}.', {'name': c.name}),
+        ),
+    };
+    return Column(
+        key: const Key('sos-result'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Callout(level: level, title: title, body: body),
+          const SizedBox(height: 8),
+          if (r.delivery == SosDelivery.failed)
+            OutlinedButton.icon(
+              key: const Key('sos-retry'),
+              icon: const Icon(Icons.refresh),
+              label: Text(context.tr("Renvoyer l'alerte")),
+              onPressed: _sendSos,
+            )
+          else if (_sosCancel == null)
+            OutlinedButton.icon(
+              key: const Key('sos-cancel'),
+              icon: const Icon(Icons.check_circle_outline),
+              label: Text(context
+                  .tr("Je vais bien, prévenir {name}", {'name': c.name})),
+              onPressed: _cancelSos,
+            )
+          else
+            Text(
+                context.tr(
+                    _sosCancel == SosDelivery.failed
+                        ? "Le message « je vais bien » n'a pas pu partir."
+                        : 'Message « je vais bien » envoyé à {name}.',
+                    {'name': c.name}),
+                key: const Key('sos-cancelled'),
+                textAlign: TextAlign.center),
+        ]);
   }
 
   @override
@@ -148,6 +266,10 @@ class _IncidentScreenState extends State<IncidentScreen> {
               body: context.tr(
                   "Ne t'approche pas du véhicule et ne confronte personne. Préviens la Police ou la Gendarmerie avec la position ci-dessous."),
             ),
+            const SizedBox(height: 14),
+          ],
+          if (widget.sosContact != null) ...[
+            _sosCard(context),
             const SizedBox(height: 14),
           ],
           if (widget.afterFall) ...[

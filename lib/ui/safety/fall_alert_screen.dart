@@ -3,21 +3,24 @@ import 'dart:async';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/safety/safety_service.dart';
+import 'package:caraudit/safety/sos.dart';
 import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// « Tout va bien ? » après une chute ou un choc. Sans réponse à la fin du
-/// compte à rebours, l'écran de signalement s'ouvre avec les secours.
-class FallAlertScreen extends StatefulWidget {
+/// compte à rebours, l'écran de signalement s'ouvre avec les secours et,
+/// si un contact d'urgence est enregistré, l'alerte SMS lui est envoyée.
+class FallAlertScreen extends ConsumerStatefulWidget {
   final int seconds;
   const FallAlertScreen({super.key, this.seconds = 30});
 
   @override
-  State<FallAlertScreen> createState() => _FallAlertScreenState();
+  ConsumerState<FallAlertScreen> createState() => _FallAlertScreenState();
 }
 
-class _FallAlertScreenState extends State<FallAlertScreen> {
+class _FallAlertScreenState extends ConsumerState<FallAlertScreen> {
   late int _left = widget.seconds;
   Timer? _timer;
 
@@ -46,13 +49,19 @@ class _FallAlertScreenState extends State<FallAlertScreen> {
   void _needHelp() {
     _timer?.cancel();
     SystemSound.play(SystemSoundType.alert);
+    final contact = ref.read(emergencyContactProvider);
+    final sos = ref.read(sosServiceProvider);
     Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => const IncidentScreen(
-            initialType: IncidentType.accident, afterFall: true)));
+        builder: (_) => IncidentScreen(
+            initialType: IncidentType.accident,
+            afterFall: true,
+            sosContact: contact,
+            sosService: sos)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final contact = ref.watch(emergencyContactProvider);
     return Scaffold(
       backgroundColor: CaTheme.danger,
       body: SafeArea(
@@ -91,8 +100,15 @@ class _FallAlertScreenState extends State<FallAlertScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-                context
-                    .tr("Sans réponse, l'écran d'appel des secours s'ouvrira."),
+                contact == null
+                    ? context.tr(
+                        "Sans réponse, l'écran d'appel des secours s'ouvrira.")
+                    : context.tr(
+                        contact.photos
+                            ? 'Sans réponse, {name} recevra un SMS avec ta position et les photos des caméras avant et arrière.'
+                            : 'Sans réponse, {name} recevra un SMS avec ta position.',
+                        {'name': contact.name}),
+                key: const Key('fall-hint'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70)),
             const Spacer(),
