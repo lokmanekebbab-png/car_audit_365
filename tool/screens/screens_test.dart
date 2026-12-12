@@ -163,11 +163,11 @@ ButtonStyle? _fbButton(ButtonStyle? s) {
           ts.copyWith(fontFamilyFallback: _fallback)));
 }
 
-const _va = 'JN1BAAB10Z0012345', _vb = 'VF1BB05CF26012345';
+const _va = 'VF15R0J0H62012345', _vb = 'WVWZZZCDZMW012345';
 final _media = MemoryMediaService();
 
 MediaItem _mi(String key, String file, MediaPhase ph, String cat, DateTime at,
-    {bool video = false, bool live = true, double? lat, double? lng}) {
+    {bool video = false, bool live = true, double? lat, double? lng, int km = 71400}) {
   final bytes = File(file).readAsBytesSync();
   _media.files[key] = bytes;
   return MediaItem(
@@ -176,7 +176,7 @@ MediaItem _mi(String key, String file, MediaPhase ph, String cat, DateTime at,
       phase: ph,
       category: cat,
       capturedAt: at,
-      mileage: 112300,
+      mileage: km,
       live: live,
       sha256: sha256Of(bytes),
       size: bytes.length,
@@ -194,64 +194,83 @@ MaintenanceRepository _sampleCarnet() {
           garage: garage, cost: cost, notes: notes, hasInvoice: inv, status: s,
           parts: parts, labourCost: labour, nextDueKm: nextKm, nextDueDate: nextDate,
           media: media, verification: v);
-  const n = 'assets/nissan_samples', x = 'assets/nissan_accidents';
+  // Photos de démonstration : plaques floutées (loi 18-07).
+  const c = 'tool/screens/samples';
   return MemoryMaintenanceRepository([
-    m('1', _va, MaintenanceType.oil, DateTime(2024, 2, 10), 81200,
-        garage: 'Garage El Khroub', cost: 9500, notes: 'Huile 5W30 + filtre', inv: true),
-    m('2', _va, MaintenanceType.brakes, DateTime(2024, 9, 3), 88900,
-        garage: 'Auto Service Constantine', v: Verification.pro, labour: 4000,
+    m('1', _va, MaintenanceType.oil, DateTime(2023, 5, 14), 31500,
+        garage: 'Speedy Auto Bir Mourad Raïs', cost: 8200, notes: 'Huile 5W40 Elf + filtre à huile', inv: true),
+    m('2', _va, MaintenanceType.tires, DateTime(2024, 3, 2), 42800,
+        garage: 'Pneus Service Kouba', v: Verification.pro, labour: 2000,
         parts: const [
-          Part(name: 'Plaquettes avant', brand: 'Bosch', ref: '0986494', unitPrice: 6500, warrantyMonths: 12, nextDueKm: 118900),
-          Part(name: 'Liquide de frein DOT4', qty: 2, unitPrice: 900),
+          Part(name: 'Pneus 195/55 R16', brand: 'Michelin', ref: 'Primacy 4', qty: 4, unitPrice: 14500, warrantyMonths: 24, nextDueKm: 82800),
+          Part(name: 'Équilibrage + valves', qty: 4, unitPrice: 500),
         ]),
-    m('3', _va, MaintenanceType.inspection, DateTime(2025, 4, 22), 95400),
-    m('4', _va, MaintenanceType.accident, DateTime(2025, 7, 5), 98100,
-        cost: 45000, notes: 'Pare-choc avant, constat amiable', inv: true,
+    m('3', _va, MaintenanceType.battery, DateTime(2024, 12, 18), 51200,
+        garage: 'Électricité Auto Hussein Dey', cost: 16500,
+        parts: const [Part(name: 'Batterie 12V 60Ah', brand: 'Varta', ref: 'E44', unitPrice: 15000, warrantyMonths: 24)]),
+    m('4', _va, MaintenanceType.body, DateTime(2025, 6, 9), 58700,
+        garage: 'Tôlerie Peinture Chéraga', cost: 38000, notes: 'Rayure portière droite, débosselage et peinture', inv: true,
         media: [
-          _mi('k/acc1', '$x/n1.jpg', MediaPhase.before, 'Carrosserie', DateTime(2025, 7, 5, 18, 2), lat: 36.36502, lng: 6.61471),
-          _mi('k/acc2', '$x/n2.jpg', MediaPhase.after, 'Carrosserie', DateTime(2025, 7, 20, 11, 15)),
+          _mi('k/b1', '$c/clio2.jpg', MediaPhase.before, 'Carrosserie', DateTime(2025, 6, 9, 17, 40), lat: 36.7525, lng: 3.04197, km: 58700),
+          _mi('k/b2', '$c/clio4.jpg', MediaPhase.after, 'Carrosserie', DateTime(2025, 6, 16, 12, 5), km: 58720),
         ]),
-    m('5', _va, MaintenanceType.service, DateTime(2026, 11, 2), 112300,
-        garage: 'Garage El Khroub', s: ModerationStatus.pending, labour: 6000,
-        notes: 'Révision complète : vidange, filtres air/huile/habitacle, contrôle freins.',
-        nextKm: 122300, nextDate: DateTime(2027, 11, 2),
+    m('5', _va, MaintenanceType.aircon, DateTime(2025, 7, 1), 60100,
+        garage: 'Clim Auto Bab Ezzouar', cost: 7000, notes: 'Recharge gaz R134a + filtre habitacle'),
+    m('6', _va, MaintenanceType.service, DateTime(2026, 10, 20), 71400,
+        garage: 'Renault Service Alger', s: ModerationStatus.pending, labour: 7500,
+        notes: 'Révision 75 000 km : vidange, filtres, bougies, contrôle freins et courroie.',
+        nextKm: 86400, nextDate: DateTime(2027, 10, 20),
         parts: const [
-          Part(name: 'Huile moteur 5W30', brand: 'Total', qty: 4, unitPrice: 1500, nextDueKm: 122300),
-          Part(name: 'Filtre à huile', brand: 'Mann', ref: 'W 610/3', unitPrice: 1200, nextDueKm: 122300),
-          Part(name: 'Filtre à air', brand: 'Mann', ref: 'C 2433', unitPrice: 1800, nextDueKm: 127300),
+          Part(name: 'Huile moteur 5W40', brand: 'Elf', ref: 'Evolution 900', qty: 5, unitPrice: 1400, nextDueKm: 86400),
+          Part(name: 'Filtre à huile', brand: 'Renault', ref: '8200768913', unitPrice: 1300, nextDueKm: 86400),
+          Part(name: 'Bougies', brand: 'NGK', ref: 'PLZKAR6A', qty: 3, unitPrice: 1600, nextDueKm: 101400),
         ],
         media: [
-          _mi('k/s1', '$n/1.jpeg', MediaPhase.before, 'Compteur', DateTime(2026, 11, 2, 9, 5)),
-          _mi('k/s2', '$n/2.jpeg', MediaPhase.before, 'Extérieur', DateTime(2026, 11, 2, 9, 6)),
-          _mi('k/s3', '$n/3.jpeg', MediaPhase.during, 'Moteur', DateTime(2026, 11, 2, 9, 40)),
-          _mi('k/s4', '$n/4.jpeg', MediaPhase.after, 'Pièces remplacées', DateTime(2026, 11, 2, 10, 20), live: false),
-          _mi('k/s5', '$n/1.jpeg', MediaPhase.control, 'Démarrage à froid', DateTime(2026, 11, 2, 10, 30), video: true),
+          _mi('k/s1', '$c/clio3.jpg', MediaPhase.before, 'Extérieur', DateTime(2026, 10, 20, 8, 55)),
+          _mi('k/s2', '$c/clio1.jpg', MediaPhase.before, 'Extérieur', DateTime(2026, 10, 20, 8, 56)),
+          _mi('k/s3', '$c/clio2.jpg', MediaPhase.after, 'Extérieur', DateTime(2026, 10, 20, 11, 10), live: false),
+          _mi('k/s4', '$c/clio3.jpg', MediaPhase.control, 'Démarrage à froid', DateTime(2026, 10, 20, 11, 20), video: true),
         ]),
-    m('6', _vb, MaintenanceType.timing, DateTime(2026, 6, 14), 140000,
-        garage: 'Garage Sidi Mabrouk', cost: 32000, inv: true, nextKm: 230000),
+    m('7', _vb, MaintenanceType.timing, DateTime(2026, 6, 14), 98000,
+        garage: 'VW Service Oran', cost: 54000, inv: true, nextKm: 218000),
   ]);
 }
 
 GarageRepository _sampleGarage() => MemoryGarageRepository(vehicles: [
       VehicleCard(
           vin: _va,
-          createdAt: DateTime(2024, 1, 1),
-          make: 'Nissan',
-          model: 'Sunny',
-          version: 'Almera B10',
-          year: 2007,
-          plate: '01234-107-25',
+          createdAt: DateTime(2023, 1, 1),
+          make: 'Renault',
+          model: 'Clio 4',
+          version: 'Limited',
+          year: 2019,
+          plate: '00000-119-16',
           fuel: 'Essence',
-          displacement: '1.6',
-          powerHp: 107,
+          displacement: '0.9 TCe',
+          powerHp: 90,
           gearbox: 'Manuelle',
-          color: 'Gris',
-          currentKm: 113000,
-          owners: 2),
+          color: 'Gris titanium',
+          currentKm: 72100,
+          owners: 1),
+      VehicleCard(
+          vin: _vb,
+          createdAt: DateTime(2024, 1, 1),
+          make: 'Volkswagen',
+          model: 'Golf 8',
+          version: 'R-Line',
+          year: 2021,
+          fuel: 'Diesel',
+          displacement: '2.0 TDI',
+          powerHp: 150,
+          gearbox: 'DSG',
+          color: 'Blanc pur',
+          currentKm: 99000,
+          owners: 1),
     ], expenses: [
-      Expense(id: 'x1', vin: _va, kind: ExpenseKind.fuel, date: DateTime(2026, 12, 5), amount: 4000, note: 'Plein'),
-      Expense(id: 'x2', vin: _va, kind: ExpenseKind.insurance, date: DateTime(2026, 1, 10), amount: 18500),
-      Expense(id: 'x3', vin: _va, kind: ExpenseKind.washing, date: DateTime(2026, 11, 20), amount: 600),
+      Expense(id: 'x1', vin: _va, kind: ExpenseKind.fuel, date: DateTime(2026, 12, 5), amount: 3500, note: 'Plein'),
+      Expense(id: 'x2', vin: _va, kind: ExpenseKind.insurance, date: DateTime(2026, 1, 10), amount: 24500),
+      Expense(id: 'x3', vin: _va, kind: ExpenseKind.washing, date: DateTime(2026, 11, 20), amount: 800),
+      Expense(id: 'x4', vin: _va, kind: ExpenseKind.tax, date: DateTime(2026, 3, 30), amount: 3000),
     ]);
 
 class _StaticAuth implements AuthService {
@@ -342,8 +361,8 @@ void main() {
   testWidgets('34 signalement bas', (t) => shot(t, '34_signalement_whatsapp_photos',
       IncidentScreen(debugLocation: fix), scroll: 900));
   testWidgets('35 carnet', (t) => shot(t, '35_carnet_entretien', const MaintenanceScreen(), user: luka));
-  testWidgets('36 carnet ajout', (t) => shot(t, '36_carnet_ajout', const AddMaintenanceScreen(vin: 'JN1BAAB10Z0012345'), user: luka));
-  testWidgets('37 carnet ajout bas', (t) => shot(t, '37_carnet_ajout_justificatif', const AddMaintenanceScreen(vin: 'JN1BAAB10Z0012345'), user: luka, scroll: 700));
+  testWidgets('36 carnet ajout', (t) => shot(t, '36_carnet_ajout', const AddMaintenanceScreen(vin: _va), user: luka));
+  testWidgets('37 carnet ajout bas', (t) => shot(t, '37_carnet_ajout_justificatif', const AddMaintenanceScreen(vin: _va), user: luka, scroll: 700));
   testWidgets('38 rapport entretien', (t) => shot(t, '38_rapport_entretien', ReportScreen(report: sampleReport()), scroll: 3400));
   testWidgets('39 assurance', (t) => shot(t, '39_assurance_auto', const InsuranceScreen()));
   testWidgets('40 assurance bas', (t) => shot(t, '40_assurance_auto_suite', const InsuranceScreen(), scroll: 900));
@@ -367,11 +386,11 @@ void main() {
   testWidgets('52 carnet pieces', (t) => shot(t, '52_carnet_pieces', const VehicleCarnetScreen(vin: _va), user: luka, tap: 'Pièces'));
   testWidgets('53 carnet depenses', (t) => shot(t, '53_carnet_depenses', const VehicleCarnetScreen(vin: _va), user: luka, tap: 'Dépenses'));
   testWidgets('54 fiche intervention', (t) async {
-    final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '5');
+    final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '6');
     await shot(t, '54_carnet_intervention_detail', EntryDetailScreen(e: e), user: luka);
   });
   testWidgets('55 fiche intervention bas', (t) async {
-    final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '5');
+    final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '6');
     await shot(t, '55_carnet_photos_avant_apres', EntryDetailScreen(e: e), user: luka, scroll: 700);
   });
   testWidgets('56 media', (t) async {
