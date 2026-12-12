@@ -12,9 +12,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'market_models.dart';
 import 'market_repository.dart';
 
+/// Objet d'une conversation : annonce de voiture ou de pièce.
+class ChatSubject {
+  final String kind; // 'car' | 'part'
+  final String id;
+  final String title;
+  final int price;
+  final String? ownerUid;
+  final String sellerName;
+  const ChatSubject(
+      {required this.kind,
+      required this.id,
+      required this.title,
+      required this.price,
+      required this.ownerUid,
+      required this.sellerName});
+}
+
+extension CarListingChat on CarListing {
+  ChatSubject get chatSubject => ChatSubject(
+      kind: 'car',
+      id: id,
+      title: '$title $year',
+      price: price,
+      ownerUid: ownerUid,
+      sellerName: sellerName);
+}
+
 /// Conversation acheteur ↔ vendeur à propos d'une annonce.
 class ChatThread {
   final String id; // « {annonce}_{acheteur} »
+  final String kind; // 'car' | 'part'
   final String listingId;
   final String listingTitle;
   final int price;
@@ -29,6 +57,7 @@ class ChatThread {
 
   const ChatThread({
     required this.id,
+    this.kind = 'car',
     required this.listingId,
     required this.listingTitle,
     required this.price,
@@ -67,6 +96,7 @@ class ChatThread {
   }
 
   Map<String, dynamic> toMap() => {
+        'kind': kind,
         'listingId': listingId,
         'listingTitle': listingTitle,
         'price': price,
@@ -84,6 +114,7 @@ class ChatThread {
         : (v is DateTime ? v : DateTime.fromMillisecondsSinceEpoch(0));
     return ChatThread(
       id: id,
+      kind: '${m['kind'] ?? 'car'}',
       listingId: '${m['listingId'] ?? ''}',
       listingTitle: '${m['listingTitle'] ?? ''}',
       price: (m['price'] as num?)?.toInt() ?? 0,
@@ -119,6 +150,7 @@ class ChatThread {
           Map<String, DateTime>? readAt}) =>
       ChatThread(
         id: id,
+        kind: kind,
         listingId: listingId,
         listingTitle: listingTitle,
         price: price,
@@ -240,7 +272,7 @@ abstract class MarketCloud {
 
   /// Ouvre (ou crée) la conversation de l'acheteur pour cette annonce.
   Future<ChatThread> openThread(
-      {required CarListing listing,
+      {required ChatSubject subject,
       required String buyerUid,
       required String buyerName});
 
@@ -286,6 +318,14 @@ class FirestoreMarketCloud implements MarketCloud {
         'vinHash': vinFingerprint(fullVin),
         'ownerUid': l.ownerUid,
       });
+    // Particulier : 1 voiture tous les 90 jours (compteur vérifié par les
+    // règles Firestore, écrit dans le même lot que l'annonce).
+    if (l.sellerType == SellerType.individual) {
+      batch.set(
+          _db.collection('market_quota').doc(l.ownerUid),
+          {'lastCarAt': FieldValue.serverTimestamp(), 'lastCarId': doc.id},
+          SetOptions(merge: true));
+    }
     await batch.commit();
     return CarListing.fromMap(doc.id, {
       ...l.toPublicMap(),
@@ -354,10 +394,10 @@ class FirestoreMarketCloud implements MarketCloud {
 
   @override
   Future<ChatThread> openThread(
-      {required CarListing listing,
+      {required ChatSubject subject,
       required String buyerUid,
       required String buyerName}) async {
-    final id = ChatThread.idFor(listing.id, buyerUid);
+    final id = ChatThread.idFor(subject.id, buyerUid);
     final ref = _threads.doc(id);
     try {
       final snap = await ref.get();
@@ -366,16 +406,7 @@ class FirestoreMarketCloud implements MarketCloud {
       // Document absent : la règle de lecture refuse (pas encore participant).
       if (e.code != 'permission-denied') rethrow;
     }
-    final t = ChatThread(
-      id: id,
-      listingId: listing.id,
-      listingTitle: '${listing.title} ${listing.year}',
-      price: listing.price,
-      sellerUid: listing.ownerUid!,
-      buyerUid: buyerUid,
-      names: {buyerUid: buyerName, listing.ownerUid!: listing.sellerName},
-      lastAt: DateTime.now(),
-    );
+    final t = _newThread(subject, buyerUid, buyerName);
     await ref.set({...t.toMap(), 'lastAt': FieldValue.serverTimestamp()});
     return t;
   }
@@ -402,6 +433,19 @@ class FirestoreMarketCloud implements MarketCloud {
   Future<void> markRead(ChatThread t, String uid) =>
       _threads.doc(t.id).update({'readAt.$uid': FieldValue.serverTimestamp()});
 }
+
+ChatThread _newThread(ChatSubject s, String buyerUid, String buyerName) =>
+    ChatThread(
+      id: ChatThread.idFor(s.id, buyerUid),
+      kind: s.kind,
+      listingId: s.id,
+      listingTitle: s.title,
+      price: s.price,
+      sellerUid: s.ownerUid!,
+      buyerUid: buyerUid,
+      names: {buyerUid: buyerName, s.ownerUid!: s.sellerName},
+      lastAt: DateTime.now(),
+    );
 
 /// Version en mémoire (captures d'écran, tests, Firebase indisponible).
 class MemoryMarketCloud implements MarketCloud {
@@ -467,20 +511,11 @@ class MemoryMarketCloud implements MarketCloud {
 
   @override
   Future<ChatThread> openThread(
-      {required CarListing listing,
+      {required ChatSubject subject,
       required String buyerUid,
       required String buyerName}) async {
-    final id = ChatThread.idFor(listing.id, buyerUid);
-    return _threads[id] ??= ChatThread(
-      id: id,
-      listingId: listing.id,
-      listingTitle: '${listing.title} ${listing.year}',
-      price: listing.price,
-      sellerUid: listing.ownerUid!,
-      buyerUid: buyerUid,
-      names: {buyerUid: buyerName, listing.ownerUid!: listing.sellerName},
-      lastAt: DateTime.now(),
-    );
+    final id = ChatThread.idFor(subject.id, buyerUid);
+    return _threads[id] ??= _newThread(subject, buyerUid, buyerName);
   }
 
   @override

@@ -155,6 +155,145 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------ Marketplace
+    // Comptes professionnels (market_pro/{uid}) : demande avec RC, NIF, NIS et
+    // scans (stockés en privé sur le serveur). Toute demande ou modification
+    // repasse « pending » ; seul un administrateur valide. L'abonnement
+    // (paidUntil, 5000 DA / 30 jours) n'est écrit que par le serveur.
+    function proActive(uid) {
+      let p = /databases/$(database)/documents/market_pro/$(uid);
+      return exists(p) && get(p).data.status == 'approved'
+        && get(p).data.get('paidUntil', timestamp.value(0)) > request.time;
+    }
+    function quotaPath(uid) { return /databases/$(database)/documents/market_quota/$(uid); }
+    function carQuotaOk(uid, id) {
+      let q = quotaPath(uid);
+      return getAfter(q).data.get('lastCarId', '') == id
+        && getAfter(q).data.get('lastCarAt', null) == request.time
+        && (!exists(q) || get(q).data.get('lastCarAt', null) == null
+            || get(q).data.lastCarAt + duration.value(90 * 86400, 's') <= request.time);
+    }
+    function partQuotaOk(uid, id) {
+      return getAfter(quotaPath(uid)).data.get('lastPartId', '') == id;
+    }
+    // Médias d'annonce : clés du serveur « mp/{uid}/… » de l'auteur seulement.
+    function mediaOk(d, uid, maxPhotos, maxVideos) {
+      return d.get('photos', []) is list && d.get('photos', []).size() <= maxPhotos
+        && d.get('videos', []) is list && d.get('videos', []).size() <= maxVideos
+        && (d.get('photos', []).size() == 0 || d.get('photos', [])[0].matches('mp/' + uid + '/.*'));
+    }
+    function monthKey() { return request.time.year() * 100 + request.time.month(); }
+
+    match /market_pro/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow create, update: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.submittedAt == request.time
+        && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly([
+             'businessName', 'activity', 'rc', 'nif', 'nis', 'wilaya', 'address', 'phone',
+             'docs', 'status', 'submittedAt', 'displayName'])
+        && request.resource.data.businessName is string
+        && request.resource.data.businessName.size() >= 2 && request.resource.data.businessName.size() <= 80
+        && request.resource.data.activity in ['parts', 'showroom', 'both']
+        && request.resource.data.rc is string && request.resource.data.rc.size() <= 40
+        && request.resource.data.nif is string && request.resource.data.nif.matches('[0-9]{15,20}')
+        && request.resource.data.nis is string && request.resource.data.nis.matches('[0-9]{12,20}')
+        && request.resource.data.docs.keys().hasAll(['rc', 'nif', 'nis'])
+        && request.resource.data.docs.rc.matches('pro/' + uid + '/rc-.*')
+        && request.resource.data.docs.nif.matches('pro/' + uid + '/nif-.*')
+        && request.resource.data.docs.nis.matches('pro/' + uid + '/nis-.*'));
+      allow delete: if isAdmin();
+    }
+
+    // Compteur des particuliers : écrit seulement avec l'annonce qu'il compte.
+    match /market_quota/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow create, update: if signedIn() && request.auth.uid == uid && (
+        (request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys()
+            .hasOnly(['lastCarAt', 'lastCarId'])
+          && request.resource.data.lastCarAt == request.time
+          && existsAfter(/databases/$(database)/documents/market_listings/$(request.resource.data.lastCarId))
+          && !exists(/databases/$(database)/documents/market_listings/$(request.resource.data.lastCarId)))
+        || (request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys()
+            .hasOnly(['partsPeriod', 'partsCount', 'lastPartId'])
+          && request.resource.data.partsPeriod == monthKey()
+          && request.resource.data.partsCount
+               == (resource != null && resource.data.get('partsPeriod', 0) == monthKey()
+                    ? resource.data.get('partsCount', 0) : 0) + 1
+          && request.resource.data.partsCount <= 10
+          && existsAfter(/databases/$(database)/documents/market_parts/$(request.resource.data.lastPartId))
+          && !exists(/databases/$(database)/documents/market_parts/$(request.resource.data.lastPartId))));
+      allow delete: if false;
+    }
+
+    // Annonces de pièces et accessoires (particuliers : 10 par mois ;
+    // professionnels : illimité avec abonnement actif).
+    match /market_parts/{id} {
+      allow read: if resource.data.status == 'published'
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && (request.resource.data.sellerType == 'pro'
+              ? proActive(request.auth.uid)
+              : (request.resource.data.sellerType == 'individual' && partQuotaOk(request.auth.uid, id)))
+        && request.resource.data.status == 'published'
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 80
+        && request.resource.data.price is int && request.resource.data.price > 0
+        && request.resource.data.category in ['spareParts', 'oils', 'consumables', 'accessories', 'tyres', 'tools']
+        && request.resource.data.condition in ['newItem', 'used', 'refurbished']
+        && mediaOk(request.resource.data, request.auth.uid, 6, 3)
+        && request.resource.data.description is string && request.resource.data.description.size() <= 1500
+        // Anonyme jusqu'au paiement : ni téléphone ni nom dans l'annonce.
+        && !request.resource.data.keys().hasAny(['phone', 'sellerName', 'soldOrder'])
+        && (request.resource.data.homeFee == null
+            || (request.resource.data.homeFee is int && request.resource.data.homeFee >= 0 && request.resource.data.homeFee <= 5000))
+        && (request.resource.data.stopDeskFee == null
+            || (request.resource.data.stopDeskFee is int && request.resource.data.stopDeskFee >= 0 && request.resource.data.stopDeskFee <= 5000))
+        && (request.resource.data.homeFee != null || request.resource.data.stopDeskFee != null)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+            && resource.data.status in ['published', 'removed']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'price', 'photos', 'videos'])
+            && request.resource.data.status in ['published', 'removed']
+            && request.resource.data.price is int && request.resource.data.price > 0
+            && mediaOk(request.resource.data, request.auth.uid, 6, 3));
+      allow delete: if isAdmin();
+
+      // Coordonnées du vendeur : révélées à l'acheteur par le serveur après paiement.
+      match /private/{doc} {
+        allow read: if isAdmin() || (signedIn()
+          && get(/databases/$(database)/documents/market_parts/$(id)).data.ownerUid == request.auth.uid);
+        allow create, update: if signedIn() && doc == 'contact'
+          && getAfter(/databases/$(database)/documents/market_parts/$(id)).data.ownerUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['name', 'phone', 'payout'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+          && request.resource.data.get('payout', '') is string && request.resource.data.get('payout', '').size() <= 60;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Commandes de pièces : créées et payées via le serveur (Chargily). Le
+    // vendeur ne voit la commande (et l'adresse) qu'une fois payée.
+    match /market_orders/{id} {
+      allow read: if isAdmin() || (signedIn() && (resource.data.buyerUid == request.auth.uid
+        || (resource.data.sellerUid == request.auth.uid && resource.data.status != 'awaitingPayment')));
+      allow create, delete: if false;
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.sellerUid == request.auth.uid
+            && resource.data.status == 'paid'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'shippedAt', 'tracking'])
+            && request.resource.data.status == 'shipped' && request.resource.data.shippedAt == request.time
+            && request.resource.data.get('tracking', '') is string
+            && request.resource.data.get('tracking', '').size() <= 60)
+        || (signedIn() && resource.data.buyerUid == request.auth.uid
+            && resource.data.status == 'shipped'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'receivedAt'])
+            && request.resource.data.status == 'received' && request.resource.data.receivedAt == request.time);
+    }
+
     // Annonces : déposées « awaitingVerification » par le vendeur ; seul un
     // administrateur publie (status 'published'), ajoute l'inspection et le
     // contrôle des documents. Le VIN complet reste privé (sous-document).
@@ -162,19 +301,32 @@ service cloud.firestore {
       allow read: if resource.data.status == 'published'
         || (signedIn() && resource.data.ownerUid == request.auth.uid)
         || isAdmin();
+      // Professionnel (abonnement actif) : illimité. Particulier : 1 voiture
+      // tous les 90 jours (compteur market_quota écrit dans le même lot).
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
+        && (request.resource.data.sellerType == 'pro'
+              ? proActive(request.auth.uid)
+              : (request.resource.data.sellerType == 'individual'
+                 && request.resource.data.space != 'newCars'
+                 && carQuotaOk(request.auth.uid, id)))
         && request.resource.data.status == 'awaitingVerification'
+        && mediaOk(request.resource.data, request.auth.uid, 30, 5)
         && !request.resource.data.keys().hasAny(['inspection', 'sponsored', 'sellerVerified'])
         && request.resource.data.documentsChecked == false
         && request.resource.data.price is int && request.resource.data.price > 0
         && request.resource.data.make is string && request.resource.data.make.size() <= 40
         && request.resource.data.model is string && request.resource.data.model.size() <= 60;
       // Le vendeur peut seulement marquer son annonce « vendue ».
+      // Le vendeur peut marquer son annonce « vendue » et gérer ses photos
+      // et vidéos (ajout, remplacement, suppression).
       allow update: if isAdmin()
         || (signedIn() && resource.data.ownerUid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-            && request.resource.data.status == 'sold');
+            && request.resource.data.status == 'sold')
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos', 'videos', 'photoCount', 'videoCount'])
+            && mediaOk(request.resource.data, request.auth.uid, 30, 5));
       allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
 
       match /private/{doc} {
@@ -185,6 +337,48 @@ service cloud.firestore {
           && request.resource.data.ownerUid == request.auth.uid;
         allow update, delete: if isAdmin();
       }
+    }
+
+    // Avis des acheteurs sur les vendeurs (note 1 à 5 + commentaire).
+    // Seul un véritable acheteur peut noter : commande de pièce reçue
+    // (identifiant = commande) ou conversation sur une voiture
+    // (identifiant = conversation). Un seul avis par achat, non modifiable.
+    match /market_reviews/{rid} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.buyerUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['kind', 'sellerUid', 'buyerUid', 'buyerName', 'rating', 'comment', 'subjectTitle', 'createdAt'])
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.comment is string && request.resource.data.comment.size() <= 500
+        && request.resource.data.buyerName is string && request.resource.data.buyerName.size() <= 30
+        && request.resource.data.subjectTitle is string && request.resource.data.subjectTitle.size() <= 120
+        && request.resource.data.createdAt == request.time
+        && ((request.resource.data.kind == 'order'
+              && get(/databases/$(database)/documents/market_orders/$(rid)).data.buyerUid == request.auth.uid
+              && get(/databases/$(database)/documents/market_orders/$(rid)).data.status == 'received'
+              && get(/databases/$(database)/documents/market_orders/$(rid)).data.sellerUid == request.resource.data.sellerUid)
+          || (request.resource.data.kind == 'car'
+              && get(/databases/$(database)/documents/market_threads/$(rid)).data.buyerUid == request.auth.uid
+              && get(/databases/$(database)/documents/market_threads/$(rid)).data.get('kind', 'car') == 'car'
+              && get(/databases/$(database)/documents/market_threads/$(rid)).data.lastType != ''
+              && get(/databases/$(database)/documents/market_threads/$(rid)).data.sellerUid == request.resource.data.sellerUid));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Signalements d'un vendeur (lus uniquement par les administrateurs).
+    match /market_reports/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.sellerUid is string
+        && request.resource.data.sellerUid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['reporterUid', 'sellerUid', 'subjectId', 'subjectTitle', 'reason', 'details', 'status', 'createdAt'])
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 80
+        && request.resource.data.details is string && request.resource.data.details.size() <= 1000
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
     }
 
     // Clés publiques de chiffrement (messagerie de bout en bout).
@@ -200,6 +394,11 @@ service cloud.firestore {
     function participant(t) {
       return signedIn() && request.auth.uid in get(/databases/$(database)/documents/market_threads/$(t)).data.participants;
     }
+    function subjectOk(kind, lid, seller) {
+      let doc = get(/databases/$(database)/documents/market_listings/$(lid));
+      // Pièces : pas de contact avant paiement (conversation ouverte par le serveur).
+      return kind == 'car' && doc.data.ownerUid == seller && doc.data.status == 'published';
+    }
     match /market_threads/{tid} {
       allow read: if signedIn() && (resource == null || request.auth.uid in resource.data.participants);
       allow create: if signedIn()
@@ -207,10 +406,8 @@ service cloud.firestore {
         && tid == request.resource.data.listingId + '_' + request.auth.uid
         && request.resource.data.participants == [request.auth.uid, request.resource.data.sellerUid]
         && request.resource.data.sellerUid != request.auth.uid
-        && get(/databases/$(database)/documents/market_listings/$(request.resource.data.listingId)).data.ownerUid
-             == request.resource.data.sellerUid
-        && get(/databases/$(database)/documents/market_listings/$(request.resource.data.listingId)).data.status
-             == 'published';
+        && subjectOk(request.resource.data.get('kind', 'car'), request.resource.data.listingId,
+             request.resource.data.sellerUid);
       allow update: if signedIn() && request.auth.uid in resource.data.participants
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['lastFrom', 'lastType', 'lastC', 'lastSp', 'lastRp', 'lastAt', 'readAt'])

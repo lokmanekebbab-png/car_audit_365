@@ -6,12 +6,12 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/chat_service.dart';
 import 'package:caraudit/marketplace/market_cloud.dart';
-import 'package:caraudit/marketplace/market_models.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
+import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -60,8 +60,8 @@ class MessagesIconButton extends ConsumerWidget {
 
 /// « Envoyer un message » sur une annonce.
 class MessageSellerButton extends ConsumerStatefulWidget {
-  final CarListing listing;
-  const MessageSellerButton({super.key, required this.listing});
+  final ChatSubject subject;
+  const MessageSellerButton({super.key, required this.subject});
 
   @override
   ConsumerState<MessageSellerButton> createState() => _MsgBtnState();
@@ -79,7 +79,7 @@ class _MsgBtnState extends ConsumerState<MessageSellerButton> {
     setState(() => _busy = true);
     try {
       final t = await ref.read(chatServiceProvider).open(
-          listing: widget.listing,
+          subject: widget.subject,
           me: me.uid,
           myName: me.displayName.trim().split(RegExp(r'\s+')).first);
       if (mounted) marketPush(context, ChatScreen(thread: t));
@@ -96,7 +96,7 @@ class _MsgBtnState extends ConsumerState<MessageSellerButton> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(currentMarketUserProvider);
-    if (me != null && me.uid == widget.listing.ownerUid) {
+    if (me != null && me.uid == widget.subject.ownerUid) {
       return OutlinedButton.icon(
         onPressed: () => openMessages(context),
         icon: const Icon(Icons.forum_outlined),
@@ -587,6 +587,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             onPressed: _safety,
             icon: const Icon(Icons.lock_outline),
           ),
+          if (!t.iAmSeller(me.uid))
+            PopupMenuButton<String>(
+              key: const Key('chat-menu'),
+              onSelected: (v) => v == 'rate'
+                  ? rateSeller(context, ref,
+                      reviewId: t.id,
+                      kind: 'car',
+                      sellerUid: t.sellerUid,
+                      subjectTitle: t.listingTitle)
+                  : reportSeller(context, ref,
+                      sellerUid: t.sellerUid,
+                      subjectId: t.listingId,
+                      subjectTitle: t.listingTitle),
+              itemBuilder: (c) => [
+                if (t.kind == 'car')
+                  PopupMenuItem(
+                      value: 'rate', child: Text(c.tr('Noter le vendeur'))),
+                PopupMenuItem(
+                    value: 'report', child: Text(c.tr('Signaler le vendeur'))),
+              ],
+            ),
         ],
       ),
       body: Column(children: [

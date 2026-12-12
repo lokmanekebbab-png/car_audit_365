@@ -8,6 +8,7 @@ import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/parts_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
+import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

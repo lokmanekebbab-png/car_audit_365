@@ -198,6 +198,67 @@ Future<bool> payGarageVehicle(
   return false;
 }
 
+/// Paiement serveur générique (abonnement pro, achat de pièce) : ouvre
+/// Chargily puis relit l'état chez le serveur. Renvoie le paiement vérifié
+/// (null si annulé avant Chargily ou en cas d'erreur, message affiché).
+Future<ServerPayment?> payOnServer(BuildContext context, WidgetRef ref,
+    {required String summary,
+    required Future<ServerCheckout> Function(
+            CreditsApi api, String method, String locale)
+        checkout}) async {
+  final api = ref.read(creditsApiProvider);
+  if (api == null) return null;
+  final method = await pickChargilyMethod(context, summary: summary);
+  if (method == null || !context.mounted) return null;
+  final nav = Navigator.of(context);
+  void wait() => showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()));
+  wait();
+  try {
+    final co = await checkout(api, method.apiValue, _locale(context));
+    nav.pop();
+    await nav.push(MaterialPageRoute(
+        builder: (_) => ChargilyCheckoutScreen(checkoutUrl: co.url)));
+    if (!context.mounted) return null;
+    wait();
+    var pay = await api.verify(co.id);
+    for (var i = 0;
+        i < 3 &&
+            !pay.paid &&
+            pay.status != 'failed' &&
+            pay.status != 'canceled';
+        i++) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      pay = await api.verify(co.id);
+    }
+    nav.pop();
+    if (!context.mounted) return pay;
+    if (!pay.paid) {
+      await _result(
+          context,
+          false,
+          pay.status == 'pending' || pay.status == 'processing'
+              ? context.tr(
+                  "Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
+              : context.tr('Le paiement a échoué ou a été annulé.'));
+    }
+    return pay;
+  } catch (e) {
+    debugPrint('Paiement serveur : $e');
+    if (nav.canPop()) nav.pop();
+    if (context.mounted) {
+      await _result(context, false, paymentError(context, e));
+    }
+    return null;
+  }
+}
+
+/// Message de réussite après [payOnServer].
+Future<void> showPaymentResult(BuildContext context, bool ok, String msg) =>
+    _result(context, ok, msg);
+
 String _locale(BuildContext context) => switch (context.lang) {
       AppLang.ar => 'ar',
       AppLang.en || AppLang.zh => 'en',
@@ -312,6 +373,14 @@ String paymentError(BuildContext context, Object e) {
         'Le serveur CarAudit365 n’est pas à jour pour ce paiement. Réessaie plus tard.'),
     'bad_vin' => context.tr('Numéro VIN invalide (17 caractères).'),
     'not_yours' => context.tr('Ce paiement appartient à un autre compte.'),
+    'pro_not_approved' => context.tr(
+        'Ton compte professionnel doit d\'abord être validé (documents vérifiés).'),
+    'not_available' => context.tr('Cet article vient d\'être vendu ou retiré.'),
+    'delivery_unavailable' =>
+      context.tr('Ce mode de livraison n\'est pas proposé par le vendeur.'),
+    'bad_shipping' => context
+        .tr('Adresse de livraison incomplète ou numéro de téléphone invalide.'),
+    'own_listing' => context.tr('C\'est ta propre annonce.'),
     _ when c.startsWith('chargily_') => context.tr(
         'Chargily Pay refuse le paiement pour le moment. Réessaie plus tard.'),
     _ => context.tr('Erreur du serveur CarAudit365. Réessaie plus tard.'),

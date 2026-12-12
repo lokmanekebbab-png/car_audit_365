@@ -33,11 +33,12 @@ class ServerPayment {
   final int amount;
   final String? method;
   final int credits;
-  final String kind; // reports | garage
-  final DateTime? expiresAt; // carnet : nouvelle échéance du véhicule
+  final String kind; // reports | garage | pro | order
+  final DateTime? expiresAt; // carnet / abonnement pro : nouvelle échéance
+  final String? order; // achat de pièce : état de la commande
   const ServerPayment(
       this.status, this.reports, this.amount, this.method, this.credits,
-      {this.kind = 'reports', this.expiresAt});
+      {this.kind = 'reports', this.expiresAt, this.order});
   bool get paid => status == 'paid';
 }
 
@@ -111,7 +112,35 @@ class CreditsApi {
       (d['credits'] as num?)?.toInt() ?? 0,
       kind: d['kind']?.toString() ?? 'reports',
       expiresAt: DateTime.tryParse(d['expiresAt']?.toString() ?? ''),
+      order: d['order']?.toString(),
     );
+  }
+
+  /// Abonnement professionnel Marketplace (5000 DA, 30 jours).
+  Future<ServerCheckout> proCheckout(
+      {required String method, required String locale}) async {
+    final d = await _call('/pro/checkout',
+        body: {'method': method, 'locale': locale});
+    return ServerCheckout(d['id'] as String, d['checkout_url'] as String,
+        (d['amount'] as num).toInt());
+  }
+
+  /// Achat d'une pièce : prix + livraison, payé sur la plateforme.
+  Future<ServerCheckout> orderCheckout(
+      {required String partId,
+      required String delivery,
+      required Map<String, dynamic> shipping,
+      required String method,
+      required String locale}) async {
+    final d = await _call('/order/checkout', body: {
+      'partId': partId,
+      'delivery': delivery,
+      'shipping': shipping,
+      'method': method,
+      'locale': locale,
+    });
+    return ServerCheckout(d['id'] as String, d['checkout_url'] as String,
+        (d['amount'] as num).toInt());
   }
 
   /// Carnet : paiement d'un véhicule supplémentaire (500 DA, 1 an).

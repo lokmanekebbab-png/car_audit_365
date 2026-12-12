@@ -9,6 +9,9 @@ import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
+import 'package:caraudit/ui/marketplace/media_editor.dart';
+import 'package:caraudit/ui/marketplace/review_screens.dart';
+import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/ui/marketplace/parts_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
@@ -522,6 +525,8 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
       );
     }
     final l = found;
+    final mine = l.ownerUid != null &&
+        ref.watch(currentMarketUserProvider)?.uid == l.ownerUid;
     final fav = ref.watch(marketFavoritesProvider).contains(l.id);
     final now = repo.clock();
     final insp = l.inspection;
@@ -562,7 +567,7 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
                     ),
                     const SizedBox(width: 10),
                   ],
-                  Expanded(child: MessageSellerButton(listing: l)),
+                  Expanded(child: MessageSellerButton(subject: l.chatSubject)),
                 ])
               : ContactButtons(phone: l.phone, whatsapp: l.phone, message: msg),
         ),
@@ -572,30 +577,56 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           // Galerie
-          SizedBox(
-            height: 220,
-            child: Stack(children: [
-              PageView.builder(
-                itemCount: l.photoCount.clamp(1, 40),
-                onPageChanged: (i) => setState(() => _photo = i),
-                itemBuilder: (_, i) => CarThumb(l.make, height: 220),
-              ),
-              PositionedDirectional(
-                end: 12,
-                bottom: 12,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(.6),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: Text(
-                      '${_photo + 1}/${l.photoCount} · ${l.videoCount} ${context.tr('vidéos')}',
-                      style: CaTheme.mono(size: 12, color: Colors.white)),
+          if (l.photos.isNotEmpty || l.videos.isNotEmpty)
+            MediaGallery(
+                photos: l.photos,
+                videos: l.videos,
+                placeholder: CarThumb(l.make, height: 220))
+          else
+            SizedBox(
+              height: 220,
+              child: Stack(children: [
+                PageView.builder(
+                  itemCount: l.photoCount.clamp(1, 40),
+                  onPageChanged: (i) => setState(() => _photo = i),
+                  itemBuilder: (_, i) => CarThumb(l.make, height: 220),
                 ),
+                PositionedDirectional(
+                  end: 12,
+                  bottom: 12,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(.6),
+                        borderRadius: BorderRadius.circular(8)),
+                    child: Text(
+                        '${_photo + 1}/${l.photoCount} · ${l.videoCount} ${context.tr('vidéos')}',
+                        style: CaTheme.mono(size: 12, color: Colors.white)),
+                  ),
+                ),
+              ]),
+            ),
+          if (mine)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                key: const Key('listing-edit-media'),
+                onPressed: () => marketPush(
+                    context,
+                    EditMediaScreen(
+                        title: '${l.title} ${l.year}',
+                        photos: l.photos,
+                        videos: l.videos,
+                        maxPhotos: 30,
+                        maxVideos: 5,
+                        save: (p, v) => ref
+                            .read(proCloudProvider)
+                            .updateCarMedia(l.id, p, v))),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(context.tr('Gérer les photos et vidéos')),
               ),
-            ]),
-          ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child:
@@ -713,6 +744,7 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
                       : () => marketPush(context, ShowroomScreen(id: sr.id)),
                 ),
               ),
+              if (l.ownerUid != null) SellerRatingRow(l.ownerUid!),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
@@ -730,7 +762,12 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
               const SizedBox(height: 6),
               Center(
                 child: TextButton.icon(
-                  onPressed: () => _report(context, l),
+                  onPressed: () => l.ownerUid != null && !mine
+                      ? reportSeller(context, ref,
+                          sellerUid: l.ownerUid!,
+                          subjectId: l.id,
+                          subjectTitle: '${l.title} ${l.year}')
+                      : _report(context, l),
                   icon: const Icon(Icons.flag_outlined, size: 18),
                   label: Text(context.tr('Signaler cette annonce')),
                 ),

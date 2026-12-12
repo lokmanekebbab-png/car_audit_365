@@ -300,6 +300,96 @@ function parseChatKey(key) {
 /** Taille maximale d'un média chiffré de la messagerie (vidéo comprise). */
 const CHAT_MEDIA_LIMIT = 30 * 1024 * 1024;
 
+// ------------------------------------------------ Comptes professionnels
+/** Abonnement professionnel Marketplace : 5000 DA pour 30 jours. */
+const PRO_PRICE = 5000;
+const PRO_DAYS = 30;
+
+/** Nouvelle échéance : +[days] jours depuis l'échéance en cours si elle
+ *  n'est pas passée, sinon depuis maintenant. */
+function extendExpiry(prev, days, now = new Date()) {
+  const p = prev ? new Date(prev) : null;
+  const base = p && !Number.isNaN(p.getTime()) && p > now ? p : now;
+  return new Date(base.getTime() + days * 86400000);
+}
+
+const PRO_DOC_KINDS = ['rc', 'nif', 'nis'];
+const PRO_DOC_TYPES = { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' };
+const PRO_DOC_LIMIT = 8 * 1024 * 1024;
+
+/** Vérifie le contenu réel du fichier (JPEG, PNG ou PDF). */
+function proDocMatches(ext, bytes) {
+  const b = new Uint8Array(bytes);
+  if (ext === 'jpg') return isJpeg(b);
+  if (ext === 'png') return b.length > 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+  if (ext === 'pdf') return b.length > 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
+  return false;
+}
+
+/** Document fiscal PRIVÉ : pro/{uid}/{type}-{sha16}-{aléa}.{ext} */
+function buildProDocKey(uid, kind, sha256, ext, rand) {
+  return `pro/${uid}/${kind}-${sha256.slice(0, 16)}-${rand}.${ext}`;
+}
+function parseProDocKey(key) {
+  const m = /^pro\/([A-Za-z0-9]{1,128})\/(rc|nif|nis)-[a-f0-9]{16}-[a-z0-9]{6,16}\.(jpg|png|pdf)$/
+    .exec(String(key || ''));
+  return m ? { uid: m[1], kind: m[2], ext: m[3] } : null;
+}
+
+/** Média d'une annonce Marketplace (photo JPEG ou vidéo MP4) :
+ *  mp/{uid}/{sha16}-{aléa}.{jpg|mp4} */
+function buildListingPhotoKey(uid, sha256, rand, ext = 'jpg') {
+  return `mp/${uid}/${sha256.slice(0, 16)}-${rand}.${ext}`;
+}
+function parseListingPhotoKey(key) {
+  const m = /^mp\/([A-Za-z0-9]{1,128})\/[a-f0-9]{16}-[a-z0-9]{6,16}\.(jpg|mp4)$/.exec(String(key || ''));
+  return m ? { uid: m[1], ext: m[2] } : null;
+}
+const LISTING_VIDEO_LIMIT = 50 * 1024 * 1024;
+/** Vidéo MP4/3GP : boîte « ftyp » au début du fichier. */
+function isMp4(bytes) {
+  const b = new Uint8Array(bytes);
+  return b.length > 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
+}
+const LISTING_PHOTO_LIMIT = 3 * 1024 * 1024;
+
+// ---------------------------------------------- Achat de pièces (commission)
+/** Commission CarAudit365 par catégorie (en %), sur le prix de l'article. */
+const COMMISSION_RATES = {
+  spareParts: 5, oils: 5, consumables: 3, accessories: 3, tyres: 3, tools: 3,
+};
+function commissionOf(category, price) {
+  const rate = COMMISSION_RATES[category];
+  if (rate === undefined) return null;
+  return { rate, amount: Math.round((Number(price) * rate) / 100) };
+}
+const DELIVERY_MODES = ['home', 'stopdesk'];
+const DELIVERY_FEE_MAX = 5000;
+
+/** Mobile algérien : 05, 06 ou 07 + 8 chiffres (ou +213…). */
+function normalizeDzPhone(s) {
+  const d = String(s || '').replace(/[\s.-]/g, '').replace(/^\+213/, '0').replace(/^00213/, '0');
+  return /^0[5-7][0-9]{8}$/.test(d) ? d : null;
+}
+
+/** Adresse de livraison saisie par l'acheteur. null si incomplète. */
+function cleanShipping(delivery, s) {
+  const t = (v, max) => String(v || '').trim().slice(0, max);
+  const o = {
+    name: t(s?.name, 60), phone: normalizeDzPhone(s?.phone), wilaya: t(s?.wilaya, 40),
+    commune: t(s?.commune, 60), address: t(s?.address, 200), stopdesk: t(s?.stopdesk, 120),
+  };
+  if (o.name.length < 2 || !o.phone || !o.wilaya) return null;
+  if (delivery === 'home' && (o.address.length < 4 || !o.commune)) return null;
+  if (delivery === 'stopdesk' && o.stopdesk.length < 2) return null;
+  return o;
+}
+
+function newOrderId() {
+  const b = crypto.getRandomValues(new Uint8Array(12));
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 // Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
 //
 // - POST /checkout  : crée le paiement Chargily (prix fixés ici)
@@ -317,13 +407,20 @@ const CHAT_MEDIA_LIMIT = 30 * 1024 * 1024;
 // - DELETE /sos/{id} : « je vais bien », supprime l'alerte (auteur)
 // - POST /sos/key    : clé d'envoi pour l'alerte appli fermée (sans jeton Google)
 // - DELETE /sos/key  : révoque cette clé
+// - PUT  /pro/doc     : registre du commerce / NIF / NIS (privé : auteur + admin)
+// - GET  /pro/doc/... : lit un document fiscal (auteur ou administrateur)
+// - POST /pro/checkout: abonnement professionnel Marketplace (5000 DA / 30 jours)
+// - PUT  /mp/photo|video : photo ou vidéo d'une annonce (visible par les connectés)
+// - GET  /mp/...      : lit une photo d'annonce
+// - POST /order/checkout : achat d'une pièce (prix + livraison), payé sur la
+//   plateforme ; vendeur et acheteur ne se connaissent qu'après paiement.
 //
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-12.3';
+const WORKER_VERSION = '2026-12-13.1';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -438,6 +535,8 @@ function increment(root, rel, field, n) {
 async function creditPayment(env, checkout) {
   const md = checkout.metadata || {};
   if (md.kind === 'garage') return creditGarage(env, checkout);
+  if (md.kind === 'pro') return creditPro(env, checkout);
+  if (md.kind === 'order') return creditOrder(env, checkout);
   const uid = md.uid;
   const reports = Number(md.reports);
   if (!uid || !OFFERS[reports] || OFFERS[reports] !== Number(checkout.amount)) {
@@ -491,6 +590,140 @@ async function creditGarage(env, checkout) {
       ],
       result: { credited: true, expiresAt },
     };
+  });
+}
+
+/** Abonnement professionnel payé : +30 jours, une seule fois par paiement. */
+async function creditPro(env, checkout) {
+  const uid = (checkout.metadata || {}).uid;
+  if (!uid || Number(checkout.amount) !== PRO_PRICE) return { credited: false, reason: 'bad_metadata' };
+  return txn(env, async (get, root) => {
+    const pay = await get(`payments/${checkout.id}`);
+    if (pay && pay.credited) return { writes: [], result: { credited: false, already: true } };
+    const now = new Date();
+    const pro = await get(`market_pro/${uid}`);
+    const paidUntil = extendExpiry(pro && pro.paidUntil, PRO_DAYS, now);
+    return {
+      writes: [
+        upsert(root, `payments/${checkout.id}`, {
+          uid, kind: 'pro', amount: Number(checkout.amount),
+          method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
+        }),
+        upsert(root, `users/${uid}/invoices/${checkout.id}`, {
+          kind: 'pro', reports: 0, amount: Number(checkout.amount),
+          method: checkout.payment_method || null, date: now,
+        }),
+        upsert(root, `market_pro/${uid}`, { paidUntil, lastPaymentAt: now }),
+      ],
+      result: { credited: true, expiresAt: paidUntil },
+    };
+  });
+}
+
+/** Achat de pièce payé : la commande passe « paid », l'annonce « sold »,
+ *  les coordonnées sont échangées et la conversation s'ouvre. Si l'article
+ *  a été vendu entre-temps, la commande est marquée « refundDue ». */
+async function creditOrder(env, checkout) {
+  const md = checkout.metadata || {};
+  const id = String(md.order || '');
+  if (!/^[a-f0-9]{24}$/.test(id)) return { credited: false, reason: 'bad_metadata' };
+  return txn(env, async (get, root) => {
+    const o = await get(`market_orders/${id}`);
+    if (!o || o.status !== 'awaitingPayment') return { writes: [], result: { credited: false, already: true } };
+    if (o.buyerUid !== md.uid || Number(checkout.amount) !== Number(o.amount)) {
+      return { writes: [], result: { credited: false, reason: 'bad_metadata' } };
+    }
+    const now = new Date();
+    const pay = upsert(root, `payments/${checkout.id}`, {
+      uid: o.buyerUid, kind: 'order', order: id, amount: Number(checkout.amount),
+      method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
+    });
+    const part = await get(`market_parts/${o.partId}`);
+    if (!part || part.status !== 'published') {
+      return {
+        writes: [pay, upsert(root, `market_orders/${id}`, { status: 'refundDue', paidAt: now, checkoutId: checkout.id })],
+        result: { credited: true, refundDue: true },
+      };
+    }
+    const contact = (await get(`market_parts/${o.partId}/private/contact`)) || {};
+    const tid = `${o.partId}_${o.buyerUid}`;
+    const buyerFirst = String(o.shipping?.name || '').split(/\s+/)[0] || 'Acheteur';
+    const sellerName = String(contact.name || '') || 'Vendeur';
+    return {
+      writes: [
+        pay,
+        upsert(root, `market_orders/${id}`, {
+          status: 'paid', paidAt: now, checkoutId: checkout.id,
+          sellerContact: { name: sellerName, phone: String(contact.phone || '') },
+          payout: 'due',
+        }),
+        upsert(root, `market_parts/${o.partId}`, { status: 'sold', soldOrder: id }),
+        upsert(root, `users/${o.buyerUid}/invoices/${checkout.id}`, {
+          kind: 'order', order: id, reports: 0, amount: Number(checkout.amount),
+          method: checkout.payment_method || null, date: now,
+        }),
+        upsert(root, `market_threads/${tid}`, {
+          kind: 'part', listingId: o.partId, listingTitle: o.partTitle, price: Number(o.price),
+          sellerUid: o.sellerUid, buyerUid: o.buyerUid, participants: [o.buyerUid, o.sellerUid],
+          names: { [o.buyerUid]: buyerFirst, [o.sellerUid]: sellerName },
+          lastFrom: '', lastType: '', lastAt: now, order: id,
+        }),
+      ],
+      result: { credited: true },
+    };
+  });
+}
+
+async function orderCheckout(env, user, url, body) {
+  const partId = String(body.partId || '');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(partId)) throw new HttpError(400, 'bad_part');
+  const delivery = String(body.delivery || '');
+  if (!DELIVERY_MODES.includes(delivery)) throw new HttpError(400, 'bad_delivery');
+  const d = await fs(env, 'GET', `${fsRoot(env)}/market_parts/${partId}`);
+  const part = d ? fieldsToObj(d.fields) : null;
+  if (!part || part.status !== 'published') throw new HttpError(409, 'not_available');
+  if (part.ownerUid === user.uid) throw new HttpError(400, 'own_listing');
+  const fee = Number(delivery === 'home' ? part.homeFee : part.stopDeskFee);
+  if (!Number.isInteger(fee) || fee < 0 || fee > DELIVERY_FEE_MAX) throw new HttpError(400, 'delivery_unavailable');
+  const shipping = cleanShipping(delivery, body.shipping);
+  if (!shipping) throw new HttpError(400, 'bad_shipping');
+  const price = Number(part.price);
+  const com = commissionOf(part.category, price);
+  if (!Number.isInteger(price) || price <= 0 || !com) throw new HttpError(400, 'bad_part');
+  const amount = price + fee;
+  const id = newOrderId();
+  const method = body.method === 'cib' ? 'cib' : 'edahabia';
+  const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
+  const c = await chargily(env, 'POST', '/checkouts', {
+    amount,
+    currency: 'dzd',
+    payment_method: method,
+    success_url: SUCCESS_URL,
+    failure_url: FAILURE_URL,
+    webhook_endpoint: `${url.origin}/webhook`,
+    locale,
+    description: `CarAudit365 - achat ${String(part.title || '').slice(0, 60)}`,
+    metadata: { uid: user.uid, kind: 'order', order: id },
+  });
+  const root = fsRoot(env);
+  await fs(env, 'POST', `${root}:commit`, {
+    writes: [{
+      update: {
+        name: `${root}/market_orders/${id}`,
+        fields: objToFields({
+          partId, partTitle: String(part.title || ''), category: part.category, photo: (part.photos || [])[0] || '',
+          price, delivery, deliveryFee: fee, amount,
+          commissionRate: com.rate, commission: com.amount, sellerNet: price - com.amount + fee,
+          buyerUid: user.uid, sellerUid: part.ownerUid, participants: [user.uid, part.ownerUid],
+          shipping, status: 'awaitingPayment', checkoutId: c.id, createdAt: new Date(),
+        }),
+      },
+      currentDocument: { exists: false },
+    }],
+  });
+  return json({
+    id: c.id, orderId: id, amount,
+    checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'),
   });
 }
 
@@ -611,6 +844,82 @@ async function catalogMedia(req, env, user, key) {
     if (obj.customMetadata?.uid !== user.uid && !(await isAdmin(env, user.uid))) {
       throw new HttpError(403, 'not_yours');
     }
+    await env.MEDIA.delete(key);
+    return json({ ok: true });
+  }
+  return json({ error: 'not_found' }, 404);
+}
+
+// ------------------------------------------- Comptes professionnels / photos
+
+async function readBody(req, limit) {
+  if (Number(req.headers.get('content-length') || 0) > limit) throw new HttpError(413, 'too_large');
+  const buf = await req.arrayBuffer();
+  if (!buf.byteLength) throw new HttpError(400, 'empty');
+  if (buf.byteLength > limit) throw new HttpError(413, 'too_large');
+  return buf;
+}
+
+/** Documents fiscaux : privés (le commerçant et les administrateurs). */
+async function proDoc(req, env, user, url) {
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  if (req.method === 'PUT' && url.pathname === '/pro/doc') {
+    const kind = url.searchParams.get('kind');
+    const ext = String(url.searchParams.get('ext') || '').toLowerCase();
+    if (!PRO_DOC_KINDS.includes(kind) || !PRO_DOC_TYPES[ext]) throw new HttpError(400, 'bad_doc');
+    const buf = await readBody(req, PRO_DOC_LIMIT);
+    if (!proDocMatches(ext, buf)) throw new HttpError(400, 'bad_doc');
+    const sha256 = await sha256Hex(buf);
+    const rand = Math.random().toString(36).slice(2, 10).padEnd(6, '0');
+    const key = buildProDocKey(user.uid, kind, sha256, ext, rand);
+    await env.MEDIA.put(key, buf, {
+      httpMetadata: { contentType: PRO_DOC_TYPES[ext] },
+      customMetadata: { uid: user.uid, kind, sha256, uploadedAt: new Date().toISOString() },
+    });
+    return json({ key, sha256, size: buf.byteLength });
+  }
+  const key = decodeURIComponent(url.pathname.slice('/pro/doc/'.length));
+  const k = parseProDocKey(key);
+  if (!k || req.method !== 'GET') throw new HttpError(400, 'bad_key');
+  if (k.uid !== user.uid && !(await isAdmin(env, user.uid))) throw new HttpError(403, 'private');
+  const obj = await env.MEDIA.get(key);
+  if (!obj) throw new HttpError(404, 'not_found');
+  return new Response(obj.body, {
+    headers: { 'content-type': PRO_DOC_TYPES[k.ext], 'cache-control': 'private, no-store' },
+  });
+}
+
+/** Photos d'annonces de pièces : visibles par tout utilisateur connecté. */
+async function listingPhoto(req, env, user, url) {
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  if (req.method === 'PUT' && (url.pathname === '/mp/photo' || url.pathname === '/mp/video')) {
+    const video = url.pathname === '/mp/video';
+    const buf = await readBody(req, video ? LISTING_VIDEO_LIMIT : LISTING_PHOTO_LIMIT);
+    if (video ? !isMp4(buf) : !isJpeg(buf)) throw new HttpError(400, video ? 'not_mp4' : 'not_jpeg');
+    const sha256 = await sha256Hex(buf);
+    const rand = Math.random().toString(36).slice(2, 10).padEnd(6, '0');
+    const key = buildListingPhotoKey(user.uid, sha256, rand, video ? 'mp4' : 'jpg');
+    await env.MEDIA.put(key, buf, {
+      httpMetadata: { contentType: video ? 'video/mp4' : 'image/jpeg' },
+      customMetadata: { uid: user.uid, sha256, uploadedAt: new Date().toISOString() },
+    });
+    return json({ key, sha256, size: buf.byteLength });
+  }
+  const key = decodeURIComponent(url.pathname.slice('/'.length));
+  const k = parseListingPhotoKey(key);
+  if (!k) throw new HttpError(400, 'bad_key');
+  if (req.method === 'GET') {
+    const obj = await env.MEDIA.get(key);
+    if (!obj) throw new HttpError(404, 'not_found');
+    return new Response(obj.body, {
+      headers: {
+        'content-type': k.ext === 'mp4' ? 'video/mp4' : 'image/jpeg',
+        'cache-control': 'private, max-age=604800',
+      },
+    });
+  }
+  if (req.method === 'DELETE') {
+    if (k.uid !== user.uid && !(await isAdmin(env, user.uid))) throw new HttpError(403, 'not_yours');
     await env.MEDIA.delete(key);
     return json({ ok: true });
   }
@@ -859,6 +1168,8 @@ async function route(req, env) {
 
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
   if (p === '/chat' || p.startsWith('/chat/')) return chatMedia(req, env, user, url);
+  if (p === '/pro/doc' || p.startsWith('/pro/doc/')) return proDoc(req, env, user, url);
+  if (p === '/mp/photo' || p.startsWith('/mp/')) return listingPhoto(req, env, user, url);
   if (req.method === 'PUT' && p === '/catalog') return catalogPut(req, env, user, url);
   if (req.method === 'POST' && p === '/sos') return sosCreate(req, env, user, url);
   if (p === '/sos/key') {
@@ -914,6 +1225,32 @@ async function route(req, env) {
     });
   }
 
+  if (req.method === 'POST' && p === '/order/checkout') return orderCheckout(env, user, url, body);
+
+  if (req.method === 'POST' && p === '/pro/checkout') {
+    // Seul un compte professionnel validé (documents vérifiés) peut payer.
+    const d = await fs(env, 'GET', `${fsRoot(env)}/market_pro/${user.uid}`);
+    const pro = d ? fieldsToObj(d.fields) : null;
+    if (!pro || pro.status !== 'approved') throw new HttpError(403, 'pro_not_approved');
+    const method = body.method === 'cib' ? 'cib' : 'edahabia';
+    const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
+    const c = await chargily(env, 'POST', '/checkouts', {
+      amount: PRO_PRICE,
+      currency: 'dzd',
+      payment_method: method,
+      success_url: SUCCESS_URL,
+      failure_url: FAILURE_URL,
+      webhook_endpoint: `${url.origin}/webhook`,
+      locale,
+      description: 'CarAudit365 - abonnement professionnel Marketplace (30 jours)',
+      metadata: { uid: user.uid, kind: 'pro' },
+    });
+    return json({
+      id: c.id, checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'),
+      amount: PRO_PRICE,
+    });
+  }
+
   if (req.method === 'POST' && p === '/verify') {
     const id = String(body.id || '');
     if (!id) throw new HttpError(400, 'bad_id');
@@ -926,7 +1263,17 @@ async function route(req, env) {
       const d = vin && await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/vehicleSubs/${vin}`);
       expiresAt = d ? fieldsToObj(d.fields).expiresAt || null : null;
     }
+    if ((c.metadata || {}).kind === 'pro') {
+      const d = await fs(env, 'GET', `${fsRoot(env)}/market_pro/${user.uid}`);
+      expiresAt = d ? fieldsToObj(d.fields).paidUntil || null : null;
+    }
+    let order = null;
+    if ((c.metadata || {}).kind === 'order') {
+      const d = await fs(env, 'GET', `${fsRoot(env)}/market_orders/${c.metadata.order}`);
+      order = d ? fieldsToObj(d.fields).status || null : null;
+    }
     return json({
+      order,
       status: c.status, reports: Number((c.metadata || {}).reports || 0),
       kind: (c.metadata || {}).kind || 'reports', expiresAt,
       amount: c.amount, method: c.payment_method || null,

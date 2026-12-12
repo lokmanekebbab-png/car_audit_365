@@ -35,13 +35,15 @@ class ChatService {
   }
 
   Future<ChatThread> open(
-      {required CarListing listing,
+      {CarListing? listing,
+      ChatSubject? subject,
       required String me,
       required String myName}) async {
-    if (listing.ownerUid == null) throw const ChatException('demo_listing');
-    if (listing.ownerUid == me) throw const ChatException('own_listing');
+    final s = subject ?? listing!.chatSubject;
+    if (s.ownerUid == null) throw const ChatException('demo_listing');
+    if (s.ownerUid == me) throw const ChatException('own_listing');
     await ensureKey(me);
-    return cloud.openThread(listing: listing, buyerUid: me, buyerName: myName);
+    return cloud.openThread(subject: s, buyerUid: me, buyerName: myName);
   }
 
   Future<String> _otherPub(ChatThread t, String me) async {

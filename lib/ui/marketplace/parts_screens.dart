@@ -9,6 +9,8 @@ import 'package:caraudit/marketplace/market_repository.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
+import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
+import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,6 +43,8 @@ class PartsHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(marketRepositoryProvider);
+    final ads = ref.watch(allPartAdsProvider).where((a) => a.published).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Pièces et accessoires'))),
       body: ListView(
@@ -109,6 +113,20 @@ class PartsHomeScreen extends ConsumerWidget {
                 ),
             ],
           ),
+          MarketSection('Annonces de pièces',
+              subtitle:
+                  'Achat payé sur CarAudit365, livraison à domicile ou stop desk.',
+              trailing: TextButton.icon(
+                key: const Key('sell-part'),
+                onPressed: () => marketPush(context, const SellPartScreen()),
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(context.tr('Vendre')),
+              )),
+          if (ads.isEmpty)
+            Text(context.tr('Aucune annonce pour le moment.'),
+                style: TextStyle(color: context.muted))
+          else
+            for (final a in ads.take(6)) PartAdTile(a),
           const MarketSection('Boutiques professionnelles',
               subtitle:
                   'Magasins, importateurs, grossistes, fabricants et particuliers.'),

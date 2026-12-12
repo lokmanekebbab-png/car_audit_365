@@ -438,6 +438,8 @@ class CarListing {
   final List<String> history; // entretiens, réparations, factures
   final int photoCount;
   final int videoCount;
+  final List<String> photos; // clés serveur « mp/… » (vendeur)
+  final List<String> videos;
   final DateTime createdAt;
   final bool sponsored;
 
@@ -478,6 +480,8 @@ class CarListing {
     this.history = const [],
     this.photoCount = 0,
     this.videoCount = 0,
+    this.photos = const [],
+    this.videos = const [],
     required this.createdAt,
     this.sponsored = false,
     this.ownerUid,
@@ -540,6 +544,48 @@ class CarListing {
         history: history,
         photoCount: photoCount,
         videoCount: videoCount,
+        photos: photos,
+        videos: videos,
+        createdAt: createdAt,
+        sponsored: sponsored,
+        ownerUid: ownerUid,
+        storedMaskedVin: storedMaskedVin,
+      );
+
+  /// Même annonce avec d'autres photos/vidéos.
+  CarListing copyWithMedia(List<String> photos, List<String> videos) =>
+      CarListing(
+        id: id,
+        space: space,
+        make: make,
+        model: model,
+        version: version,
+        vin: vin,
+        year: year,
+        mileage: mileage,
+        fuel: fuel,
+        displacement: displacement,
+        gearbox: gearbox,
+        body: body,
+        powerHp: powerHp,
+        color: color,
+        price: price,
+        wilaya: wilaya,
+        commune: commune,
+        sellerType: sellerType,
+        sellerName: sellerName,
+        showroomId: showroomId,
+        sellerVerified: sellerVerified,
+        phone: phone,
+        status: status,
+        documentsChecked: documentsChecked,
+        inspection: inspection,
+        condition: condition,
+        history: history,
+        photoCount: photos.isEmpty ? photoCount : photos.length,
+        videoCount: videos.isEmpty ? videoCount : videos.length,
+        photos: photos,
+        videos: videos,
         createdAt: createdAt,
         sponsored: sponsored,
         ownerUid: ownerUid,
@@ -574,6 +620,8 @@ class CarListing {
         'history': history,
         'photoCount': photoCount,
         'videoCount': videoCount,
+        'photos': photos,
+        'videos': videos,
         'createdAt': createdAt.millisecondsSinceEpoch,
       };
 
@@ -649,6 +697,8 @@ class CarListing {
       history: [for (final h in (m['history'] as List? ?? const [])) '$h'],
       photoCount: (m['photoCount'] as num?)?.toInt() ?? 0,
       videoCount: (m['videoCount'] as num?)?.toInt() ?? 0,
+      photos: [for (final p in (m['photos'] as List? ?? const [])) '$p'],
+      videos: [for (final p in (m['videos'] as List? ?? const [])) '$p'],
       createdAt: _date(m['createdAt']),
       sponsored: m['sponsored'] == true,
       ownerUid: m['ownerUid'] as String?,

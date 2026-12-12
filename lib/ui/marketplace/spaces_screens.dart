@@ -13,10 +13,14 @@ import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/parts_screens.dart';
+import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
+import 'package:caraudit/ui/marketplace/pro_screens.dart';
+import 'package:caraudit/ui/marketplace/media_editor.dart';
+import 'package:caraudit/marketplace/pro_cloud.dart';
+import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
 Color statusColor(BuildContext context, ListingStatus s) => switch (s) {
       ListingStatus.published => CaTheme.success,
@@ -106,6 +110,14 @@ class MySpaceScreen extends ConsumerWidget {
     final mine = ref.watch(myCloudListingsProvider).valueOrNull ?? const [];
     final unread = ref.watch(unreadThreadsProvider);
     final favs = ref.watch(marketFavoritesProvider);
+    final purchases = (ref.watch(myPurchasesProvider).valueOrNull ?? const [])
+        .where((o) => o.status != OrderStatus.awaitingPayment)
+        .toList();
+    final sales = ref.watch(mySalesProvider).valueOrNull ?? const [];
+    final parts = ref.watch(myPartAdsProvider).valueOrNull ?? const [];
+    final pro = ref.watch(myProProvider).valueOrNull;
+    final quota = ref.watch(myQuotaProvider).valueOrNull ?? const SellerQuota();
+    final proActive = pro?.active() ?? false;
     final inspections = mine
         .where((l) => l.status.index >= ListingStatus.inspectionScheduled.index)
         .length;
@@ -135,16 +147,28 @@ class MySpaceScreen extends ConsumerWidget {
             MarketMenuRow(
                 icon: Icons.shopping_bag_outlined,
                 label: 'Mes achats',
-                trailing: '0',
-                onTap: () => _info(
-                    context, 'Mes achats', 'Aucun achat pour le moment.')),
+                trailing: '${purchases.length}',
+                onTap: () =>
+                    marketPush(context, const OrdersScreen(sales: false))),
             const Divider(height: 1),
             MarketMenuRow(
                 icon: Icons.sell_outlined,
                 label: 'Mes ventes',
-                trailing:
-                    '${mine.where((l) => l.status == ListingStatus.sold).length}',
-                onTap: () => marketPush(context, const MyListingsScreen())),
+                trailing: '${sales.length}',
+                onTap: () =>
+                    marketPush(context, const OrdersScreen(sales: true))),
+            const Divider(height: 1),
+            MarketMenuRow(
+                icon: Icons.build_outlined,
+                label: 'Mes pièces en vente',
+                trailing: '${parts.length}',
+                onTap: () => marketPush(context, const MyPartAdsScreen())),
+            const Divider(height: 1),
+            MarketMenuRow(
+                icon: Icons.business_center_outlined,
+                label: 'Compte professionnel',
+                trailing: pro == null ? null : context.tr(pro.status.label),
+                onTap: () => marketPush(context, const ProSpaceScreen())),
             const Divider(height: 1),
             MarketMenuRow(
                 icon: Icons.fact_check_outlined,
@@ -154,28 +178,38 @@ class MySpaceScreen extends ConsumerWidget {
                     marketPush(context, const VerificationCenterScreen())),
           ]),
         ),
+        const SizedBox(height: 12),
+        Callout(
+          level: ReportLevel.unknown,
+          title: context.tr(proActive
+              ? 'Professionnel : annonces illimitées'
+              : 'Mes limites de particulier'),
+          body: proActive
+              ? null
+              : '${context.tr(quota.canSellCar() ? 'Voiture : 1 annonce disponible (1 tous les 3 mois).' : 'Voiture : prochaine annonce possible le {date}.', {
+                      'date': quota.nextCarAt() == null
+                          ? ''
+                          : fmtDate(quota.nextCarAt()!)
+                    })}\n${context.tr('Pièces et accessoires : {n} sur 10 restantes ce mois-ci.', {
+                      'n': quota.partsLeft()
+                    })}',
+        ),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: () => marketPush(context, const SellFlowScreen()),
           icon: const Icon(Icons.add),
           label: Text(context.tr('Déposer une annonce')),
         ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => marketPush(context, const SellPartScreen()),
+          icon: const Icon(Icons.build_outlined),
+          label: Text(context.tr('Vendre une pièce ou un accessoire')),
+        ),
       ]),
     );
   }
 }
-
-void _info(BuildContext context, String title, String body) => showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(c.tr(title)),
-        content: Text(c.tr(body)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c), child: const Text('OK')),
-        ],
-      ),
-    );
 
 class MyListingsScreen extends ConsumerWidget {
   const MyListingsScreen({super.key});
@@ -275,124 +309,6 @@ class FavoritesScreen extends ConsumerWidget {
 }
 
 // ───────────────────────── Espace professionnel ─────────────────────────
-
-class ProSpaceScreen extends StatelessWidget {
-  const ProSpaceScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    void soon(String t) => _info(context, t,
-        'Cet outil s\'ouvre après la validation de ton compte professionnel (registre du commerce, NIF). Contacte-nous pour créer ton espace.');
-    return Scaffold(
-      appBar: AppBar(title: Text(context.tr('Espace professionnel'))),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(
-            context.tr(
-                'Concessionnaires, distributeurs, magasins de pièces, importateurs, grossistes et fabricants.'),
-            style: TextStyle(color: context.muted, height: 1.4)),
-        const SizedBox(height: 12),
-        Card(
-          child: Column(children: [
-            MarketMenuRow(
-                icon: Icons.store_outlined,
-                label: 'Ma boutique',
-                onTap: () => soon('Ma boutique')),
-            const Divider(height: 1),
-            MarketMenuRow(
-                icon: Icons.storefront_outlined,
-                label: 'Mon showroom',
-                onTap: () => soon('Mon showroom')),
-            const Divider(height: 1),
-            MarketMenuRow(
-                icon: Icons.inventory_2_outlined,
-                label: 'Mon stock',
-                onTap: () => soon('Mon stock')),
-            const Divider(height: 1),
-            MarketMenuRow(
-                icon: Icons.group_outlined,
-                label: 'Mes collaborateurs',
-                onTap: () => soon('Mes collaborateurs')),
-            const Divider(height: 1),
-            MarketMenuRow(
-                icon: Icons.insights_outlined,
-                label: 'Statistiques',
-                onTap: () => soon('Statistiques')),
-          ]),
-        ),
-        const MarketSection('Particulier ou professionnel'),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Table(
-              columnWidths: const {
-                0: FlexColumnWidth(1.9),
-                1: FlexColumnWidth(1.2),
-                2: FlexColumnWidth(1.6),
-              },
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              children: [
-                TableRow(children: [
-                  _cell(context, 'Fonctionnalité', head: true),
-                  _cell(context, 'Particulier', head: true),
-                  _cell(context, 'Professionnel', head: true),
-                ]),
-                for (final (f, a, b) in kSellerRights)
-                  TableRow(children: [
-                    _cell(context, f),
-                    _cell(context, a, value: true),
-                    _cell(context, b, value: true),
-                  ]),
-              ],
-            ),
-          ),
-        ),
-        const MarketSection('Modèle économique'),
-        Card(
-          child: Column(children: [
-            for (final (s, m) in kRevenueModel)
-              ListTile(
-                dense: true,
-                title: Text(context.tr(s),
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(context.tr(m)),
-              ),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        Callout(
-          level: ReportLevel.ok,
-          title: context.tr('Dépôt d\'annonce gratuit'),
-          body: context.tr(
-              'Seule l\'inspection obligatoire est facturée, pour garder une barrière d\'entrée basse.'),
-        ),
-      ]),
-    );
-  }
-
-  Widget _cell(BuildContext context, String t,
-      {bool head = false, bool value = false}) {
-    final c = switch (t) {
-      'Oui' || 'Avancées' => CaTheme.success,
-      'Non' => CaTheme.danger,
-      'Limité' || 'Basiques' => CaTheme.warning,
-      _ => null,
-    };
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Text(context.tr(t),
-          style: TextStyle(
-              fontSize: 13,
-              fontWeight: head || value ? FontWeight.w700 : null,
-              color: value &&
-                      c != null &&
-                      !(c == CaTheme.warning && !context.isDark)
-                  ? c
-                  : (value && c == CaTheme.warning
-                      ? const Color(0xFF8A5A00)
-                      : null))),
-    );
-  }
-}
 
 // ───────────────────────── Centre de vérification ─────────────────────────
 
@@ -578,7 +494,7 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
   BodyType _body = BodyType.hatchback;
   final _hp = TextEditingController();
   String? _wilaya;
-  final List<XFile> _photos = [];
+  final _media = MediaDraft(maxPhotos: 30, maxVideos: 5);
   final Set<String> _docs = {};
   InspectionCenter? _center;
   bool _mobile = false;
@@ -609,6 +525,7 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
     for (final c in [_version, _vin, _km, _price, _hp, _phone]) {
       c.dispose();
     }
+    _media.dispose();
     super.dispose();
   }
 
@@ -645,6 +562,14 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
   }
 
   void _next() {
+    if (_step == 0 &&
+        _seller == SellerType.individual &&
+        !(ref.read(myQuotaProvider).valueOrNull ?? const SellerQuota())
+            .canSellCar()) {
+      showLimitReached(context,
+          'Un particulier peut vendre 1 voiture tous les 3 mois. Pour vendre davantage, crée un compte professionnel (commerçant inscrit au registre du commerce).');
+      return;
+    }
     final e = _validate(_step);
     if (e != null) {
       setState(() => _error = context.tr(e));
@@ -692,7 +617,8 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
       sellerName: first.isEmpty ? context.tr(_seller.label) : first,
       phone: _phone.text.trim(),
       status: ListingStatus.awaitingVerification,
-      photoCount: _photos.length,
+      photoCount: _media.photos.length,
+      videoCount: _media.videos.length,
       createdAt: now,
       ownerUid: user.uid,
     );
@@ -700,7 +626,10 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
     try {
       // Clé de chiffrement publiée : les acheteurs pourront écrire.
       await ref.read(chatServiceProvider).ensureKey(user.uid);
-      await ref.read(marketCloudProvider).submitListing(l, vin);
+      final (photos, videos) = await _media.upload(ref.read(proCloudProvider));
+      await ref
+          .read(marketCloudProvider)
+          .submitListing(l.copyWithMedia(photos, videos), vin);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const MyListingsScreen()));
@@ -735,6 +664,11 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
           ),
         ]),
       );
+    }
+    _seller =
+        ref.watch(proActiveProvider) ? SellerType.pro : SellerType.individual;
+    if (_seller == SellerType.individual && _space == CarSpace.newCars) {
+      _space = CarSpace.used;
     }
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Déposer une annonce'))),
@@ -804,26 +738,40 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
   List<Widget> _body1(BuildContext context) {
     switch (_step) {
       case 0:
+        final pro = ref.watch(myProProvider).valueOrNull;
+        final quota =
+            ref.watch(myQuotaProvider).valueOrNull ?? const SellerQuota();
         return [
-          for (final s in SellerType.values)
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                    color: _seller == s ? CaTheme.yellow : Colors.transparent,
-                    width: 2),
-              ),
-              child: RadioListTile<SellerType>(
-                value: s,
-                groupValue: _seller,
-                onChanged: (v) => setState(() => _seller = v!),
-                title: Text(context.tr(s.label),
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(context.tr(s == SellerType.individual
-                    ? 'Je vends ma voiture personnelle.'
-                    : 'Concessionnaire, distributeur ou négociant (registre du commerce).')),
-              ),
+          Callout(
+            level: _seller == SellerType.pro
+                ? ReportLevel.ok
+                : (quota.canSellCar()
+                    ? ReportLevel.unknown
+                    : ReportLevel.warning),
+            title: context.tr(
+                _seller == SellerType.pro
+                    ? 'Vendeur professionnel : {name}'
+                    : 'Vendeur particulier',
+                {'name': pro?.businessName ?? ''}),
+            body: _seller == SellerType.pro
+                ? context.tr(
+                    'Annonces illimitées tant que ton abonnement est actif.')
+                : (quota.canSellCar()
+                    ? context.tr(
+                        'Un particulier peut vendre 1 voiture tous les 3 mois. Au-delà, il faut un compte professionnel.')
+                    : context.tr(
+                        'Tu as déjà déposé une voiture il y a moins de 3 mois. Prochaine annonce possible le {date}, ou passe professionnel.',
+                        {'date': fmtDate(quota.nextCarAt()!)})),
+          ),
+          if (_seller == SellerType.individual) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => marketPush(context, const ProSpaceScreen()),
+              icon: const Icon(Icons.business_center_outlined),
+              label:
+                  Text(context.tr('Je suis un professionnel (RC, NIF, NIS)')),
             ),
+          ],
           const SizedBox(height: 10),
           Text(context.tr('Espace de vente'),
               style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -924,18 +872,7 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
               Chip(label: Text(context.tr(a))),
           ]),
           const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final files = await ImagePicker()
-                  .pickMultiImage(imageQuality: 80, maxWidth: 1920);
-              if (files.isNotEmpty) setState(() => _photos.addAll(files));
-            },
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-            label: Text(context.tr('Ajouter des photos')),
-          ),
-          const SizedBox(height: 8),
-          Text(context.tr('{n} photos ajoutées', {'n': _photos.length}),
-              style: TextStyle(color: context.muted)),
+          MediaEditor(draft: _media),
         ];
       case 3:
         return [
