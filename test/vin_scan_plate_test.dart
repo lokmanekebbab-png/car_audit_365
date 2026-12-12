@@ -1,6 +1,11 @@
+import 'dart:convert';
+
+import 'package:caraudit/api/vehicle/api_exception.dart';
 import 'package:caraudit/api/vehicle/regcheck_service.dart';
 import 'package:caraudit/helpers/vin_ocr.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   test('OCR : VIN de carte grise retrouvé malgré O/I', () {
@@ -34,6 +39,44 @@ void main() {
   });
 
   test('RegCheck : sans identifiant, pas configuré', () {
-    expect(RegCheckService(user: '').isConfigured, isFalse);
+    expect(RegCheckService(user: '', key: '').isConfigured, isFalse);
+    expect(RegCheckService(user: 'u', key: '').isConfigured, isFalse);
+  });
+
+  test('RegCheck REST : URL, Basic auth et JSON', () async {
+    late http.Request sent;
+    final svc = RegCheckService(
+      user: 'luka',
+      key: 'k3y',
+      client: MockClient((r) async {
+        sent = r;
+        return http.Response(
+            '{"Description":"KIA PICANTO","RegistrationYear":"2019",'
+            '"CarMake":{"CurrentTextValue":"Kia"},'
+            '"CarModel":{"CurrentTextValue":"PICANTO"}}',
+            200);
+      }),
+    );
+    final r = await svc.lookup('818 TU 223', kPlateCountries.firstWhere((c) => c.code == 'TN'));
+    expect(sent.url.toString(),
+        'https://www.regcheck.org.uk/api/json.aspx/CheckTunisia/818TU223');
+    expect(sent.headers['Authorization'],
+        'Basic ${base64Encode(utf8.encode('luka:k3y'))}');
+    expect(r.make, 'Kia');
+    expect(r.vin, isNull);
+  });
+
+  test('RegCheck REST : Allemagne préfixe/suffixe', () {
+    final de = kPlateCountries.firstWhere((c) => c.code == 'DE');
+    expect(RegCheckService(user: 'a', key: 'b').buildUri('B/AB1234', de).path,
+        '/api/json.aspx/CheckGermany/B/AB1234');
+  });
+
+  test('RegCheck REST : erreur 500 = introuvable', () async {
+    final svc = RegCheckService(
+        user: 'a', key: 'b',
+        client: MockClient((_) async => http.Response('No vehicle found', 500)));
+    expect(() => svc.lookup('XX', kPlateCountries.first),
+        throwsA(isA<ApiException>().having((e) => e.type, 'type', ApiErrorType.notFound)));
   });
 }

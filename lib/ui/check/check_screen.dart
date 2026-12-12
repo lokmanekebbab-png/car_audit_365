@@ -78,7 +78,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     }
     if (!_regcheck.isConfigured) {
       setState(() => _error = context.tr(
-          'Recherche par immatriculation indisponible : identifiant RegCheck non configuré.'));
+          'Recherche par immatriculation indisponible : identifiants RegCheck non configurés.'));
       return;
     }
     setState(() {
@@ -228,7 +228,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                   controller: _vin,
                   textCapitalization: TextCapitalization.characters,
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9 -]')),
+                    FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9 /-]')),
                     LengthLimitingTextInputFormatter(_usePlate ? 14 : 17),
                   ],
                   style: const TextStyle(fontSize: 18, letterSpacing: 1),

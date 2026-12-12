@@ -351,11 +351,15 @@ const Map<String, Tr> kTranslations = {
           '请扫描或输入VIN码（行驶证E栏）以获取报告。车牌查询适用于在法国、西班牙、意大利、葡萄牙、德国、突尼斯、英国和爱尔兰注册的车辆。'),
   "Saisis l'immatriculation complète.": Tr('أدخل رقم اللوحة كاملًا.',
       'Enter the full plate number.', '请输入完整车牌号。'),
-  'Recherche par immatriculation indisponible : identifiant RegCheck non configuré.':
+  'Recherche par immatriculation indisponible : identifiants RegCheck non configurés.':
       Tr(
-          'البحث باللوحة غير متاح: معرف RegCheck غير مُعدّ.',
-          'Plate search unavailable: RegCheck username not configured.',
+          'البحث باللوحة غير متاح: بيانات RegCheck غير مُعدّة.',
+          'Plate search unavailable: RegCheck credentials not configured.',
           '车牌查询不可用：未配置RegCheck账号。'),
+  'Crédits RegCheck épuisés.': Tr('نفد رصيد RegCheck.',
+      'RegCheck credits used up.', 'RegCheck额度已用完。'),
+  'Identifiants RegCheck refusés.': Tr('بيانات RegCheck مرفوضة.',
+      'RegCheck credentials rejected.', 'RegCheck账号验证失败。'),
   'Véhicule trouvé': Tr('تم العثور على السيارة', 'Vehicle found', '已找到车辆'),
   'Ce pays ne fournit pas le VIN avec la plaque. Scanne ou saisis le VIN pour obtenir le rapport complet.':
       Tr(

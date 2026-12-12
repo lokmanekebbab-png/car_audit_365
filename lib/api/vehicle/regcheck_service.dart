@@ -42,60 +42,92 @@ class PlateLookup {
       [make, model, year].whereType<String>().where((s) => s.isNotEmpty).join(' ');
 }
 
-/// Recherche par immatriculation avec RegCheck (regcheck.org.uk).
+/// Recherche par immatriculation avec l'API REST de RegCheck :
+///   GET https://www.regcheck.org.uk/api/json.aspx/{Méthode}/{Plaque}
+/// avec une authentification Basic (identifiant RegCheck + clé API).
+/// Doc : https://www.regcheck.org.uk/data/api-docs.aspx/rest-api
 ///
-/// L'identifiant RegCheck est injecté au build :
+/// Identifiants injectés au build :
 ///   --dart-define=REGCHECK_USERNAME=monidentifiant
+///   --dart-define=REGCHECK_API_KEY=macle
 /// Sans identifiant, la recherche par immatriculation est désactivée.
 class RegCheckService {
   static const String username =
       String.fromEnvironment('REGCHECK_USERNAME', defaultValue: '');
-  static const String _base = 'https://www.regcheck.org.uk/api/reg.asmx';
+  static const String apiKey =
+      String.fromEnvironment('REGCHECK_API_KEY', defaultValue: '');
+  static const String _base = 'https://www.regcheck.org.uk/api/json.aspx';
 
   final http.Client _http;
   final String _username;
+  final String _apiKey;
 
-  RegCheckService({http.Client? client, String? user})
+  RegCheckService({http.Client? client, String? user, String? key})
       : _http = client ?? http.Client(),
-        _username = user ?? username;
+        _username = user ?? username,
+        _apiKey = key ?? apiKey;
 
-  bool get isConfigured => _username.isNotEmpty;
+  bool get isConfigured => _username.isNotEmpty && _apiKey.isNotEmpty;
+
+  /// Segments de chemin de la plaque. L'Allemagne attend
+  /// « préfixe/suffixe » (ex. B/AB1234).
+  static List<String> plateSegments(String plate, PlateCountry country) {
+    final p = plate.trim().toUpperCase();
+    if (country.code == 'DE') {
+      final parts = p.split(RegExp(r'[/\s\-]+')).where((e) => e.isNotEmpty).toList();
+      if (parts.length >= 2) return [parts.first, parts.skip(1).join()];
+    }
+    return [p.replaceAll(RegExp(r'[\s\-]'), '')];
+  }
+
+  Uri buildUri(String plate, PlateCountry country) => Uri.parse(_base).replace(
+      pathSegments: [
+        ...Uri.parse(_base).pathSegments,
+        country.operation,
+        ...plateSegments(plate, country),
+      ]);
 
   Future<PlateLookup> lookup(String plate, PlateCountry country) async {
     if (!isConfigured) {
       throw const ApiException(
           ApiErrorType.unauthorized, 'Recherche par immatriculation non configurée');
     }
-    final reg = plate.toUpperCase().replaceAll(RegExp(r'[\s\-]'), '');
-    final uri = Uri.parse('$_base/${country.operation}').replace(
-        queryParameters: {'RegistrationNumber': reg, 'username': _username});
+    final auth = base64Encode(utf8.encode('$_username:$_apiKey'));
     final http.Response res;
     try {
-      res = await _http.get(uri).timeout(const Duration(seconds: 20));
+      res = await _http.get(buildUri(plate, country), headers: {
+        'Authorization': 'Basic $auth',
+        'Accept': 'application/json',
+      }).timeout(const Duration(seconds: 20));
     } on TimeoutException {
       throw const ApiException(ApiErrorType.timeout, 'Délai dépassé');
     } catch (e) {
       throw ApiException(ApiErrorType.noConnection, '$e');
     }
     final body = utf8.decode(res.bodyBytes);
+    if (res.statusCode == 401) {
+      throw const ApiException(ApiErrorType.unauthorized, 'Identifiants RegCheck refusés');
+    }
     if (res.statusCode != 200) {
-      // RegCheck répond 500 quand la plaque est inconnue ou sans crédit.
+      // 500 : texte brut (plaque inconnue, crédits épuisés, méthode inconnue).
+      final lower = body.toLowerCase();
       throw ApiException(
-          res.statusCode == 404 || body.contains('No vehicle')
-              ? ApiErrorType.notFound
-              : ApiErrorType.server,
-          'Immatriculation introuvable');
+          lower.contains('credit')
+              ? ApiErrorType.rateLimited
+              : ApiErrorType.notFound,
+          body.isEmpty ? 'Immatriculation introuvable' : body);
     }
     return parse(body);
   }
 
-  /// Lit la réponse XML (élément vehicleJson) de RegCheck.
-  static PlateLookup parse(String xml) {
-    final m = RegExp(r'<vehicleJson>([\s\S]*?)</vehicleJson>').firstMatch(xml);
-    if (m == null) {
+  /// Lit la réponse JSON (API REST) ou XML (élément vehicleJson).
+  static PlateLookup parse(String body) {
+    final trimmed = body.trimLeft();
+    final m = RegExp(r'<vehicleJson>([\s\S]*?)</vehicleJson>').firstMatch(body);
+    if (!trimmed.startsWith('{') && m == null) {
       throw const ApiException(ApiErrorType.notFound, 'Immatriculation introuvable');
     }
-    final raw = m[1]!
+    final raw = (trimmed.startsWith('{') ? trimmed : m![1]!)
         .replaceAll('&quot;', '"')
         .replaceAll('&lt;', '<')
         .replaceAll('&gt;', '>')

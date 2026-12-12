@@ -45,7 +45,8 @@ jobs:
       # Sans secret, la source correspondante est simplement ignorée.
       # Paiement Chargily Pay : secret CHARGILY_SECRET_KEY (test_sk_… ou
       # live_sk_…). Sans secret, le paiement CIB/Edahabia affiche un message.
-      # Recherche par plaque étrangère (RegCheck) : secret REGCHECK_USERNAME.
+      # Recherche par plaque étrangère (RegCheck) : secrets REGCHECK_USERNAME
+      # et REGCHECK_API_KEY (authentification Basic de l'API REST).
       - name: Build APK
         run: >
           flutter build apk --release
@@ -58,6 +59,7 @@ jobs:
           --dart-define=CARDOG_KEY=${{ secrets.CARDOG_KEY }}
           --dart-define=CHARGILY_SECRET_KEY=${{ secrets.CHARGILY_SECRET_KEY }}
           --dart-define=REGCHECK_USERNAME=${{ secrets.REGCHECK_USERNAME }}
+          --dart-define=REGCHECK_API_KEY=${{ secrets.REGCHECK_API_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:
