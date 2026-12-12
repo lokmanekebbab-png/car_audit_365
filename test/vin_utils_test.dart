@@ -26,8 +26,8 @@ void main() {
 
     test('constructeur d\'après le WMI', () {
       expect(VinUtils.manufacturerFromWmi('VF15R440AJD183459'), 'Renault');
-      expect(VinUtils.manufacturerFromWmi('VF37A9HKCF3554228'), 'Peugeot');
-      expect(VinUtils.manufacturerFromWmi('UU14SDAP452363381'), 'Dacia');
+      expect(VinUtils.manufacturerFromWmi('VF3AAAAAA00000002'), 'Peugeot');
+      expect(VinUtils.manufacturerFromWmi('UU1AAAAAA00000004'), 'Dacia');
       expect(VinUtils.regionOf('VF15R440AJD183459'), 'Europe');
     });
 
@@ -51,13 +51,13 @@ void main() {
     final now = DateTime(2026, 12, 11);
 
     test('analyse une plaque complète', () {
-      final p = DzPlate.tryParse('01750-108-25', now: now)!;
-      expect(p.serial, '01750');
+      final p = DzPlate.tryParse('00123-108-25', now: now)!;
+      expect(p.serial, '00123');
       expect(p.category, 1);
       expect(p.year, 2008);
       expect(p.wilayaCode, 25);
       expect(p.wilayaName, 'Constantine');
-      expect(p.formatted, '01750-108-25');
+      expect(p.formatted, '00123-108-25');
     });
 
     test('accepte les espaces et les années 1900', () {
@@ -68,16 +68,16 @@ void main() {
 
     test('reconstruit la plaque depuis les trois champs', () {
       final p = DzPlate.fromParts(
-          serial: '01750', categoryAndYear: '108', wilaya: '25', now: now);
-      expect(p?.formatted, '01750-108-25');
+          serial: '00123', categoryAndYear: '108', wilaya: '25', now: now);
+      expect(p?.formatted, '00123-108-25');
       final padded = DzPlate.fromParts(
-          serial: '00318', categoryAndYear: '315', wilaya: '5', now: now);
-      expect(padded?.formatted, '00318-315-05');
+          serial: '00456', categoryAndYear: '315', wilaya: '5', now: now);
+      expect(padded?.formatted, '00456-315-05');
     });
 
     test('rejette les plaques invalides', () {
       expect(DzPlate.tryParse('ABC-108-25'), isNull);
-      expect(DzPlate.tryParse('01750-108-99'), isNull);
+      expect(DzPlate.tryParse('00123-108-99'), isNull);
       expect(DzPlate.validateWilaya('0'), isNotNull);
       expect(DzPlate.validateCategoryYear('12'), isNotNull);
     });

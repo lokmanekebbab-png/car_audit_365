@@ -10,7 +10,7 @@ import 'vin_utils.dart';
 /// OCR complet est jeté dès l'analyse terminée.
 class CarteGriseData {
   final String? vin;
-  final String? plate; // « 01750-108-25 »
+  final String? plate; // « 00123-108-25 »
   final int? firstYear;
   final String? fuel; // Essence / Diesel / GPL / Électrique / Hybride
   final String? make; // nom du catalogue (ex. « Nissan » pour « نيسان »)

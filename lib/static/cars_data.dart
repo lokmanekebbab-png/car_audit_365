@@ -2,11 +2,11 @@ import 'package:caraudit/models/car_model.dart';
 
 Car sunnyCar = Car(
     name: "Nissan Sunny",
-    vinNumber: "KNMC4C2HM8P680495",
+    vinNumber: "JN1AAAAAA00000001",
     image: 'assets/nissan_samples/sunny.png',
     status: 'Verified',
     verified: true,
-    plateNumber: '01750-108-25',
+    plateNumber: '00000-108-25',
     transmissionType: 'Manuel',
     motor: '1.6',
     power: "110",
@@ -21,11 +21,11 @@ Car sunnyCar = Car(
 
 Car partnerCar = Car(
     name: "PEUGEOT PARTNER",
-    vinNumber: "VF37A9HKCF3554228",
+    vinNumber: "VF3AAAAAA00000002",
     image: 'assets/partner_samples/partner.png',
     status: 'Not Verified',
     verified: false,
-    plateNumber: '00318-315-25',
+    plateNumber: '00000-315-25',
     transmissionType: '5 gears manual',
     motor: '1.6 LITERS',
     power: "115",
@@ -39,11 +39,11 @@ Car partnerCar = Car(
 
 Car clio4Car = Car(
     name: "RENAULT CLIO 4",
-    vinNumber: "VF15R440AJD183459",
+    vinNumber: "VF1AAAAAA00000003",
     image: 'assets/clio_samples/clio.png',
     status: 'Not Verified',
     verified: false,
-    plateNumber: '00327-119-25',
+    plateNumber: '00000-119-25',
     transmissionType: '5 gears manual',
     motor: 'dci 90',
     power: "90",
@@ -57,11 +57,11 @@ Car clio4Car = Car(
 
 Car loganCar = Car(
     name: "DACIA LOGAN",
-    vinNumber: "UU14SDAP452363381",
+    vinNumber: "UU1AAAAAA00000004",
     image: 'assets/car_icons/logan.png',
     status: 'Not Verified',
     verified: false,
-    plateNumber: '01253-115-25',
+    plateNumber: '00000-115-25',
     transmissionType: '5 gears manual',
     motor: '0.9 T',
     power: "90",
@@ -79,7 +79,7 @@ Car atosCar = Car(
     image: 'assets/car_icons/atos.png',
     status: 'Not Verified',
     verified: false,
-    plateNumber: '01239-103-25',
+    plateNumber: '00000-103-25',
     transmissionType: '5 gears manual',
     motor: '1.0 LITERS',
     power: "90",

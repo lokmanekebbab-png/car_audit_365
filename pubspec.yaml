@@ -72,10 +72,6 @@ flutter:
   assets:
     - assets/icons/
     - assets/images/
-    - assets/nissan_samples/
-    - assets/clio_samples/
-    - assets/partner_samples/
-    - assets/nissan_accidents/
     - assets/car_icons/
     - assets/illustrations/
     - assets/tessdata/

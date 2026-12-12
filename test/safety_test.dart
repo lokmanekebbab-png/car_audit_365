@@ -77,13 +77,13 @@ void main() {
       final sms = buildIncidentSms(
         type: IncidentType.theft,
         fix: GeoFix(36.35688, 6.64475, 22, DateTime(2026, 12, 12)),
-        plate: '25-108-01750',
+        plate: '25-108-00123',
         details: "ils m’ont braqué et ils ont volé ma voiture près de la gare, une Clio grise, fuyant vers l'autoroute est-ouest à grande vitesse",
         now: DateTime(2026, 12, 12, 13, 4),
       );
       expect(sms.length, lessThanOrEqualTo(160));
       expect(sms, startsWith('VOL 12/12 13:04'));
-      expect(sms, contains('Imm 25-108-01750'));
+      expect(sms, contains('Imm 25-108-00123'));
       expect(sms, contains('maps.google.com/?q=36.35688,6.64475'));
       expect(sms, contains("ils m'ont braque"));
       expect(RegExp(r'[^\x20-\x7E]').hasMatch(sms), isFalse);

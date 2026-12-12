@@ -25,7 +25,7 @@ void main() {
     expect(back.mileage.length, r.mileage.length);
     expect(back.accidents.length, r.accidents.length);
     expect(back.stolen?.countries.length, 7);
-    expect(back.decode.make, 'Nissan');
+    expect(back.decode.make, 'Renault');
   });
 
   test('offres de Luka', () {

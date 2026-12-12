@@ -5,7 +5,7 @@
 ///  - AA    : année de première mise en circulation (2 chiffres)
 ///  - WW    : code de la wilaya
 ///
-/// Exemple : 01750-108-25 → n° 01750, catégorie 1, année 2008, Constantine.
+/// Exemple : 00123-108-25 → n° 00123, catégorie 1, année 2008, Constantine.
 class DzPlate {
   final String serial;
   final int category;
@@ -26,7 +26,7 @@ class DzPlate {
   static final RegExp _pattern =
       RegExp(r'^(\d{3,6})\s*[-\s]\s*(\d)(\d{2})\s*[-\s]\s*(\d{2})$');
 
-  /// Analyse une plaque saisie d'un bloc (« 01750-108-25 », « 01750 108 25 »).
+  /// Analyse une plaque saisie d'un bloc (« 00123-108-25 », « 00123 108 25 »).
   static DzPlate? tryParse(String input, {DateTime? now}) {
     final m = _pattern.firstMatch(input.trim());
     if (m == null) return null;
@@ -84,7 +84,7 @@ class DzPlate {
   String get yearCode => (year % 100).toString().padLeft(2, '0');
   String get wilayaLabel => wilayaCode.toString().padLeft(2, '0');
 
-  /// Format utilisé dans les données de l'application : « 01750-108-25 ».
+  /// Format utilisé dans les données de l'application : « 00123-108-25 ».
   String get formatted => '$serial-$category$yearCode-$wilayaLabel';
 
   String? get wilayaName => wilayas[wilayaCode];

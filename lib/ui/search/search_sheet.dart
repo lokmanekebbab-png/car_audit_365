@@ -123,7 +123,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                 )
               : CustomTextField(
                   hideLabel: true,
-                  hint: 'VF15R440AJD183459',
+                  hint: 'VF1AAAAAA00000003',
                   controller:
                       ref.watch(searchCarProvider.notifier).vinNumberCtr,
                   validator: VinUtils.validate,

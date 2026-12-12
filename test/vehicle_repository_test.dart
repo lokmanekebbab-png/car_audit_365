@@ -125,7 +125,7 @@ void main() {
     final repo = repoWith(
         MockClient((_) async => throw const SocketException('offline')));
 
-    final r = await repo.decodeVin('UU14SDAP452363381');
+    final r = await repo.decodeVin('UU1AAAAAA00000004');
 
     expect(r.make, 'Dacia');
     expect(r.warning, contains('hors ligne'));
