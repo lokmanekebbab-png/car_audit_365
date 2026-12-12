@@ -3,11 +3,13 @@ import 'dart:convert';
 //   flutter test tool/screens/screens_test.dart --update-goldens
 import 'dart:io';
 
+import 'package:caraudit/account/cloud_backup.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/models/vehicle_catalog.dart';
 import 'package:caraudit/models/vehicle_history.dart';
+import 'package:caraudit/ui/email_auth_screen.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/providers/vehicle_history_provider.dart';
 import 'package:caraudit/report/account_store.dart';
@@ -129,6 +131,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       accountProvider.overrideWith((ref) => _Acc(acc)),
       emergencyContactProvider.overrideWith((ref) => _Contact(sosContact)),
       authServiceProvider.overrideWithValue(_StaticAuth(user)),
+      cloudBackupStoreProvider.overrideWithValue(null),
       authUserProvider.overrideWith((ref) => Stream.value(user)),
       maintenanceRepositoryProvider.overrideWithValue(_sampleCarnet()),
       garageRepositoryProvider.overrideWithValue(_sampleGarage()),
@@ -674,6 +677,12 @@ void main() {
       '33 connexion arabe',
       (t) =>
           shot(t, '33_connexion_arabe', const LoginScreen(), lang: AppLang.ar));
+  testWidgets('80 email connexion',
+      (t) => shot(t, '80_email_connexion', const EmailAuthScreen()));
+  testWidgets(
+      '81 email creation',
+      (t) =>
+          shot(t, '81_email_creation', const EmailAuthScreen(register: true)));
   testWidgets(
       '34 signalement bas',
       (t) => shot(t, '34_signalement_whatsapp_photos',

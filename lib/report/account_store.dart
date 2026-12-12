@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../account/cloud_backup.dart';
 import '../l10n/l10n.dart';
 import 'car_report.dart';
 
@@ -111,7 +112,7 @@ class AccountState {
 }
 
 /// Crédits de rapports, rapports achetés, factures et thème, gardés sur
-/// le téléphone.
+/// le téléphone et sauvegardés sur le compte (voir CloudBackup).
 class AccountNotifier extends StateNotifier<AccountState> {
   static const _kCredits = 'acc_credits';
   static const _kReports = 'acc_reports';
@@ -123,7 +124,47 @@ class AccountNotifier extends StateNotifier<AccountState> {
   static const kSearchSoundPref = 'acc_search_sound';
 
   AccountNotifier({bool autoLoad = true}) : super(const AccountState()) {
-    if (autoLoad) load();
+    if (autoLoad) _loading = load();
+  }
+
+  Future<void>? _loading;
+
+  /// Attend la lecture des données du téléphone.
+  Future<void> ensureLoaded() async {
+    if (state.loaded) return;
+    await (_loading ??= load());
+  }
+
+  /// Fusionne la sauvegarde du compte avec le téléphone : les réglages du
+  /// compte s'appliquent, rapports et factures sont réunis (sans doublon).
+  Future<void> restoreFromCloud({
+    CloudSettings? settings,
+    List<CarReport> reports = const [],
+    List<Invoice> invoices = const [],
+  }) async {
+    final vins = {for (final r in state.reports) r.vin};
+    final ids = {for (final i in state.invoices) i.id};
+    final allInvoices = [
+      ...state.invoices,
+      for (final i in invoices)
+        if (!ids.contains(i.id)) i,
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    state = state.copyWith(
+      themeMode: settings?.themeMode,
+      lang: settings?.lang,
+      clearLang: settings != null && settings.lang == null,
+      fallDetection: settings?.fallDetection,
+      startupSound: settings?.startupSound,
+      searchSound: settings?.searchSound,
+      reports: [
+        ...state.reports,
+        for (final r in reports)
+          if (!vins.contains(r.vin)) r,
+      ],
+      invoices: allInvoices,
+      loaded: true,
+    );
+    await _save();
   }
 
   Future<void> load() async {

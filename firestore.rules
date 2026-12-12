@@ -31,6 +31,21 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Sauvegarde du compte (nouveau téléphone, réinstallation) : rapports
+    // achetés, factures (affichage) et contact d'urgence. Privé.
+    match /users/{uid}/reports/{vin} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 900000;
+    }
+    match /users/{uid}/invoices/{id} {
+      allow read, create, update, delete: if signedIn() && request.auth.uid == uid;
+    }
+    match /users/{uid}/private/{doc} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
     // Espace privé : fiches véhicules (avec plaque) et dépenses.
     // Carnet : 2 véhicules gratuits (liste users/{uid}/meta/garage.free,
     // 2 VIN au plus), les suivants payés 500 DA/an (vehicleSubs, écrit

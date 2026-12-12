@@ -72,13 +72,22 @@ String? normalizePhone(String raw) {
   return s;
 }
 
-/// Contact d'urgence gardé uniquement sur le téléphone.
+/// Contact d'urgence gardé sur le téléphone et sauvegardé sur le compte.
 class EmergencyContactNotifier extends StateNotifier<EmergencyContact?> {
   static const _k = 'sos_contact';
 
   EmergencyContactNotifier({bool autoLoad = true}) : super(null) {
-    if (autoLoad) load();
+    if (autoLoad) _loading = load();
   }
+
+  Future<void>? _loading;
+
+  /// Attend la lecture du contact gardé sur le téléphone.
+  Future<void> ensureLoaded() => _loading ??= load();
+
+  /// Contact récupéré depuis le compte (nouveau téléphone). Les
+  /// permissions SMS / caméra seront redemandées à l'ouverture de l'écran.
+  Future<void> restore(EmergencyContact c) => save(c);
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
