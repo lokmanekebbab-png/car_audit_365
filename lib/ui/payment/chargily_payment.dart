@@ -13,49 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Renvoie true si Chargily confirme le paiement (crédits ajoutés).
 Future<bool> payOfferWithChargily(
     BuildContext context, WidgetRef ref, ReportOffer offer) async {
-  final method = await showModalBottomSheet<ChargilyPaymentMethod>(
-    context: context,
-    showDragHandle: true,
-    builder: (c) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(c.tr('Choisis ton moyen de paiement'),
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(
-                '${c.tr(offer.reports == 1 ? '1 rapport' : '{n} rapports', {
-                      'n': offer.reports
-                    })} · ${formatDa(offer.totalPrice)}',
-                style: TextStyle(color: c.muted)),
-            const SizedBox(height: 16),
-            _MethodTile(
-              asset: 'assets/icons/ic_baridi.png',
-              title: c.tr('Carte Edahabia (Algérie Poste)'),
-              onTap: () => Navigator.pop(c, ChargilyPaymentMethod.edahabia),
-            ),
-            const SizedBox(height: 10),
-            _MethodTile(
-              asset: 'assets/icons/ic_cib.png',
-              title: c.tr('Carte CIB'),
-              onTap: () => Navigator.pop(c, ChargilyPaymentMethod.cib),
-            ),
-            const SizedBox(height: 14),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.lock_outline, size: 16, color: c.muted),
-              const SizedBox(width: 6),
-              Text(c.tr('Paiement sécurisé par Chargily Pay'),
-                  style: TextStyle(color: c.muted, fontSize: 12.5)),
-            ]),
-          ],
-        ),
-      ),
-    ),
-  );
+  final method = await pickChargilyMethod(context,
+      summary:
+          '${context.tr(offer.reports == 1 ? '1 rapport' : '{n} rapports', {
+            'n': offer.reports
+          })} · ${formatDa(offer.totalPrice)}');
   if (method == null || !context.mounted) return false;
 
   final api = ref.read(creditsApiProvider);
@@ -121,6 +83,120 @@ Future<bool> payOfferWithChargily(
               ? context
                   .tr('Paiement indisponible : clé Chargily non configurée.')
               : e.message);
+    }
+  }
+  return false;
+}
+
+/// Choix du moyen de paiement Chargily (Edahabia ou CIB).
+Future<ChargilyPaymentMethod?> pickChargilyMethod(BuildContext context,
+    {required String summary}) {
+  return showModalBottomSheet<ChargilyPaymentMethod>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(c.tr('Choisis ton moyen de paiement'),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(summary, style: TextStyle(color: c.muted)),
+            const SizedBox(height: 16),
+            _MethodTile(
+              asset: 'assets/icons/ic_baridi.png',
+              title: c.tr('Carte Edahabia (Algérie Poste)'),
+              onTap: () => Navigator.pop(c, ChargilyPaymentMethod.edahabia),
+            ),
+            const SizedBox(height: 10),
+            _MethodTile(
+              asset: 'assets/icons/ic_cib.png',
+              title: c.tr('Carte CIB'),
+              onTap: () => Navigator.pop(c, ChargilyPaymentMethod.cib),
+            ),
+            const SizedBox(height: 14),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.lock_outline, size: 16, color: c.muted),
+              const SizedBox(width: 6),
+              Text(c.tr('Paiement sécurisé par Chargily Pay'),
+                  style: TextStyle(color: c.muted, fontSize: 12.5)),
+            ]),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Carnet : paie 1 an pour un véhicule supplémentaire (500 DA), via le
+/// serveur. Renvoie true si Chargily confirme le paiement.
+Future<bool> payGarageVehicle(
+    BuildContext context, WidgetRef ref, String vin) async {
+  final api = ref.read(creditsApiProvider);
+  if (api == null) return false;
+  final method = await pickChargilyMethod(context,
+      summary:
+          '${context.tr("Carnet d'entretien : 1 véhicule, 1 an")} · ${formatDa(500)}');
+  if (method == null || !context.mounted) return false;
+  final nav = Navigator.of(context);
+  void wait() => showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()));
+  wait();
+  try {
+    final co = await api.garageCheckout(
+        vin: vin, method: method.apiValue, locale: _locale(context));
+    nav.pop();
+    await nav.push(MaterialPageRoute(
+        builder: (_) => ChargilyCheckoutScreen(checkoutUrl: co.url)));
+    if (!context.mounted) return false;
+    wait();
+    var pay = await api.verify(co.id);
+    for (var i = 0;
+        i < 3 &&
+            !pay.paid &&
+            pay.status != 'failed' &&
+            pay.status != 'canceled';
+        i++) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      pay = await api.verify(co.id);
+    }
+    nav.pop();
+    if (!context.mounted) return false;
+    if (pay.paid) {
+      final e = pay.expiresAt;
+      await _result(
+          context,
+          true,
+          context.tr(
+              'Paiement réussi ! Ce véhicule est actif dans ton carnet jusqu’au {date}.',
+              {
+                'date': e == null
+                    ? '—'
+                    : '${e.day.toString().padLeft(2, '0')}/${e.month.toString().padLeft(2, '0')}/${e.year}'
+              }));
+      return true;
+    }
+    await _result(
+        context,
+        false,
+        pay.status == 'pending' || pay.status == 'processing'
+            ? context.tr(
+                "Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
+            : context.tr('Le paiement a échoué ou a été annulé.'));
+  } on CreditsApiException catch (_) {
+    if (nav.canPop()) nav.pop();
+    if (context.mounted) {
+      await _result(
+          context,
+          false,
+          context
+              .tr('Paiement impossible pour le moment. Vérifie ta connexion.'));
     }
   }
   return false;

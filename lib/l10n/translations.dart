@@ -1184,18 +1184,24 @@ const Map<String, Tr> kTranslations = {
       'يبقى إشعار صغير ظاهرًا طالما المراقبة مفعّلة (إلزامي في أندرويد). بعد إعادة تشغيل الهاتف، افتح التطبيق مرة واحدة.',
       'A discreet notification stays visible while monitoring is on (required by Android). After restarting the phone, open the app once.',
       '监测开启时会显示一条低调的通知（Android要求）。手机重启后，请打开一次应用。'),
-  "Autoriser l'appli en arrière-plan (batterie)": Tr('السماح للتطبيق بالعمل في الخلفية (البطارية)',
-      'Allow the app in the background (battery)', '允许应用在后台运行（电池）'),
+  "Autoriser l'appli en arrière-plan (batterie)": Tr(
+      'السماح للتطبيق بالعمل في الخلفية (البطارية)',
+      'Allow the app in the background (battery)',
+      '允许应用在后台运行（电池）'),
   // Scan de la carte grise
-  "Scanner la carte grise": Tr("مسح البطاقة الرمادية", "Scan the registration card", "扫描行驶证"),
-  "Prendre la carte grise en photo": Tr("التقاط صورة للبطاقة الرمادية", "Take a photo of the registration card", "拍摄行驶证"),
+  "Scanner la carte grise":
+      Tr("مسح البطاقة الرمادية", "Scan the registration card", "扫描行驶证"),
+  "Prendre la carte grise en photo": Tr("التقاط صورة للبطاقة الرمادية",
+      "Take a photo of the registration card", "拍摄行驶证"),
   "Choisir une photo": Tr("اختيار صورة", "Choose a photo", "选择照片"),
-  "Carte grise illisible": Tr("البطاقة الرمادية غير مقروءة", "Registration card unreadable", "行驶证无法识别"),
+  "Carte grise illisible": Tr(
+      "البطاقة الرمادية غير مقروءة", "Registration card unreadable", "行驶证无法识别"),
   "Pose la carte bien à plat, sans reflet, avec tout le cadre du véhicule visible, puis réessaie.": Tr(
       "ضع البطاقة مسطحة دون انعكاس مع ظهور إطار المركبة كاملًا، ثم أعد المحاولة.",
       "Lay the card flat, without glare, with the whole vehicle section visible, then try again.",
       "请将行驶证平放、避免反光并完整显示车辆信息栏，然后重试。"),
-  "Lu sur la carte grise": Tr("ما تمت قراءته من البطاقة الرمادية", "Read from the registration card", "从行驶证读取"),
+  "Lu sur la carte grise": Tr("ما تمت قراءته من البطاقة الرمادية",
+      "Read from the registration card", "从行驶证读取"),
   "Non trouvé": Tr("غير موجود", "Not found", "未找到"),
   "Remplir la fiche": Tr("ملء البطاقة", "Fill in the form", "填写资料"),
   "Seules les données du véhicule sont lues. Nom, prénom, date de naissance et adresse sont ignorés, et la photo est supprimée. Vérifie avant d’enregistrer.": Tr(
@@ -1206,4 +1212,44 @@ const Map<String, Tr> kTranslations = {
       "رقم VIN في البطاقة الرمادية لا يطابق هذه المركبة.",
       "The VIN on the registration card does not match this vehicle.",
       "行驶证上的VIN与该车辆不符。"),
+  // Carnet : suppression et véhicules payants
+  "Carnet complet": Tr("الدفتر ممتلئ", "Logbook full", "保养手册已满"),
+  "Le carnet d’entretien est gratuit pour {n} véhicules. Pour ajouter ce véhicule : {price} par an. Tu peux aussi supprimer un véhicule pour libérer une place.": Tr(
+      "دفتر الصيانة مجاني لـ {n} مركبات. لإضافة هذه المركبة: {price} في السنة. يمكنك أيضًا حذف مركبة لتحرير مكان.",
+      "The maintenance logbook is free for {n} vehicles. To add this vehicle: {price} per year. You can also delete a vehicle to free a slot.",
+      "保养手册免费支持{n}辆车。添加此车辆：每年{price}。你也可以删除一辆车以腾出名额。"),
+  "Payer {price}": Tr("ادفع {price}", "Pay {price}", "支付{price}"),
+  "Carnet d'entretien : 1 véhicule, 1 an": Tr(
+      "دفتر الصيانة: مركبة واحدة، سنة واحدة",
+      "Maintenance logbook: 1 vehicle, 1 year",
+      "保养手册：1辆车，1年"),
+  "Paiement réussi ! Ce véhicule est actif dans ton carnet jusqu’au {date}.": Tr(
+      "تم الدفع بنجاح! هذه المركبة مفعلة في دفترك حتى {date}.",
+      "Payment successful! This vehicle is active in your logbook until {date}.",
+      "支付成功！该车辆在你的手册中有效期至{date}。"),
+  "Paiement impossible pour le moment. Vérifie ta connexion.": Tr(
+      "الدفع غير ممكن حاليًا. تحقق من اتصالك.",
+      "Payment not possible right now. Check your connection.",
+      "暂时无法支付，请检查网络连接。"),
+  "Véhicule gratuit": Tr("مركبة مجانية", "Free vehicle", "免费车辆"),
+  "Actif jusqu’au {date}":
+      Tr("مفعل حتى {date}", "Active until {date}", "有效期至{date}"),
+  "Non activé · {price}/an": Tr("غير مفعل · {price}/سنة",
+      "Not activated · {price}/year", "未激活 · {price}/年"),
+  "Expiré le {date} · renouveler": Tr(
+      "انتهى في {date} · جدد", "Expired on {date} · renew", "已于{date}到期 · 续费"),
+  "Supprimer ce véhicule du carnet": Tr("حذف هذه المركبة من الدفتر",
+      "Delete this vehicle from the logbook", "从手册中删除此车辆"),
+  "Supprimer ce véhicule ?":
+      Tr("حذف هذه المركبة؟", "Delete this vehicle?", "删除此车辆？"),
+  "{car} sera retiré de ton carnet avec sa fiche, ses photos et ses dépenses. Les interventions déjà publiées restent dans l’historique du VIN. Cette action est définitive.": Tr(
+      "سيتم حذف {car} من دفترك مع بطاقته وصوره ومصاريفه. تبقى التدخلات المنشورة في سجل رقم VIN. هذا الإجراء نهائي.",
+      "{car} will be removed from your logbook with its record, photos and expenses. Interventions already published stay in the VIN history. This cannot be undone.",
+      "{car}将连同资料、照片和支出从你的手册中删除。已发布的保养记录仍保留在VIN历史中。此操作不可撤销。"),
+  "Véhicule supprimé du carnet.": Tr("تم حذف المركبة من الدفتر.",
+      "Vehicle removed from the logbook.", "车辆已从手册中删除。"),
+  "Suppression impossible. Vérifie ta connexion.": Tr(
+      "تعذر الحذف. تحقق من اتصالك.",
+      "Could not delete. Check your connection.",
+      "删除失败，请检查网络连接。"),
 };

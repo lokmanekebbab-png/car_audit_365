@@ -12,6 +12,7 @@ import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/check/vin_scanner.dart';
+import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -202,7 +203,9 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
     });
     final media = ref.read(mediaServiceProvider);
     final uploaded = <MediaItem>[];
+    var retry = false;
     try {
+      await ref.read(garageRepositoryProvider).claimSlot(user.uid, vin);
       final id = ref.read(garageRepositoryProvider).newEntryId(vin);
       for (var i = 0; i < _media.length; i++) {
         setState(() => _progress = context
@@ -235,6 +238,9 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
           content: Text(context
               .tr('Merci ! Ton entretien sera visible après vérification.'))));
       Navigator.of(context).pop(true);
+    } on GarageLimitReached {
+      setState(() => _saving = false);
+      retry = await askGarageUpgrade(context, ref, vin);
     } on MediaException catch (e) {
       for (final m in uploaded) {
         media.delete(m.key).ignore();
@@ -257,6 +263,7 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
         });
       }
     }
+    if (retry && mounted) await _save();
   }
 
   @override

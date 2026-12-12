@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   b64url, chargilySignature, verifyChargilySignature, verifyFirebaseIdToken,
-  normalizeVin, toFs, fromFs, fieldsToObj, objToFields, signServiceJwt, OFFERS, enc,
+  normalizeVin, toFs, fromFs, fieldsToObj, objToFields, signServiceJwt, OFFERS, enc, GARAGE_PRICE, extendGarageExpiry,
 } from '../src/lib.js';
 import worker from '../src/index.js';
 
@@ -394,4 +394,40 @@ test('alerte SOS appli fermée : clé d\'alerte', async () => {
   assert.equal((await req('/sos', 'POST', { 'x-sos-key': k2 }, form())).status, 200);
   await req('/sos/key', 'DELETE', { authorization: `Bearer ${t1}` });
   assert.equal((await req('/sos', 'POST', { 'x-sos-key': k2 }, form())).status, 401);
+});
+
+test('carnet : 3e véhicule payé 500 DA, +1 an, échéance cumulée', async () => {
+  const w = fakeWorld();
+  const tok = await idToken(goodClaims('g1'));
+  assert.equal(GARAGE_PRICE, 500);
+  const n = new Date('2026-12-12T00:00:00Z');
+  assert.equal(extendGarageExpiry(null, n).toISOString(), '2027-12-12T00:00:00.000Z');
+  assert.equal(extendGarageExpiry('2027-06-01T00:00:00Z', n).toISOString(), '2028-05-31T00:00:00.000Z');
+  assert.equal(extendGarageExpiry('2020-01-01T00:00:00Z', n).toISOString(), '2027-12-12T00:00:00.000Z');
+
+  assert.equal((await call('/garage/checkout', { body: { vin: 'abc' }, token: tok })).status, 400);
+  const vin = 'VF1BB05CF26012345';
+  const co = await call('/garage/checkout', { body: { vin: vin.toLowerCase(), method: 'cib' }, token: tok });
+  assert.equal(co.status, 200);
+  assert.equal(co.data.amount, 500);
+  const sent = w.checkouts.get(co.data.id);
+  assert.deepEqual(sent.metadata, { uid: 'g1', kind: 'garage', vin });
+
+  sent.status = 'paid';
+  let v = await call('/verify', { body: { id: co.data.id }, token: tok });
+  assert.equal(v.data.kind, 'garage');
+  assert.ok(v.data.expiresAt);
+  const first = w.docs.get(`users/g1/vehicleSubs/${vin}`).expiresAt;
+  // Rejoué : pas de 2e année gratuite
+  v = await call('/verify', { body: { id: co.data.id }, token: tok });
+  assert.equal(w.docs.get(`users/g1/vehicleSubs/${vin}`).expiresAt, first);
+  assert.equal(w.docs.get('users/g1')?.credits, undefined);
+
+  // Montant trafiqué : rien
+  const co2 = await call('/garage/checkout', { body: { vin: 'WVWZZZ1JZXW000001' }, token: tok });
+  const c2 = w.checkouts.get(co2.data.id);
+  c2.status = 'paid';
+  c2.amount = 50;
+  await call('/verify', { body: { id: co2.data.id }, token: tok });
+  assert.equal(w.docs.get('users/g1/vehicleSubs/WVWZZZ1JZXW000001'), undefined);
 });

@@ -14,6 +14,7 @@ import 'package:caraudit/report/report_providers.dart';
 import 'package:caraudit/ui/check/vin_scanner.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
 import 'package:caraudit/ui/maintenance/car_picker.dart';
+import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/dz_plate_field.dart';
 import 'package:flutter/material.dart';
@@ -266,6 +267,59 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
         ),
       );
 
+  Future<void> _delete() async {
+    final uid = ref.read(authServiceProvider).currentUser?.uid;
+    final card = i;
+    if (uid == null || card == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.delete_outline, size: 40, color: CaTheme.danger),
+        title: Text(c.tr('Supprimer ce véhicule ?')),
+        content: Text(c.tr(
+            '{car} sera retiré de ton carnet avec sa fiche, ses photos et ses dépenses. Les interventions déjà publiées restent dans l’historique du VIN. Cette action est définitive.',
+            {'car': card.title})),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(c.tr('Annuler'))),
+          FilledButton(
+              key: const Key('veh-delete-confirm'),
+              style: FilledButton.styleFrom(backgroundColor: CaTheme.danger),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(c.tr('Supprimer'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      final media = ref.read(mediaServiceProvider);
+      for (final p in card.photos) {
+        media.delete(p.key).ignore();
+      }
+      await DeadlineReminders.sync(
+          VehicleCard(vin: card.vin, createdAt: card.createdAt), context.tr);
+      await ref.read(garageRepositoryProvider).deleteVehicle(uid, card.vin);
+      ref.invalidate(myVehiclesProvider);
+      ref.invalidate(vehicleCardProvider(card.vin));
+      ref.invalidate(garageQuotaProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('Véhicule supprimé du carnet.'))));
+      // Retour à la liste des véhicules.
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    } catch (e) {
+      debugPrint('deleteVehicle: $e');
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                context.tr('Suppression impossible. Vérifie ta connexion.'))));
+      }
+    }
+  }
+
   Future<void> _save() async {
     final uid = ref.read(authServiceProvider).currentUser?.uid;
     if (uid == null) return;
@@ -286,7 +340,10 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       _saving = true;
       _error = null;
     });
+    var retry = false;
     try {
+      // Place dans le carnet (2 gratuites) avant d'envoyer les photos.
+      await ref.read(garageRepositoryProvider).claimSlot(uid, vin);
       final media = ref.read(mediaServiceProvider);
       for (final MapEntry(key: view, value: p) in _pending.entries) {
         _photos.removeWhere((m) => m.note == view);
@@ -322,6 +379,9 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       ref.invalidate(myVehiclesProvider);
       ref.invalidate(vehicleCardProvider(vin));
       if (mounted) Navigator.of(context).pop(true);
+    } on GarageLimitReached {
+      setState(() => _saving = false);
+      retry = await askGarageUpgrade(context, ref, vin);
     } on MediaException {
       setState(
           () => _error = 'Envoi des médias impossible. Vérifie ta connexion.');
@@ -336,6 +396,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
             .showSnackBar(SnackBar(content: Text(context.tr(_error!))));
       }
     }
+    if (retry && mounted) await _save();
   }
 
   @override
@@ -577,6 +638,16 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2.5))
                   : Text(context.tr('Enregistrer')),
             ),
+            if (i != null) ...[
+              const SizedBox(height: 12),
+              TextButton.icon(
+                key: const Key('veh-delete'),
+                style: TextButton.styleFrom(foregroundColor: CaTheme.danger),
+                onPressed: _saving ? null : _delete,
+                icon: const Icon(Icons.delete_outline),
+                label: Text(context.tr('Supprimer ce véhicule du carnet')),
+              ),
+            ],
           ]),
     );
   }

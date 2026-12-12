@@ -178,6 +178,8 @@ class _Garage extends StatelessWidget {
                             'km': formatKm(stats.lastKm),
                           }),
                           style: TextStyle(color: context.muted, fontSize: 13)),
+                      const SizedBox(height: 4),
+                      GarageStatusLine(vin: vin),
                       if (stats.due.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         _DueLine(stats.due.first),

@@ -169,6 +169,32 @@ class MemoryMaintenanceRepository implements MaintenanceRepository {
 
 // ------------------------------------------------- Fiches et dépenses (privées)
 
+/// Carnet : 2 véhicules gratuits, puis 500 DA par an et par véhicule.
+const kGarageFreeVehicles = 2;
+const kGaragePriceDa = 500;
+
+/// Plus de place gratuite pour ce véhicule : il faut le payer.
+class GarageLimitReached implements Exception {
+  final String vin;
+  const GarageLimitReached(this.vin);
+  @override
+  String toString() => 'GarageLimitReached($vin)';
+}
+
+/// Droits du carnet : VIN gratuits + véhicules payés (échéance serveur).
+class GarageQuota {
+  final List<String> free;
+  final Map<String, DateTime> paidUntil;
+  const GarageQuota({this.free = const [], this.paidUntil = const {}});
+
+  bool isFree(String vin) => free.contains(vin);
+  DateTime? paidUntilFor(String vin) => paidUntil[vin];
+  bool isPaid(String vin, [DateTime? now]) =>
+      (paidUntil[vin]?.isAfter(now ?? DateTime.now())) ?? false;
+  bool allows(String vin, [DateTime? now]) => isFree(vin) || isPaid(vin, now);
+  bool get hasFreeSlot => free.length < kGarageFreeVehicles;
+}
+
 /// Espace privé de l'utilisateur : fiches véhicules (avec plaque) et dépenses.
 ///   users/{uid}/garage/{vin}
 ///   users/{uid}/expenses/{id}
@@ -179,6 +205,18 @@ abstract class GarageRepository {
   Future<List<Expense>> expenses(String uid, String vin);
   Future<void> addExpense(String uid, Expense e);
   Future<void> deleteExpense(String uid, Expense e);
+
+  /// Places gratuites et véhicules payés.
+  Future<GarageQuota> quota(String uid);
+
+  /// Réserve une place pour [vin] (gratuite s'il en reste), sinon lève
+  /// [GarageLimitReached]. À appeler avant d'écrire dans le carnet.
+  Future<void> claimSlot(String uid, String vin);
+
+  /// Supprime la fiche du véhicule, ses dépenses, et libère sa place
+  /// gratuite. Les interventions déjà publiées restent dans l'historique du
+  /// VIN ; un abonnement payé reste valable jusqu'à son échéance.
+  Future<void> deleteVehicle(String uid, String vin);
 
   /// Identifiant pour une nouvelle intervention (avant l'envoi des médias).
   String newEntryId(String vin);
@@ -216,8 +254,57 @@ class FirestoreGarageRepository implements GarageRepository {
   }
 
   @override
-  Future<void> saveVehicle(String uid, VehicleCard v) =>
-      _garage(uid).doc(v.vin).set(_ts(v.toMap()));
+  Future<void> saveVehicle(String uid, VehicleCard v) async {
+    await claimSlot(uid, v.vin);
+    await _garage(uid).doc(v.vin).set(_ts(v.toMap()));
+  }
+
+  DocumentReference<Map<String, dynamic>> _meta(String uid) =>
+      _db.collection('users').doc(uid).collection('meta').doc('garage');
+
+  @override
+  Future<GarageQuota> quota(String uid) async {
+    final m = await _meta(uid).get();
+    final subs =
+        await _db.collection('users').doc(uid).collection('vehicleSubs').get();
+    DateTime? ts(Object? v) => v is Timestamp
+        ? v.toDate()
+        : v is String
+            ? DateTime.tryParse(v)
+            : null;
+    return GarageQuota(
+      free: [for (final x in (m.data()?['free'] as List? ?? const [])) '$x'],
+      paidUntil: {
+        for (final d in subs.docs)
+          if (ts(d.data()['expiresAt']) != null)
+            d.id: ts(d.data()['expiresAt'])!
+      },
+    );
+  }
+
+  @override
+  Future<void> claimSlot(String uid, String vin) async {
+    final q = await quota(uid);
+    if (q.allows(vin)) return;
+    if (!q.hasFreeSlot) throw GarageLimitReached(vin);
+    await _meta(uid).set({
+      'free': [...q.free, vin]
+    });
+  }
+
+  @override
+  Future<void> deleteVehicle(String uid, String vin) async {
+    final exp = await _exp(uid).where('vin', isEqualTo: vin).get();
+    final q = await quota(uid);
+    final batch = _db.batch()..delete(_garage(uid).doc(vin));
+    for (final d in exp.docs) {
+      batch.delete(d.reference);
+    }
+    if (q.isFree(vin)) {
+      batch.set(_meta(uid), {'free': q.free.where((v) => v != vin).toList()});
+    }
+    await batch.commit();
+  }
 
   @override
   Future<List<Expense>> expenses(String uid, String vin) async =>
@@ -254,8 +341,41 @@ class MemoryGarageRepository implements GarageRepository {
   Future<List<VehicleCard>> vehicles(String uid) async => _v.values.toList();
   @override
   Future<VehicleCard?> vehicle(String uid, String vin) async => _v[vin];
+  GarageQuota memQuota = const GarageQuota();
   @override
-  Future<void> saveVehicle(String uid, VehicleCard v) async => _v[v.vin] = v;
+  Future<void> saveVehicle(String uid, VehicleCard v) async {
+    await claimSlot(uid, v.vin);
+    _v[v.vin] = v;
+  }
+
+  @override
+  Future<GarageQuota> quota(String uid) async {
+    // Véhicules d'exemple déjà présents : comptés comme gratuits.
+    if (memQuota.free.isEmpty && _v.isNotEmpty) {
+      memQuota = GarageQuota(
+          free: _v.keys.take(kGarageFreeVehicles).toList(),
+          paidUntil: memQuota.paidUntil);
+    }
+    return memQuota;
+  }
+
+  @override
+  Future<void> claimSlot(String uid, String vin) async {
+    final q = await quota(uid);
+    if (q.allows(vin)) return;
+    if (!q.hasFreeSlot) throw GarageLimitReached(vin);
+    memQuota = GarageQuota(free: [...q.free, vin], paidUntil: q.paidUntil);
+  }
+
+  @override
+  Future<void> deleteVehicle(String uid, String vin) async {
+    _v.remove(vin);
+    _e.removeWhere((e) => e.vin == vin);
+    memQuota = GarageQuota(
+        free: memQuota.free.where((v) => v != vin).toList(),
+        paidUntil: memQuota.paidUntil);
+  }
+
   @override
   Future<List<Expense>> expenses(String uid, String vin) async =>
       _e.where((e) => e.vin == vin).toList()
@@ -302,4 +422,11 @@ final vehicleExpensesProvider =
   final uid = _uid(ref);
   if (uid == null) return const [];
   return ref.watch(garageRepositoryProvider).expenses(uid, vin);
+});
+
+final garageQuotaProvider =
+    FutureProvider.autoDispose<GarageQuota>((ref) async {
+  final uid = _uid(ref);
+  if (uid == null) return const GarageQuota();
+  return ref.watch(garageRepositoryProvider).quota(uid);
 });

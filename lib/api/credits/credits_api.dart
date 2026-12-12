@@ -33,8 +33,11 @@ class ServerPayment {
   final int amount;
   final String? method;
   final int credits;
+  final String kind; // reports | garage
+  final DateTime? expiresAt; // carnet : nouvelle échéance du véhicule
   const ServerPayment(
-      this.status, this.reports, this.amount, this.method, this.credits);
+      this.status, this.reports, this.amount, this.method, this.credits,
+      {this.kind = 'reports', this.expiresAt});
   bool get paid => status == 'paid';
 }
 
@@ -106,7 +109,20 @@ class CreditsApi {
       (d['amount'] as num?)?.toInt() ?? 0,
       d['method']?.toString(),
       (d['credits'] as num?)?.toInt() ?? 0,
+      kind: d['kind']?.toString() ?? 'reports',
+      expiresAt: DateTime.tryParse(d['expiresAt']?.toString() ?? ''),
     );
+  }
+
+  /// Carnet : paiement d'un véhicule supplémentaire (500 DA, 1 an).
+  Future<ServerCheckout> garageCheckout(
+      {required String vin,
+      required String method,
+      required String locale}) async {
+    final d = await _call('/garage/checkout',
+        body: {'vin': vin, 'method': method, 'locale': locale});
+    return ServerCheckout(d['id'] as String, d['checkout_url'] as String,
+        (d['amount'] as num).toInt());
   }
 
   Future<ServerUnlock> unlock(String vin) async {

@@ -10,6 +10,19 @@ const OFFERS = {
   5: 22000,
 };
 
+/** Carnet : 2 véhicules gratuits, puis 500 DA par an et par véhicule. */
+const GARAGE_FREE = 2;
+const GARAGE_PRICE = 500;
+const GARAGE_DAYS = 365;
+
+/** Nouvelle échéance d'un véhicule payé : +1 an à partir de l'échéance
+ *  en cours si elle n'est pas passée, sinon à partir de maintenant. */
+function extendGarageExpiry(prev, now = new Date()) {
+  const p = prev ? new Date(prev) : null;
+  const base = p && !Number.isNaN(p.getTime()) && p > now ? p : now;
+  return new Date(base.getTime() + GARAGE_DAYS * 86400000);
+}
+
 const enc = new TextEncoder();
 
 function b64url(bytes) {
@@ -408,6 +421,7 @@ function increment(root, rel, field, n) {
 /** Ajoute les crédits d'un paiement Chargily confirmé, une seule fois. */
 async function creditPayment(env, checkout) {
   const md = checkout.metadata || {};
+  if (md.kind === 'garage') return creditGarage(env, checkout);
   const uid = md.uid;
   const reports = Number(md.reports);
   if (!uid || !OFFERS[reports] || OFFERS[reports] !== Number(checkout.amount)) {
@@ -429,6 +443,37 @@ async function creditPayment(env, checkout) {
         increment(root, `users/${uid}`, 'credits', reports),
       ],
       result: { credited: true },
+    };
+  });
+}
+
+/** Paiement d'un véhicule du carnet (3e et suivants) : +1 an, une seule fois. */
+async function creditGarage(env, checkout) {
+  const md = checkout.metadata || {};
+  const uid = md.uid;
+  const vin = normalizeVin(md.vin);
+  if (!uid || !vin || Number(checkout.amount) !== GARAGE_PRICE) {
+    return { credited: false, reason: 'bad_metadata' };
+  }
+  return txn(env, async (get, root) => {
+    const pay = await get(`payments/${checkout.id}`);
+    if (pay && pay.credited) return { writes: [], result: { credited: false, already: true } };
+    const now = new Date();
+    const sub = await get(`users/${uid}/vehicleSubs/${vin}`);
+    const expiresAt = extendGarageExpiry(sub && sub.expiresAt, now);
+    return {
+      writes: [
+        upsert(root, `payments/${checkout.id}`, {
+          uid, kind: 'garage', vin, amount: Number(checkout.amount),
+          method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
+        }),
+        upsert(root, `users/${uid}/invoices/${checkout.id}`, {
+          kind: 'garage', vin, reports: 0, amount: Number(checkout.amount),
+          method: checkout.payment_method || null, date: now,
+        }),
+        upsert(root, `users/${uid}/vehicleSubs/${vin}`, { vin, expiresAt, paidAt: now }),
+      ],
+      result: { credited: true, expiresAt },
     };
   });
 }
@@ -782,14 +827,43 @@ async function route(req, env) {
     return json({ id: c.id, checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'), amount });
   }
 
+  if (req.method === 'POST' && p === '/garage/checkout') {
+    const vin = normalizeVin(body.vin);
+    if (!vin) throw new HttpError(400, 'bad_vin');
+    const method = body.method === 'cib' ? 'cib' : 'edahabia';
+    const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
+    const c = await chargily(env, 'POST', '/checkouts', {
+      amount: GARAGE_PRICE,
+      currency: 'dzd',
+      payment_method: method,
+      success_url: SUCCESS_URL,
+      failure_url: FAILURE_URL,
+      webhook_endpoint: `${url.origin}/webhook`,
+      locale,
+      description: `CarAudit365 - carnet d'entretien, 1 véhicule, 1 an (${vin})`,
+      metadata: { uid: user.uid, kind: 'garage', vin },
+    });
+    return json({
+      id: c.id, checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'),
+      amount: GARAGE_PRICE,
+    });
+  }
+
   if (req.method === 'POST' && p === '/verify') {
     const id = String(body.id || '');
     if (!id) throw new HttpError(400, 'bad_id');
     const c = await chargily(env, 'GET', `/checkouts/${encodeURIComponent(id)}`);
     if ((c.metadata || {}).uid !== user.uid) throw new HttpError(403, 'not_yours');
     if (c.status === 'paid') await creditPayment(env, c);
+    let expiresAt = null;
+    if ((c.metadata || {}).kind === 'garage') {
+      const vin = normalizeVin(c.metadata.vin);
+      const d = vin && await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/vehicleSubs/${vin}`);
+      expiresAt = d ? fieldsToObj(d.fields).expiresAt || null : null;
+    }
     return json({
       status: c.status, reports: Number((c.metadata || {}).reports || 0),
+      kind: (c.metadata || {}).kind || 'reports', expiresAt,
       amount: c.amount, method: c.payment_method || null,
       credits: await credits(env, user.uid),
     });

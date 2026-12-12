@@ -38,6 +38,7 @@ import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/maintenance/media_service.dart';
 import 'package:caraudit/maintenance/catalog.dart';
 import 'package:caraudit/ui/maintenance/vehicle_form_screen.dart';
+import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
 import 'package:caraudit/ui/splash_screen.dart';
@@ -413,6 +414,8 @@ MemoryCatalogRepository _sampleCatalog() {
     c('3', 'tool/screens/samples/clio2.jpg', 'Profil'),
   ]);
 }
+
+bool _paywallShown = false;
 
 VehicleCard _clioCard() => VehicleCard(
         vin: _va,
@@ -814,6 +817,25 @@ void main() {
       '70 echeances fiche',
       (t) => shot(t, '70_echeances_fiche', VehicleFormScreen(initial: _clioCard()),
           user: luka, scroll: 1150));
+  testWidgets(
+      '71 carnet complet',
+      (t) => shot(
+          t,
+          '71_carnet_complet_paiement',
+          Consumer(builder: (c, ref, _) {
+            if (!_paywallShown) {
+              _paywallShown = true;
+              WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => askGarageUpgrade(c, ref, 'VF1RFB00X56789012'));
+            }
+            return const Scaffold();
+          }),
+          user: luka));
+  testWidgets(
+      '72 supprimer vehicule',
+      (t) => shot(t, '72_supprimer_vehicule',
+          VehicleFormScreen(initial: _clioCard()),
+          user: luka, scroll: 2600));
   testWidgets(
       '69 plaque 3 cases',
       (t) => shot(t, '69_plaque_3_cases', VehicleFormScreen(initial: logan()),

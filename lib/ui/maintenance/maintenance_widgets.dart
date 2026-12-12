@@ -2,6 +2,8 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/maintenance/deadlines.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
+import 'package:caraudit/maintenance/maintenance_repository.dart';
+import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/maintenance/media_service.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
@@ -554,5 +556,60 @@ class DeadlinesCard extends StatelessWidget {
         ],
       ]),
     );
+  }
+}
+
+/// Statut du véhicule dans le carnet : gratuit, payé jusqu'au…, ou à payer.
+class GarageStatusLine extends ConsumerWidget {
+  final String vin;
+  const GarageStatusLine({super.key, required this.vin});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final q = ref.watch(garageQuotaProvider).valueOrNull;
+    if (q == null) return const SizedBox.shrink();
+    final until = q.paidUntilFor(vin);
+    final (IconData icon, Color color, String text, bool pay) = q.isFree(vin)
+        ? (
+            Icons.check_circle_outline,
+            CaTheme.success,
+            context.tr('Véhicule gratuit'),
+            false
+          )
+        : q.isPaid(vin)
+            ? (
+                Icons.verified_outlined,
+                CaTheme.success,
+                context
+                    .tr('Actif jusqu’au {date}', {'date': formatDate(until!)}),
+                false
+              )
+            : (
+                Icons.lock_clock_outlined,
+                CaTheme.danger,
+                until == null
+                    ? context.tr('Non activé · {price}/an',
+                        {'price': formatDa(kGaragePriceDa)})
+                    : context.tr('Expiré le {date} · renouveler',
+                        {'date': formatDate(until)}),
+                true
+              );
+    final row = Row(children: [
+      Icon(icon, size: 16, color: color),
+      const SizedBox(width: 6),
+      Flexible(
+          child: Text(text,
+              style: TextStyle(
+                  color: color, fontSize: 12.5, fontWeight: FontWeight.w700))),
+    ]);
+    if (!pay) return row;
+    return InkWell(
+        onTap: () async {
+          if (await askGarageUpgrade(context, ref, vin)) {
+            ref.invalidate(garageQuotaProvider);
+          }
+        },
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4), child: row));
   }
 }

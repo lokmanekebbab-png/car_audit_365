@@ -322,4 +322,35 @@ void main() {
     expect(DzPlateField.isComplete('145556-115-25'), isTrue);
     expect(DzPlateField.isComplete('1234567-115-25'), isFalse);
   });
+
+  test(
+      'carnet : 2 véhicules gratuits, le 3e doit être payé, suppression libère',
+      () async {
+    final g = MemoryGarageRepository();
+    VehicleCard car(String vin) =>
+        VehicleCard(vin: vin, createdAt: DateTime(2026));
+    await g.saveVehicle('u', car('VF1AAAAAAAA000001'));
+    await g.saveVehicle('u', car('VF1AAAAAAAA000002'));
+    // Re-enregistrer un véhicule existant ne consomme pas de place.
+    await g.saveVehicle('u', car('VF1AAAAAAAA000002'));
+    await expectLater(() => g.saveVehicle('u', car('VF1AAAAAAAA000003')),
+        throwsA(isA<GarageLimitReached>()));
+    // Payé (échéance serveur) → autorisé.
+    g.memQuota = GarageQuota(free: g.memQuota.free, paidUntil: {
+      'VF1AAAAAAAA000003': DateTime.now().add(const Duration(days: 365))
+    });
+    await g.saveVehicle('u', car('VF1AAAAAAAA000003'));
+    expect((await g.vehicles('u')).length, 3);
+    // Échéance passée → bloqué.
+    g.memQuota = GarageQuota(free: g.memQuota.free, paidUntil: {
+      'VF1AAAAAAAA000003': DateTime.now().subtract(const Duration(days: 1))
+    });
+    await expectLater(() => g.claimSlot('u', 'VF1AAAAAAAA000003'),
+        throwsA(isA<GarageLimitReached>()));
+    // Suppression d'un véhicule gratuit : la place se libère.
+    await g.deleteVehicle('u', 'VF1AAAAAAAA000001');
+    await g.claimSlot('u', 'VF1AAAAAAAA000003');
+    expect(
+        (await g.quota('u')).free, ['VF1AAAAAAAA000002', 'VF1AAAAAAAA000003']);
+  });
 }

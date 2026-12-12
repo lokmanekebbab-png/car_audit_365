@@ -7,6 +7,19 @@ export const OFFERS = {
   5: 22000,
 };
 
+/** Carnet : 2 véhicules gratuits, puis 500 DA par an et par véhicule. */
+export const GARAGE_FREE = 2;
+export const GARAGE_PRICE = 500;
+export const GARAGE_DAYS = 365;
+
+/** Nouvelle échéance d'un véhicule payé : +1 an à partir de l'échéance
+ *  en cours si elle n'est pas passée, sinon à partir de maintenant. */
+export function extendGarageExpiry(prev, now = new Date()) {
+  const p = prev ? new Date(prev) : null;
+  const base = p && !Number.isNaN(p.getTime()) && p > now ? p : now;
+  return new Date(base.getTime() + GARAGE_DAYS * 86400000);
+}
+
 export const enc = new TextEncoder();
 
 export function b64url(bytes) {

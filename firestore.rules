@@ -32,11 +32,32 @@ service cloud.firestore {
     }
 
     // Espace privé : fiches véhicules (avec plaque) et dépenses.
+    // Carnet : 2 véhicules gratuits (liste users/{uid}/meta/garage.free,
+    // 2 VIN au plus), les suivants payés 500 DA/an (vehicleSubs, écrit
+    // uniquement par le serveur après paiement Chargily).
+    function garageSlot(uid, vin) {
+      let meta = /databases/$(database)/documents/users/$(uid)/meta/garage;
+      let sub = /databases/$(database)/documents/users/$(uid)/vehicleSubs/$(vin);
+      return (existsAfter(meta) && vin in getAfter(meta).data.get('free', []))
+        || (exists(sub) && get(sub).data.expiresAt > request.time);
+    }
     match /users/{uid}/garage/{vin} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.vin == vin
-        && request.resource.data.get('photos', []).size() <= 6;
+        && request.resource.data.get('photos', []).size() <= 6
+        && garageSlot(uid, vin);
+    }
+    match /users/{uid}/meta/garage {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['free'])
+        && request.resource.data.free is list
+        && request.resource.data.free.size() <= 2;
+    }
+    match /users/{uid}/vehicleSubs/{vin} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
     }
     match /users/{uid}/expenses/{id} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
