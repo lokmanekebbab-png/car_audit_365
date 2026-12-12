@@ -1267,20 +1267,80 @@ const Map<String, Tr> kTranslations = {
       'Test the alert (app open)', '测试警报（应用打开）'),
   "Tester l'alerte appli fermée": Tr('اختبار التنبيه والتطبيق مغلق',
       'Test the alert with the app closed', '测试警报（应用关闭）'),
-  "Ferme l'application maintenant : la notification d'alerte arrive dans 10 secondes.": Tr(
-      'أغلق التطبيق الآن: سيصل إشعار التنبيه خلال 10 ثوانٍ.',
-      'Close the app now: the alert notification will arrive in 10 seconds.',
-      '现在关闭应用：警报通知将在10秒后出现。'),
+  "Ferme l'application maintenant : la notification d'alerte arrive dans 10 secondes.":
+      Tr(
+          'أغلق التطبيق الآن: سيصل إشعار التنبيه خلال 10 ثوانٍ.',
+          'Close the app now: the alert notification will arrive in 10 seconds.',
+          '现在关闭应用：警报通知将在10秒后出现。'),
   "La surveillance appli fermée n'est pas active. Vérifie les permissions (position, notifications).": Tr(
       'المراقبة والتطبيق مغلق غير مفعّلة. تحقق من الأذونات (الموقع، الإشعارات).',
       'Closed-app monitoring is not active. Check the permissions (location, notifications).',
       '应用关闭监测未开启。请检查权限（位置、通知）。'),
-  "Supprimer le contact d'urgence ?": Tr('حذف جهة اتصال الطوارئ؟',
-      'Delete the emergency contact?', '删除紧急联系人？'),
-  "Supprimer le contact d'urgence": Tr('حذف جهة اتصال الطوارئ',
-      'Delete the emergency contact', '删除紧急联系人'),
+  "Supprimer le contact d'urgence ?":
+      Tr('حذف جهة اتصال الطوارئ؟', 'Delete the emergency contact?', '删除紧急联系人？'),
+  "Supprimer le contact d'urgence":
+      Tr('حذف جهة اتصال الطوارئ', 'Delete the emergency contact', '删除紧急联系人'),
   "{name} ne sera plus prévenu en cas de choc et la surveillance appli fermée s'arrête. Ton consentement est retiré.": Tr(
       'لن يتم إبلاغ {name} بعد الآن عند حدوث صدمة، وتتوقف المراقبة والتطبيق مغلق. يتم سحب موافقتك.',
       '{name} will no longer be alerted after a shock and closed-app monitoring stops. Your consent is withdrawn.',
       '发生撞击时将不再通知{name}，应用关闭监测也会停止。你的同意将被撤回。'),
+  // Connexion par e-mail
+  "Continuer avec un e-mail":
+      Tr("المتابعة بالبريد الإلكتروني", "Continue with email", "使用电子邮件继续"),
+  "Connexion par e-mail":
+      Tr("تسجيل الدخول بالبريد الإلكتروني", "Sign in with email", "电子邮件登录"),
+  "Créer un compte": Tr("إنشاء حساب", "Create an account", "创建账户"),
+  "Créer mon compte": Tr("إنشاء حسابي", "Create my account", "创建我的账户"),
+  "Prénom ou pseudo": Tr("الاسم أو اللقب", "First name or nickname", "名字或昵称"),
+  "Champ obligatoire": Tr("حقل إلزامي", "Required field", "必填项"),
+  "Adresse e-mail": Tr("البريد الإلكتروني", "Email address", "电子邮件地址"),
+  "Adresse e-mail invalide.":
+      Tr("بريد إلكتروني غير صالح.", "Invalid email address.", "电子邮件地址无效。"),
+  "Mot de passe": Tr("كلمة المرور", "Password", "密码"),
+  "8 caractères minimum":
+      Tr("8 أحرف على الأقل", "8 characters minimum", "至少8个字符"),
+  "Confirme le mot de passe":
+      Tr("أكد كلمة المرور", "Confirm the password", "确认密码"),
+  "Les mots de passe ne correspondent pas.":
+      Tr("كلمتا المرور غير متطابقتين.", "Passwords do not match.", "两次密码不一致。"),
+  "Mot de passe oublié ?": Tr("نسيت كلمة المرور؟", "Forgot password?", "忘记密码？"),
+  "E-mail ou mot de passe incorrect.": Tr(
+      "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      "Wrong email or password.",
+      "电子邮件或密码错误。"),
+  "Un compte existe déjà avec cette adresse. Connecte-toi.": Tr(
+      "يوجد حساب بهذا البريد بالفعل. سجّل الدخول.",
+      "An account already exists with this address. Sign in.",
+      "该地址已有账户，请登录。"),
+  "Mot de passe trop faible : 8 caractères minimum.": Tr(
+      "كلمة المرور ضعيفة: 8 أحرف على الأقل.",
+      "Password too weak: 8 characters minimum.",
+      "密码太弱：至少8个字符。"),
+  "Trop de tentatives. Réessaie dans quelques minutes.": Tr(
+      "محاولات كثيرة. أعد المحاولة بعد دقائق.",
+      "Too many attempts. Try again in a few minutes.",
+      "尝试次数过多，请几分钟后再试。"),
+  "La connexion par e-mail n'est pas encore activée.": Tr(
+      "تسجيل الدخول بالبريد غير مفعّل بعد.",
+      "Email sign-in is not enabled yet.",
+      "电子邮件登录尚未启用。"),
+  "Connexion impossible. Réessaie plus tard.": Tr(
+      "تعذر تسجيل الدخول. أعد المحاولة لاحقًا.",
+      "Could not sign in. Try again later.",
+      "无法登录，请稍后再试。"),
+  "Compte créé": Tr("تم إنشاء الحساب", "Account created", "账户已创建"),
+  "Un e-mail de vérification a été envoyé à {email}. Ouvre le lien qu’il contient pour confirmer ton adresse (pense à regarder dans les spams).": Tr(
+      "تم إرسال بريد تحقق إلى {email}. افتح الرابط فيه لتأكيد عنوانك (تحقق من البريد المزعج).",
+      "A verification email was sent to {email}. Open its link to confirm your address (check your spam folder).",
+      "验证邮件已发送至{email}。请打开其中的链接确认地址（注意查看垃圾邮件）。"),
+  "Saisis d’abord ton adresse e-mail.": Tr("أدخل بريدك الإلكتروني أولًا.",
+      "Enter your email address first.", "请先输入电子邮件地址。"),
+  "Si un compte existe pour {email}, un e-mail pour changer le mot de passe vient d’être envoyé.": Tr(
+      "إذا كان هناك حساب لـ {email} فقد أُرسل بريد لتغيير كلمة المرور.",
+      "If an account exists for {email}, a password reset email has been sent.",
+      "如果{email}有账户，重置密码的邮件已发送。"),
+  "Ton mot de passe est géré par Google Firebase : CarAudit365 ne le voit jamais.": Tr(
+      "كلمة مرورك يديرها Google Firebase: لا يراها CarAudit365 أبدًا.",
+      "Your password is handled by Google Firebase: CarAudit365 never sees it.",
+      "你的密码由Google Firebase管理：CarAudit365永远看不到。"),
 };

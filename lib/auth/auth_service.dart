@@ -20,7 +20,18 @@ class AppUser {
       (name != null && name!.trim().isNotEmpty) ? name! : (email ?? '');
 }
 
-enum AuthFailure { cancelled, network, notConfigured, unknown }
+enum AuthFailure {
+  cancelled,
+  network,
+  notConfigured,
+  unknown,
+  // Connexion par e-mail
+  invalidEmail,
+  wrongPassword,
+  emailInUse,
+  weakPassword,
+  tooManyRequests,
+}
 
 class AuthException implements Exception {
   final AuthFailure reason;
@@ -37,6 +48,16 @@ abstract class AuthService {
   AppUser? get currentUser;
   Stream<AppUser?> userChanges();
   Future<AppUser> signInWithGoogle();
+
+  /// Connexion par e-mail et mot de passe (gratuit sur le plan Spark).
+  Future<AppUser> signInWithEmail(String email, String password);
+
+  /// Création de compte : envoie aussi l'e-mail de vérification.
+  Future<AppUser> registerWithEmail(String name, String email, String password);
+
+  /// E-mail « mot de passe oublié ».
+  Future<void> sendPasswordReset(String email);
+
   Future<void> signOut();
 
   /// Jeton d'identité Firebase pour le serveur CarAudit365 (null : déconnecté).
@@ -118,6 +139,70 @@ class FirebaseAuthService implements AuthService {
     }
   }
 
+  static AuthException _emailError(FirebaseAuthException e) => AuthException(
+      switch (e.code) {
+        'invalid-email' => AuthFailure.invalidEmail,
+        'wrong-password' ||
+        'invalid-credential' ||
+        'user-not-found' ||
+        'INVALID_LOGIN_CREDENTIALS' =>
+          AuthFailure.wrongPassword,
+        'email-already-in-use' => AuthFailure.emailInUse,
+        'weak-password' => AuthFailure.weakPassword,
+        'too-many-requests' => AuthFailure.tooManyRequests,
+        'network-request-failed' => AuthFailure.network,
+        'operation-not-allowed' => AuthFailure.notConfigured,
+        _ => AuthFailure.unknown,
+      },
+      e.code);
+
+  @override
+  Future<AppUser> signInWithEmail(String email, String password) async {
+    if (!available) throw const AuthException(AuthFailure.notConfigured);
+    try {
+      final res = await FirebaseAuth.instance
+          .signInWithEmailAndPassword(email: email.trim(), password: password);
+      final user = _map(res.user)!;
+      await UserProfileStore.save(user, provider: 'email');
+      return user;
+    } on FirebaseAuthException catch (e) {
+      throw _emailError(e);
+    }
+  }
+
+  @override
+  Future<AppUser> registerWithEmail(
+      String name, String email, String password) async {
+    if (!available) throw const AuthException(AuthFailure.notConfigured);
+    try {
+      final res = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: email.trim(), password: password);
+      final u = res.user!;
+      if (name.trim().isNotEmpty) await u.updateDisplayName(name.trim());
+      try {
+        await u.sendEmailVerification();
+      } catch (_) {}
+      await u.reload();
+      final user = _map(FirebaseAuth.instance.currentUser ?? u)!;
+      await UserProfileStore.save(user, isNew: true, provider: 'email');
+      return user;
+    } on FirebaseAuthException catch (e) {
+      throw _emailError(e);
+    }
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    if (!available) throw const AuthException(AuthFailure.notConfigured);
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      // Ne pas révéler si l'adresse a un compte.
+      if (e.code == 'user-not-found') return;
+      throw _emailError(e);
+    }
+  }
+
   @override
   Future<String?> idToken() async {
     if (!available) return null;
@@ -137,14 +222,15 @@ class FirebaseAuthService implements AuthService {
 /// Fiche utilisateur dans Firestore : users/{uid}.
 /// Pas de données sensibles : nom, e-mail, photo et dates.
 class UserProfileStore {
-  static Future<void> save(AppUser u, {bool isNew = false}) async {
+  static Future<void> save(AppUser u,
+      {bool isNew = false, String provider = 'google'}) async {
     try {
       final doc = FirebaseFirestore.instance.collection('users').doc(u.uid);
       await doc.set({
         'name': u.name,
         'email': u.email,
         'photoUrl': u.photoUrl,
-        'provider': 'google',
+        'provider': provider,
         'lastLoginAt': FieldValue.serverTimestamp(),
         if (isNew) 'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));

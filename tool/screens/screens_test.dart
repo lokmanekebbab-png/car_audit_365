@@ -497,6 +497,15 @@ class _StaticAuth implements AuthService {
   @override
   Future<AppUser> signInWithGoogle() async => currentUser!;
   @override
+  Future<AppUser> signInWithEmail(String email, String password) async =>
+      throw const AuthException(AuthFailure.wrongPassword);
+  @override
+  Future<AppUser> registerWithEmail(
+          String name, String email, String password) async =>
+      throw const AuthException(AuthFailure.emailInUse);
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+  @override
   Future<String?> idToken() async => currentUser == null ? null : 'tok';
 
   @override
@@ -816,26 +825,24 @@ void main() {
           user: luka, tap: 'Moteur'));
   testWidgets(
       '70 echeances fiche',
-      (t) => shot(t, '70_echeances_fiche', VehicleFormScreen(initial: _clioCard()),
+      (t) => shot(
+          t, '70_echeances_fiche', VehicleFormScreen(initial: _clioCard()),
           user: luka, scroll: 1150));
   testWidgets(
       '71 carnet complet',
-      (t) => shot(
-          t,
-          '71_carnet_complet_paiement',
-          Consumer(builder: (c, ref, _) {
+      (t) =>
+          shot(t, '71_carnet_complet_paiement', Consumer(builder: (c, ref, _) {
             if (!_paywallShown) {
               _paywallShown = true;
               WidgetsBinding.instance.addPostFrameCallback(
                   (_) => askGarageUpgrade(c, ref, 'VF1RFB00X56789012'));
             }
             return const Scaffold();
-          }),
-          user: luka));
+          }), user: luka));
   testWidgets(
       '72 supprimer vehicule',
-      (t) => shot(t, '72_supprimer_vehicule',
-          VehicleFormScreen(initial: _clioCard()),
+      (t) => shot(
+          t, '72_supprimer_vehicule', VehicleFormScreen(initial: _clioCard()),
           user: luka, scroll: 2600));
   testWidgets(
       '69 plaque 3 cases',
@@ -848,18 +855,36 @@ void main() {
           mode: ThemeMode.dark, scroll: 1500));
 
   // ---- Design Radar : clair + sombre
-  for (final (m, tag) in [(ThemeMode.light, 'clair'), (ThemeMode.dark, 'sombre')]) {
-    testWidgets('radar accueil $tag',
-        (t) => shot(t, 'radar_${tag}_1_accueil', const MainScreen(), mode: m, account: withReports));
-    testWidgets('radar rapport $tag',
-        (t) => shot(t, 'radar_${tag}_2_rapport', ReportScreen(report: sampleReport()), mode: m, scroll: 640));
-    testWidgets('radar carnet $tag',
-        (t) => shot(t, 'radar_${tag}_3_carnet', const VehicleCarnetScreen(vin: _va), mode: m, user: luka));
-    testWidgets('radar compte $tag',
-        (t) => shot(t, 'radar_${tag}_4_compte', const AccountScreen(), mode: m, account: withReports, user: luka));
+  for (final (m, tag) in [
+    (ThemeMode.light, 'clair'),
+    (ThemeMode.dark, 'sombre')
+  ]) {
+    testWidgets(
+        'radar accueil $tag',
+        (t) => shot(t, 'radar_${tag}_1_accueil', const MainScreen(),
+            mode: m, account: withReports));
+    testWidgets(
+        'radar rapport $tag',
+        (t) => shot(
+            t, 'radar_${tag}_2_rapport', ReportScreen(report: sampleReport()),
+            mode: m, scroll: 640));
+    testWidgets(
+        'radar carnet $tag',
+        (t) => shot(
+            t, 'radar_${tag}_3_carnet', const VehicleCarnetScreen(vin: _va),
+            mode: m, user: luka));
+    testWidgets(
+        'radar compte $tag',
+        (t) => shot(t, 'radar_${tag}_4_compte', const AccountScreen(),
+            mode: m, account: withReports, user: luka));
     testWidgets('radar recherche $tag', (t) async {
       RadarScanView.debugFreezeAt = 1.35;
-      await shot(t, 'radar_${tag}_5_recherche', const Scaffold(body: SafeArea(child: RadarScanView(vin: 'VF15R0J0H62012345'))), mode: m);
+      await shot(
+          t,
+          'radar_${tag}_5_recherche',
+          const Scaffold(
+              body: SafeArea(child: RadarScanView(vin: 'VF15R0J0H62012345'))),
+          mode: m);
       RadarScanView.debugFreezeAt = null;
     });
   }

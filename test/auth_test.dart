@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:caraudit/auth/auth_service.dart';
+import 'package:caraudit/ui/email_auth_screen.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/safety/fall_watcher.dart';
@@ -31,6 +32,15 @@ class FakeAuth implements AuthService {
     return _user!;
   }
 
+  @override
+  Future<AppUser> signInWithEmail(String email, String password) async =>
+      throw const AuthException(AuthFailure.wrongPassword);
+  @override
+  Future<AppUser> registerWithEmail(
+          String name, String email, String password) async =>
+      throw const AuthException(AuthFailure.emailInUse);
+  @override
+  Future<void> sendPasswordReset(String email) async {}
   @override
   Future<String?> idToken() async => currentUser == null ? null : 'tok';
 
@@ -87,5 +97,21 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     expect(find.byType(MainScreen), findsOneWidget);
     expect(await GuestMode.get(), isTrue);
+  });
+
+  testWidgets('e-mail : bouton visible, mauvais mot de passe → message',
+      (t) async {
+    await t.pumpWidget(app(FakeAuth()));
+    await t.tap(find.byKey(const Key('email-sign-in')));
+    await t.pumpAndSettle();
+    expect(find.byType(EmailAuthScreen), findsOneWidget);
+    await t.enterText(find.byKey(const Key('email-address')), 'a@b.dz');
+    await t.enterText(find.byKey(const Key('email-password')), 'motdepasse1');
+    await t.ensureVisible(find.byKey(const Key('email-submit')));
+    await t.tap(find.byKey(const Key('email-submit')));
+    await t.pump();
+    await t.pump();
+    await t.pump();
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 }

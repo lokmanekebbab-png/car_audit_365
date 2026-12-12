@@ -3,12 +3,13 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/ui/account/legal_screen.dart';
 import 'package:caraudit/ui/account/legal_texts.dart';
+import 'package:caraudit/ui/email_auth_screen.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Connexion : compte Google (Firebase) ou sans compte.
+/// Connexion : compte Google, e-mail (Firebase) ou sans compte.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -111,6 +112,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+              SizedBox(
+                height: 54,
+                child: OutlinedButton.icon(
+                  key: const Key('email-sign-in'),
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const EmailAuthScreen())),
+                  icon: const Icon(Icons.mail_outline),
+                  label: Text(context.tr('Continuer avec un e-mail'),
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
+              const SizedBox(height: 6),
               TextButton(
                 key: const Key('guest'),
                 onPressed: _busy ? null : _guest,
