@@ -147,8 +147,8 @@ const termsOfUse = LegalDoc("Conditions générales d'utilisation", _updated, [
     "Les rapports sont vendus à l'unité ou par lot, aux prix affichés dans l'application en dinars algériens (DA), toutes taxes comprises. Le paiement s'effectue en ligne par carte CIB ou Edahabia via Chargily Pay. Les crédits sont ajoutés à votre compte dès la confirmation du paiement par Chargily Pay. Chaque rapport débloqué consomme un crédit ; un rapport déjà débloqué peut être consulté à nouveau sans frais. Les crédits sont valables 6 mois à compter de l'achat. CarAudit365 n'est pas responsable des paiements effectués avec une carte utilisée frauduleusement."
   ),
   (
-    '5. Droit de rétractation et remboursement',
-    "Le rapport étant un contenu numérique fourni immédiatement après le paiement, vous reconnaissez qu'il est exécuté dès son déblocage. Les crédits non utilisés peuvent faire l'objet d'une demande de remboursement auprès de ${CompanyInfo.support} dans un délai de 14 jours après l'achat. En cas de double débit ou d'erreur technique, contactez le service client : la situation sera régularisée."
+    '5. Absence de remboursement',
+    "Le rapport étant un contenu numérique fourni immédiatement après le paiement, vous reconnaissez qu'il est exécuté dès son déblocage. Les crédits achetés, utilisés ou non, ne sont ni remboursables ni échangeables contre de l'argent. En cas de double débit ou d'erreur technique imputable au service, contactez le service client : la situation sera régularisée."
   ),
   (
     '6. Nature et fiabilité des informations',
