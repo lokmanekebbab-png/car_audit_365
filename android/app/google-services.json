@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "20041720710",
+    "project_id": "caraudit365",
+    "storage_bucket": "caraudit365.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:20041720710:android:701d979a21eba4f7de4207",
+        "android_client_info": {
+          "package_name": "com.caraudit365.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvTJukKUky4aBIgqOXNdnGxJKLnxYkkYk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
