@@ -1000,4 +1000,40 @@ const Map<String, Tr> kTranslations = {
   "Rechercher": Tr("بحث", "Search", "搜索"),
   "Autre : saisir à la main":
       Tr("أخرى: إدخال يدوي", "Other: type it in", "其他：手动输入"),
+  // Échéances du carnet
+  "Vignette": Tr("القسيمة", "Road tax sticker", "车辆年税标"),
+  "Modifier": Tr("تعديل", "Edit", "编辑"),
+  "Effacer": Tr("مسح", "Clear", "清除"),
+  "Aujourd'hui": Tr("اليوم", "Today", "今天"),
+  "Échéances et rappels":
+      Tr("المواعيد والتذكيرات", "Due dates & reminders", "到期与提醒"),
+  "Contrôle technique : expire le": Tr(
+      "المراقبة التقنية: تنتهي في", "Roadworthiness test: expires on", "车检到期日"),
+  "Assurance : expire le":
+      Tr("التأمين: ينتهي في", "Insurance: expires on", "保险到期日"),
+  "Vignette : expire le":
+      Tr("القسيمة: تنتهي في", "Road tax sticker: expires on", "年税标到期日"),
+  "Une notification avec son te prévient 30 jours, 7 jours, 1 jour avant et le jour même, même si l’application est fermée.": Tr(
+      "يصلك إشعار مع صوت قبل 30 يومًا و7 أيام ويوم واحد وفي اليوم نفسه، حتى لو كان التطبيق مغلقًا.",
+      "A notification with sound warns you 30 days, 7 days, 1 day before and on the day, even when the app is closed.",
+      "到期前30天、7天、1天及当天会有带声音的通知提醒，即使应用已关闭。"),
+  "Expiré depuis {n} j":
+      Tr("منتهٍ منذ {n} يوم", "Expired {n} d ago", "已过期{n}天"),
+  "Dans {n} j": Tr("بعد {n} يوم", "In {n} d", "还有{n}天"),
+  "Ajoute la date : {what}":
+      Tr("أضف التاريخ: {what}", "Add the date: {what}", "添加日期：{what}"),
+  "{what} expire aujourd'hui":
+      Tr("{what} ينتهي اليوم", "{what} expires today", "{what}今天到期"),
+  "{what} : expire dans {n} jour(s)": Tr("{what}: ينتهي بعد {n} يوم",
+      "{what}: expires in {n} day(s)", "{what}：{n}天后到期"),
+  "Pense à prendre rendez-vous au centre de contrôle technique.": Tr(
+      "لا تنس حجز موعد في مركز المراقبة التقنية.",
+      "Remember to book the roadworthiness test centre.",
+      "记得预约车检中心。"),
+  "Pense à renouveler ton assurance avant l'échéance.": Tr(
+      "لا تنس تجديد تأمينك قبل الموعد.",
+      "Remember to renew your insurance before it expires.",
+      "记得在到期前续保。"),
+  "Pense à acheter la vignette automobile.": Tr("لا تنس شراء قسيمة السيارات.",
+      "Remember to buy the road tax sticker.", "记得购买车辆年税标。"),
 };

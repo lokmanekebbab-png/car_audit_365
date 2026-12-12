@@ -441,6 +441,10 @@ class VehicleCard {
   final String? status;
   final List<MediaItem> photos;
   final DateTime createdAt;
+  // Échéances (rappels locaux) : contrôle technique, assurance, vignette.
+  final DateTime? ctExpiry;
+  final DateTime? insuranceExpiry;
+  final DateTime? vignetteExpiry;
 
   const VehicleCard({
     required this.vin,
@@ -461,6 +465,9 @@ class VehicleCard {
     this.owners,
     this.status,
     this.photos = const [],
+    this.ctExpiry,
+    this.insuranceExpiry,
+    this.vignetteExpiry,
   });
 
   String get title {
@@ -490,6 +497,9 @@ class VehicleCard {
         'status': status,
         'photos': [for (final p in photos) p.toMap()],
         'createdAt': createdAt,
+        'ctExpiry': ctExpiry,
+        'insuranceExpiry': insuranceExpiry,
+        'vignetteExpiry': vignetteExpiry,
       };
 
   factory VehicleCard.fromMap(Map<String, dynamic> m) => VehicleCard(
@@ -514,6 +524,9 @@ class VehicleCard {
             if (x is Map) MediaItem.fromMap(Map<String, dynamic>.from(x))
         ],
         createdAt: _date(m['createdAt']) ?? DateTime.now(),
+        ctExpiry: _date(m['ctExpiry']),
+        insuranceExpiry: _date(m['insuranceExpiry']),
+        vignetteExpiry: _date(m['vignetteExpiry']),
       );
 }
 

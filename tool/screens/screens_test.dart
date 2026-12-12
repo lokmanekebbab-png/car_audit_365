@@ -390,6 +390,9 @@ VehicleCard _clioCard() => VehicleCard(
         color: 'Gris titanium',
         currentKm: 72100,
         owners: 1,
+        ctExpiry: DateTime.now().add(const Duration(days: 5)),
+        insuranceExpiry: DateTime.now().add(const Duration(days: 24)),
+        vignetteExpiry: DateTime.now().add(const Duration(days: 110)),
         photos: [
           _mi('k/v1', 'tool/screens/samples/clio3.jpg', MediaPhase.after,
               'Extérieur', DateTime(2026, 9, 1),
@@ -766,6 +769,10 @@ void main() {
       (t) => shot(
           t, '68_liste_moteurs_logan', VehicleFormScreen(initial: logan()),
           user: luka, tap: 'Moteur'));
+  testWidgets(
+      '70 echeances fiche',
+      (t) => shot(t, '70_echeances_fiche', VehicleFormScreen(initial: _clioCard()),
+          user: luka, scroll: 1150));
   testWidgets(
       '69 plaque 3 cases',
       (t) => shot(t, '69_plaque_3_cases', VehicleFormScreen(initial: logan()),

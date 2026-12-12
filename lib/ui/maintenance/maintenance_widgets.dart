@@ -1,10 +1,12 @@
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/maintenance/deadlines.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/media_service.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/safety/safety_service.dart';
+import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -448,6 +450,108 @@ class MediaViewerScreen extends ConsumerWidget {
             context.tr(
                 "L'empreinte numérique change si le fichier est modifié : elle prouve que la photo ou la vidéo est l'originale."),
             style: TextStyle(color: context.muted, fontSize: 12)),
+      ]),
+    );
+  }
+}
+
+/// Échéances du véhicule (contrôle technique, assurance, vignette) avec
+/// jours restants. Vide → invitation à les ajouter dans la fiche.
+class DeadlinesCard extends StatelessWidget {
+  final VehicleCard? card;
+  final VoidCallback onEdit;
+  final DateTime? now;
+  const DeadlinesCard(
+      {super.key, required this.card, required this.onEdit, this.now});
+
+  static IconData icon(DeadlineKind k) => switch (k) {
+        DeadlineKind.ct => Icons.fact_check_outlined,
+        DeadlineKind.insurance => Icons.shield_outlined,
+        DeadlineKind.vignette => Icons.receipt_long_outlined,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final list = deadlinesOf(card);
+    final missing = DeadlineKind.values
+        .where((k) => !list.any((d) => d.kind == k))
+        .toList();
+    Widget row(Deadline d) {
+      final n = d.daysLeft(now);
+      final color = n < 0
+          ? CaTheme.danger
+          : n <= 7
+              ? CaTheme.danger
+              : n <= 30
+                  ? CaTheme.warning
+                  : CaTheme.success;
+      final status = n < 0
+          ? context.tr('Expiré depuis {n} j', {'n': -n})
+          : n == 0
+              ? context.tr("Aujourd'hui")
+              : context.tr('Dans {n} j', {'n': n});
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon(d.kind), color: color, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr(d.kind.label),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(formatDate(d.date),
+                  style: TextStyle(color: context.muted, fontSize: 12.5)),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(20)),
+            child: Text(status,
+                style: TextStyle(
+                    color: color, fontWeight: FontWeight.w800, fontSize: 12.5)),
+          ),
+        ]),
+      );
+    }
+
+    return CaCard(
+      key: const Key('deadlines-card'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.notifications_active_outlined,
+              color: CaTheme.yellow),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(context.tr('Échéances et rappels'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+          TextButton(onPressed: onEdit, child: Text(context.tr('Modifier'))),
+        ]),
+        for (final d in list) row(d),
+        if (missing.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          InkWell(
+            onTap: onEdit,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                  context.tr('Ajoute la date : {what}', {
+                    'what': missing.map((k) => context.tr(k.label)).join(', ')
+                  }),
+                  style: TextStyle(color: context.muted, fontSize: 13)),
+            ),
+          ),
+        ],
       ]),
     );
   }
