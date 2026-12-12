@@ -1,0 +1,172 @@
+import 'package:caraudit/constants/app_theme.dart';
+import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/report/account_store.dart';
+import 'package:caraudit/report/car_report.dart';
+import 'package:caraudit/report/sample_report.dart';
+import 'package:caraudit/ui/main/main_screen.dart';
+import 'package:caraudit/ui/payment/offers_screen.dart';
+import 'package:caraudit/ui/report/report_screen.dart';
+import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Onglet « Rapports » : rapports achetés + rapport d'exemple.
+class ReportsScreen extends ConsumerStatefulWidget {
+  const ReportsScreen({super.key});
+
+  @override
+  ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends ConsumerState<ReportsScreen> {
+  bool _hideBanner = false;
+
+  void _open(CarReport r) => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => ReportScreen(report: r)));
+
+  @override
+  Widget build(BuildContext context) {
+    final account = ref.watch(accountProvider);
+    final sample = sampleReport();
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('Rapports'))),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          Container(
+            color: context.cs.surface,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Row(children: [
+              CreditsChip(credits: account.credits),
+              const Spacer(),
+              PillButton(
+                label: context.tr('Acheter des rapports'),
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const OffersScreen())),
+              ),
+            ]),
+          ),
+          if (account.credits == 0 && !_hideBanner)
+            Container(
+              color: CaTheme.yellow.withOpacity(context.isDark ? .15 : .25),
+              padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+              child: Row(children: [
+                const Icon(Icons.warning_amber_rounded, color: CaTheme.warning),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: Text(context.tr(
+                        "Tu n'as plus de rapports. Recharge ton compte en choisissant une de nos offres."))),
+                IconButton(
+                    onPressed: () => setState(() => _hideBanner = true),
+                    icon: const Icon(Icons.close)),
+              ]),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(context.tr('Rapports générés'),
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 12),
+                  if (account.reports.isEmpty)
+                    CaCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(children: [
+                        Icon(Icons.find_in_page_outlined,
+                            size: 64, color: CaTheme.yellow.withOpacity(.9)),
+                        const SizedBox(height: 12),
+                        Text(context.tr("Vous n'avez pas encore de rapports"),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 8),
+                        Text(
+                            context.tr(
+                                'Commencez par obtenir votre premier rapport de véhicule : il apparaîtra ici une fois prêt.'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: context.muted)),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () => context
+                              .findAncestorStateOfType<MainScreenState>()
+                              ?.goTo(1),
+                          child: Text(context.tr('Obtenir le rapport')),
+                        ),
+                      ]),
+                    )
+                  else
+                    for (final r in account.reports) ...[
+                      CaCard(
+                        onTap: () => _open(r),
+                        child: Row(children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: SizedBox(
+                              width: 72,
+                              height: 54,
+                              child: r.photos.isEmpty
+                                  ? Container(
+                                      color: CaTheme.yellow.withOpacity(.2),
+                                      child: const Icon(Icons.directions_car))
+                                  : SmartImage(r.photos.first),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(r.title,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: 2),
+                                  Text(r.vin,
+                                      style: TextStyle(
+                                          color: context.muted, fontSize: 12.5)),
+                                  Text(formatDate(r.generatedAt),
+                                      style: TextStyle(
+                                          color: context.muted, fontSize: 12.5)),
+                                ]),
+                          ),
+                          const Icon(Icons.chevron_right),
+                        ]),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  const SizedBox(height: 20),
+                  Text(context.tr('Échantillon de rapport'),
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 12),
+                  CaCard(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(sample.title,
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            color: context.surfaceAlt,
+                            child: Text('VIN : ${sample.maskedVin}',
+                                style:
+                                    const TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                          const SizedBox(height: 14),
+                          OutlinedButton(
+                            onPressed: () => _open(sample),
+                            child: Text(context.tr('Voir un rapport type')),
+                          ),
+                        ]),
+                  ),
+                ]),
+          ),
+        ],
+      ),
+    );
+  }
+}

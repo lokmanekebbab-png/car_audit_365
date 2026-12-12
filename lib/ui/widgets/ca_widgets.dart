@@ -1,0 +1,217 @@
+import 'package:caraudit/constants/app_theme.dart';
+import 'package:caraudit/report/car_report.dart';
+import 'package:flutter/material.dart';
+
+/// Logo CarAudit365 pour les barres de titre.
+class CaLogoTitle extends StatelessWidget {
+  final double height;
+  const CaLogoTitle({super.key, this.height = 30});
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset('assets/images/logo_emblem.png', height: height),
+          const SizedBox(width: 8),
+          Text.rich(TextSpan(children: [
+            const TextSpan(
+                text: 'CAR',
+                style: TextStyle(
+                    color: CaTheme.yellow, fontWeight: FontWeight.w700)),
+            TextSpan(
+                text: 'AUDIT365',
+                style: TextStyle(
+                    color: context.cs.onSurface,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: 1.5)),
+          ]), style: TextStyle(fontSize: height * .62)),
+        ],
+      );
+}
+
+/// Pastille « crédits de rapports ».
+class CreditsChip extends StatelessWidget {
+  final int credits;
+  const CreditsChip({super.key, required this.credits});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: CaTheme.yellow.withOpacity(context.isDark ? .2 : .35),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.description_outlined,
+              size: 18, color: context.cs.onSurface),
+          const SizedBox(width: 6),
+          Text('$credits',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+      );
+}
+
+/// Bouton jaune compact (« Acheter des rapports »).
+class PillButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+  const PillButton({super.key, required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: CaTheme.yellow,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+            child: Text(label,
+                style: const TextStyle(
+                    color: CaTheme.ink,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14)),
+          ),
+        ),
+      );
+}
+
+/// Pastille d'état : « Aucun problème détecté », « Attention »…
+class StatusBadge extends StatelessWidget {
+  final ReportLevel level;
+  final String? text;
+  const StatusBadge({super.key, required this.level, this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color c, IconData icon, String label) = switch (level) {
+      ReportLevel.ok => (
+          CaTheme.success,
+          Icons.check_circle_outline,
+          'Aucun problème détecté'
+        ),
+      ReportLevel.warning => (
+          CaTheme.warning,
+          Icons.warning_amber_rounded,
+          'Attention'
+        ),
+      ReportLevel.unknown => (
+          context.muted,
+          Icons.help_outline,
+          'Aucune donnée trouvée'
+        ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.withOpacity(.15),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 15, color: c),
+        const SizedBox(width: 5),
+        Text(text ?? label,
+            style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: context.isDark || level != ReportLevel.warning
+                    ? c
+                    : const Color(0xFF8A6100))),
+      ]),
+    );
+  }
+}
+
+/// Encadré coloré (vert : OK, jaune : attention, gris : info).
+class Callout extends StatelessWidget {
+  final ReportLevel level;
+  final String title;
+  final String? body;
+  const Callout(
+      {super.key, required this.level, required this.title, this.body});
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color c, IconData icon) = switch (level) {
+      ReportLevel.ok => (CaTheme.success, Icons.check_circle),
+      ReportLevel.warning => (CaTheme.warning, Icons.warning_rounded),
+      ReportLevel.unknown => (context.muted, Icons.info),
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.withOpacity(context.isDark ? .16 : .13),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: c, size: 22),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (body != null) ...[
+              const SizedBox(height: 4),
+              Text(body!, style: const TextStyle(height: 1.35)),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Carte blanche arrondie.
+class CaCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  const CaCard(
+      {super.key,
+      required this.child,
+      this.padding = const EdgeInsets.all(16),
+      this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            onTap: onTap, child: Padding(padding: padding, child: child)),
+      );
+}
+
+/// Ligne « libellé / valeur ».
+class InfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const InfoRow(this.label, this.value, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(color: context.muted, fontSize: 13)),
+          const SizedBox(height: 2),
+          Text(value,
+              style:
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+        ]),
+      );
+}
+
+/// Image réseau ou asset (rapport d'exemple).
+class SmartImage extends StatelessWidget {
+  final String src;
+  final BoxFit fit;
+  const SmartImage(this.src, {super.key, this.fit = BoxFit.cover});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fallback(_, __, ___) => Container(
+        color: context.surfaceAlt,
+        child: Icon(Icons.directions_car, color: context.muted, size: 40));
+    return src.startsWith('assets/')
+        ? Image.asset(src, fit: fit, errorBuilder: fallback)
+        : Image.network(src, fit: fit, errorBuilder: fallback);
+  }
+}

@@ -1,0 +1,321 @@
+import 'l10n.dart';
+
+/// Traductions (arabe, anglais, chinois) indexées par le texte français.
+/// Un texte absent de cette table reste affiché en français.
+const Map<String, Tr> kTranslations = {
+  // Navigation
+  'Rapports': Tr('التقارير', 'Reports', '报告'),
+  'Vérifie une auto': Tr('افحص سيارة', 'Check a car', '查车'),
+  'Compte': Tr('الحساب', 'Account', '账户'),
+
+  // Vérifie une auto
+  'Acheter des rapports': Tr('شراء تقارير', 'Buy reports', '购买报告'),
+  "Vérifie l'historique d'une voiture":
+      Tr('افحص تاريخ السيارة', "Check a car's history", '查询车辆历史'),
+  'Nos rapports rassemblent les données de plusieurs bases internationales : kilométrage, dommages, vol, rappels et caractéristiques.':
+      Tr(
+          'تجمع تقاريرنا بيانات من عدة قواعد دولية: عدد الكيلومترات، الأضرار، السرقة، الاستدعاءات والمواصفات.',
+          'Our reports combine data from several international databases: mileage, damage, theft, recalls and specifications.',
+          '我们的报告汇集多个国际数据库的数据：里程、损伤、盗抢、召回和配置参数。'),
+  'Voir un exemple de rapport':
+      Tr('عرض نموذج تقرير', 'See a sample report', '查看示例报告'),
+  'VIN': Tr('VIN', 'VIN', 'VIN'),
+  'IMM': Tr('الترقيم', 'Plate', '车牌'),
+  'Entrer le VIN ici': Tr('أدخل رقم VIN هنا', 'Enter the VIN here', '在此输入VIN码'),
+  "Entrer l'immatriculation":
+      Tr('أدخل رقم الترقيم', 'Enter the plate number', '输入车牌号'),
+  'Numéro VIN invalide : 17 caractères, lettres et chiffres.': Tr(
+      'رقم VIN غير صالح: 17 حرفًا ورقمًا.',
+      'Invalid VIN: 17 characters, letters and digits.',
+      'VIN码无效：应为17位字母和数字。'),
+  'La recherche par immatriculation arrive bientôt. Utilise le numéro VIN (carte grise, case E).':
+      Tr(
+          'البحث برقم الترقيم قريبًا. استعمل رقم VIN (البطاقة الرمادية، الخانة E).',
+          'Plate search is coming soon. Please use the VIN (registration card, box E).',
+          '车牌查询即将上线，请使用VIN码（行驶证E栏）。'),
+  'Où trouver le numéro VIN ?':
+      Tr('أين أجد رقم VIN؟', 'Where do I find the VIN?', '在哪里找到VIN码？'),
+  'Le VIN compte 17 caractères. Tu le trouves sur la carte grise (case E), en bas du pare-brise côté conducteur, ou sur le montant de la portière avant.':
+      Tr(
+          'يتكون رقم VIN من 17 حرفًا. تجده في البطاقة الرمادية (الخانة E)، أسفل الزجاج الأمامي من جهة السائق، أو على إطار الباب الأمامي.',
+          'The VIN has 17 characters. You will find it on the registration card (box E), at the bottom of the windscreen on the driver side, or on the front door pillar.',
+          'VIN码共17位，可在行驶证（E栏）、驾驶员侧挡风玻璃下方或前门立柱上找到。'),
+  'Ce véhicule pourrait avoir un kilométrage falsifié': Tr(
+      'قد يكون عداد هذه السيارة مزورًا',
+      'This vehicle may have a tampered odometer',
+      '该车辆里程可能被篡改'),
+  'Dernier kilométrage connu : 137 000 km': Tr(
+      'آخر عدد كيلومترات معروف: 137 000 كم',
+      'Last known mileage: 137,000 km',
+      '最后已知里程：137 000 公里'),
+  'Aucun signalement de vol':
+      Tr('لا يوجد بلاغ سرقة', 'No theft report', '无盗抢记录'),
+
+  // Offres et paiement
+  'Ta prochaine voiture mérite un historique sans mauvaise surprise': Tr(
+      'سيارتك القادمة تستحق تاريخًا بلا مفاجآت سيئة',
+      'Your next car deserves a history with no bad surprises',
+      '你的下一辆车值得拥有一份没有意外的历史'),
+  'Vérifier 1 voiture': Tr('فحص سيارة واحدة', 'Check 1 car', '查询1辆车'),
+  'Vérifier {n} voitures':
+      Tr('فحص {n} سيارات', 'Check {n} cars', '查询{n}辆车'),
+  'Prix total': Tr('السعر الإجمالي', 'Total price', '总价'),
+  'Total': Tr('المجموع', 'Total', '合计'),
+  '/ rapport': Tr('/ تقرير', '/ report', '/ 份'),
+  'PLUS TU VÉRIFIES, MOINS TU PAIES': Tr(
+      'كلما فحصت أكثر، دفعت أقل',
+      'THE MORE YOU CHECK, THE LESS YOU PAY',
+      '查得越多，付得越少'),
+  'Le plus populaire': Tr('الأكثر طلبًا', 'Most popular', '最受欢迎'),
+  'Rapport complet, à utiliser dans les 6 mois': Tr(
+      'تقرير كامل، صالح للاستعمال خلال 6 أشهر',
+      'Full report, to use within 6 months',
+      '完整报告，6个月内有效'),
+  'Kilométrage, dommages, vol, rappels et caractéristiques': Tr(
+      'الكيلومترات، الأضرار، السرقة، الاستدعاءات والمواصفات',
+      'Mileage, damage, theft, recalls and specifications',
+      '里程、损伤、盗抢、召回和配置'),
+  'Rapport PDF téléchargeable et partageable': Tr(
+      'تقرير PDF قابل للتحميل والمشاركة',
+      'Downloadable and shareable PDF report',
+      '可下载和分享的PDF报告'),
+  'Acheter 1 rapport · {p}':
+      Tr('شراء تقرير واحد · {p}', 'Buy 1 report · {p}', '购买1份报告 · {p}'),
+  'Acheter {n} rapports · {p}':
+      Tr('شراء {n} تقارير · {p}', 'Buy {n} reports · {p}', '购买{n}份报告 · {p}'),
+  'Choisis ton moyen de paiement':
+      Tr('اختر وسيلة الدفع', 'Choose your payment method', '选择支付方式'),
+  '1 rapport': Tr('تقرير واحد', '1 report', '1份报告'),
+  '{n} rapports': Tr('{n} تقارير', '{n} reports', '{n}份报告'),
+  'Carte Edahabia (Algérie Poste)': Tr('بطاقة الذهبية (بريد الجزائر)',
+      'Edahabia card (Algérie Poste)', 'Edahabia卡（阿尔及利亚邮政）'),
+  'Carte CIB': Tr('بطاقة CIB', 'CIB card', 'CIB银行卡'),
+  'Paiement sécurisé par Chargily Pay': Tr('دفع آمن عبر Chargily Pay',
+      'Secure payment by Chargily Pay', '由Chargily Pay提供安全支付'),
+  'Paiement réussi ! {n} rapport(s) ajouté(s) à ton compte.': Tr(
+      'تم الدفع بنجاح! أُضيف {n} تقرير إلى حسابك.',
+      'Payment successful! {n} report(s) added to your account.',
+      '支付成功！已向你的账户添加{n}份报告。'),
+  "Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.":
+      Tr(
+          'لم يتم تأكيد الدفع بعد. أعد المحاولة بعد لحظات.',
+          'The payment is not confirmed yet. Try again in a moment.',
+          '付款尚未确认，请稍后再试。'),
+  'Le paiement a échoué ou a été annulé.': Tr('فشل الدفع أو تم إلغاؤه.',
+      'The payment failed or was cancelled.', '支付失败或已取消。'),
+  'Paiement indisponible : clé Chargily non configurée.': Tr(
+      'الدفع غير متاح: مفتاح Chargily غير مُعدّ.',
+      'Payment unavailable: Chargily key not configured.',
+      '支付不可用：未配置Chargily密钥。'),
+
+  // Aperçu
+  'Aperçu du véhicule': Tr('نظرة على السيارة', 'Vehicle overview', '车辆概览'),
+  'Impossible de décoder ce VIN': Tr(
+      'تعذر فك رقم VIN هذا', 'Unable to decode this VIN', '无法解析此VIN码'),
+  'Véhicule': Tr('سيارة', 'Vehicle', '车辆'),
+  'Ce que contient le rapport complet': Tr('محتوى التقرير الكامل',
+      'What the full report includes', '完整报告包含'),
+  'Photos': Tr('الصور', 'Photos', '照片'),
+  'Historique du kilométrage':
+      Tr('تاريخ الكيلومترات', 'Mileage history', '里程历史'),
+  'Dommages et sinistres':
+      Tr('الأضرار والحوادث', 'Damage and accidents', '损伤与事故'),
+  'Vérification de vol': Tr('التحقق من السرقة', 'Theft check', '盗抢查询'),
+  'Rappels constructeur':
+      Tr('استدعاءات الصانع', 'Manufacturer recalls', '厂家召回'),
+  'Chronologie': Tr('التسلسل الزمني', 'Timeline', '时间线'),
+  'Spécifications complètes':
+      Tr('المواصفات الكاملة', 'Full specifications', '完整配置'),
+  'Rapport PDF téléchargeable':
+      Tr('تقرير PDF قابل للتحميل', 'Downloadable PDF report', '可下载PDF报告'),
+  'Ouvrir le rapport': Tr('فتح التقرير', 'Open the report', '打开报告'),
+  'Obtenir le rapport (1 crédit)': Tr('الحصول على التقرير (رصيد واحد)',
+      'Get the report (1 credit)', '获取报告（1次额度）'),
+  'Acheter le rapport complet':
+      Tr('شراء التقرير الكامل', 'Buy the full report', '购买完整报告'),
+  'Recherche dans les bases de données…': Tr(
+      'جارٍ البحث في قواعد البيانات…', 'Searching the databases…', '正在查询数据库…'),
+
+  // Rapport
+  'Rapport': Tr('التقرير', 'Report', '报告'),
+  'Échantillon de rapport': Tr('نموذج تقرير', 'Sample report', '示例报告'),
+  'Aperçu': Tr('نظرة عامة', 'Overview', '概览'),
+  'Kilométrage': Tr('الكيلومترات', 'Mileage', '里程'),
+  'Dommage': Tr('الأضرار', 'Damage', '损伤'),
+  'Vol': Tr('السرقة', 'Theft', '盗抢'),
+  'Rappels': Tr('الاستدعاءات', 'Recalls', '召回'),
+  'Spécifications': Tr('المواصفات', 'Specifications', '配置参数'),
+  "Ceci est un rapport d'exemple":
+      Tr('هذا نموذج تقرير', 'This is a sample report', '这是示例报告'),
+  'Les données servent de démonstration. Un vrai rapport utilise les bases de données en ligne pour le VIN saisi.':
+      Tr(
+          'البيانات للعرض فقط. التقرير الحقيقي يستعمل قواعد البيانات على الإنترنت لرقم VIN المُدخل.',
+          'The data is for demonstration. A real report uses the online databases for the VIN entered.',
+          '数据仅用于演示。真实报告会根据输入的VIN码查询在线数据库。'),
+  'Généré le {d}': Tr('أُنشئ في {d}', 'Generated on {d}', '生成于 {d}'),
+  'Télécharger le PDF': Tr('تحميل PDF', 'Download PDF', '下载PDF'),
+  'Résumé du rapport': Tr('ملخص التقرير', 'Report summary', '报告摘要'),
+  'Aucun problème détecté':
+      Tr('لم يتم رصد أي مشكلة', 'No issues found', '未发现问题'),
+  'Attention': Tr('تنبيه', 'Warning', '注意'),
+  'Aucune donnée trouvée':
+      Tr('لم يتم العثور على بيانات', 'No data found', '未找到数据'),
+  'Aucun relevé kilométrique trouvé.': Tr('لم يتم العثور على أي قراءة للعداد.',
+      'No mileage records found.', '未找到里程记录。'),
+  'Possible fraude au kilométrage détectée.': Tr(
+      'احتمال تزوير في عداد الكيلومترات.',
+      'Possible mileage fraud detected.',
+      '检测到可能的里程造假。'),
+  '{n} relevés, dernier : {km}.': Tr('{n} قراءات، الأخيرة: {km}.',
+      '{n} records, latest: {km}.', '{n}条记录，最新：{km}。'),
+  'Nous avons trouvé {n} entrée(s) pour ce véhicule.': Tr(
+      'وجدنا {n} سجل(ات) لهذه السيارة.',
+      'We found {n} record(s) for this vehicle.',
+      '我们找到该车辆的{n}条记录。'),
+  'Aucun dommage enregistré dans les bases consultées.': Tr(
+      'لا توجد أضرار مسجلة في القواعد التي تم فحصها.',
+      'No damage recorded in the databases checked.',
+      '所查数据库中没有损伤记录。'),
+  'Contrôle de vol indisponible.': Tr(
+      'التحقق من السرقة غير متاح.', 'Theft check unavailable.', '盗抢查询不可用。'),
+  'Ce véhicule est signalé volé !': Tr('هذه السيارة مُبلغ عنها كمسروقة!',
+      'This vehicle is reported stolen!', '该车辆已被报告被盗！'),
+  'Aucune trace de vol trouvée.':
+      Tr('لا يوجد أثر للسرقة.', 'No trace of theft found.', '未发现盗抢记录。'),
+  'Aucun rappel constructeur trouvé.': Tr('لا توجد استدعاءات من الصانع.',
+      'No manufacturer recall found.', '未发现厂家召回。'),
+  '{n} rappel(s) de sécurité.': Tr('{n} استدعاء(ات) سلامة.',
+      '{n} safety recall(s).', '{n}项安全召回。'),
+  'Aucune photo trouvée pour ce véhicule.': Tr('لا توجد صور لهذه السيارة.',
+      'No photos found for this vehicle.', '未找到该车辆的照片。'),
+  'Photos du modèle, à titre indicatif.': Tr('صور الطراز، للإشارة فقط.',
+      'Photos of the model, for reference only.', '车型照片，仅供参考。'),
+  'Le compteur augmente normalement entre les relevés.': Tr(
+      'العداد يرتفع بشكل طبيعي بين القراءات.',
+      'The odometer increases normally between records.',
+      '各次记录之间里程正常增长。'),
+  'Ce véhicule pourrait avoir un kilométrage falsifié !': Tr(
+      'قد يكون عداد هذه السيارة مزورًا!',
+      'This vehicle may have a tampered odometer!',
+      '该车辆里程可能被篡改！'),
+  'Dommage #{n}': Tr('ضرر رقم {n}', 'Damage #{n}', '损伤 #{n}'),
+  "Nous n'avons trouvé aucune indication démontrant que le véhicule ait été volé.":
+      Tr(
+          'لم نجد أي مؤشر يدل على أن السيارة مسروقة.',
+          'We found no indication that the vehicle has been stolen.',
+          '我们没有发现该车辆被盗的任何迹象。'),
+  'Bases de données policières consultées dans {n} pays :': Tr(
+      'قواعد بيانات الشرطة التي تم فحصها في {n} دول:',
+      'Police databases checked in {n} countries:',
+      '已查询{n}个国家的警方数据库：'),
+  'Rappel constructeur': Tr('استدعاء الصانع', 'Manufacturer recall', '厂家召回'),
+  '{n} enregistrements trouvés':
+      Tr('تم العثور على {n} سجلات', '{n} records found', '找到{n}条记录'),
+  'Aucun événement trouvé.':
+      Tr('لم يتم العثور على أي حدث.', 'No events found.', '未找到事件。'),
+  'Relevé kilométrique':
+      Tr('قراءة العداد', 'Mileage record', '里程记录'),
+  'Recul du compteur':
+      Tr('تراجع العداد', 'Odometer rollback', '里程回调'),
+  'Dommage signalé': Tr('ضرر مُبلغ عنه', 'Reported damage', '已报告损伤'),
+  'Résumé': Tr('ملخص', 'Summary', '摘要'),
+  'Vérifie que les spécifications du véhicule correspondent à ce que t’a indiqué le vendeur.':
+      Tr(
+          'تأكد أن مواصفات السيارة تطابق ما أخبرك به البائع.',
+          'Check that the vehicle specifications match what the seller told you.',
+          '请核实车辆配置是否与卖家所述一致。'),
+  'Marque': Tr('العلامة', 'Make', '品牌'),
+  'Modèle': Tr('الطراز', 'Model', '车型'),
+  'Année du modèle': Tr('سنة الطراز', 'Model year', '年款'),
+  'Version': Tr('النسخة', 'Trim', '版本'),
+  'Constructeur': Tr('الصانع', 'Manufacturer', '制造商'),
+  "Pays d'assemblage": Tr('بلد التجميع', 'Assembly country', '组装国家'),
+  'Performance et efficacité':
+      Tr('الأداء والكفاءة', 'Performance and efficiency', '性能与效率'),
+  'Type de carburant': Tr('نوع الوقود', 'Fuel type', '燃料类型'),
+  'Type de transmission': Tr('نوع ناقل الحركة', 'Transmission', '变速箱'),
+  'Type de conduite': Tr('نوع الدفع', 'Drive type', '驱动方式'),
+  'Cylindrée': Tr('سعة المحرك', 'Displacement', '排量'),
+  'Puissance': Tr('القوة', 'Power', '功率'),
+  'Nombre de cylindres': Tr('عدد الأسطوانات', 'Cylinders', '气缸数'),
+  'Code du moteur': Tr('رمز المحرك', 'Engine code', '发动机代码'),
+  'Carrosserie et dimensions':
+      Tr('الهيكل والأبعاد', 'Body and dimensions', '车身与尺寸'),
+  'Type de carrosserie': Tr('نوع الهيكل', 'Body type', '车身类型'),
+  'Type de véhicule': Tr('نوع السيارة', 'Vehicle type', '车辆类型'),
+  'Nombre de portes': Tr('عدد الأبواب', 'Doors', '车门数'),
+  'Sources de données': Tr('مصادر البيانات', 'Data sources', '数据来源'),
+  "Les informations proviennent de diverses sources légales et ne sont pas fiables à 100 %. Elles t'aident à prendre une décision éclairée. En cas d'erreur, contacte le support CarAudit365.":
+      Tr(
+          'المعلومات مأخوذة من مصادر قانونية متعددة وليست موثوقة بنسبة 100٪. هدفها مساعدتك على اتخاذ قرار مدروس. في حال وجود خطأ، اتصل بدعم CarAudit365.',
+          'The information comes from various legal sources and is not 100% reliable. It helps you make an informed decision. If you spot an error, contact CarAudit365 support.',
+          '信息来自多个合法来源，并非100%准确，旨在帮助你做出明智的决定。如有错误，请联系CarAudit365客服。'),
+
+  // Onglet Rapports
+  "Tu n'as plus de rapports. Recharge ton compte en choisissant une de nos offres.":
+      Tr(
+          'لم يعد لديك تقارير. اشحن حسابك باختيار أحد عروضنا.',
+          'You have no reports left. Top up your account by choosing one of our offers.',
+          '你的报告额度已用完。请选择一个套餐充值。'),
+  'Rapports générés': Tr('التقارير المُنشأة', 'Generated reports', '已生成的报告'),
+  "Vous n'avez pas encore de rapports":
+      Tr('ليس لديك تقارير بعد', "You don't have any reports yet", '你还没有报告'),
+  'Commencez par obtenir votre premier rapport de véhicule : il apparaîtra ici une fois prêt.':
+      Tr(
+          'ابدأ بالحصول على أول تقرير لسيارة: سيظهر هنا عندما يصبح جاهزًا.',
+          'Start by getting your first vehicle report: it will appear here once ready.',
+          '先获取你的第一份车辆报告，生成后会显示在这里。'),
+  'Obtenir le rapport': Tr('الحصول على التقرير', 'Get the report', '获取报告'),
+  'Voir un rapport type':
+      Tr('عرض تقرير نموذجي', 'View a sample report', '查看示例报告'),
+
+  // Compte
+  'Facturation': Tr('الفواتير', 'Billing', '账单'),
+  "Historique d'utilisation": Tr('سجل الاستعمال', 'Usage history', '使用记录'),
+  'Apparence': Tr('المظهر', 'Appearance', '外观'),
+  'Système': Tr('النظام', 'System', '跟随系统'),
+  'Clair': Tr('فاتح', 'Light', '浅色'),
+  'Sombre': Tr('داكن', 'Dark', '深色'),
+  'Langue': Tr('اللغة', 'Language', '语言'),
+  'Langue du téléphone': Tr('لغة الهاتف', 'Phone language', '手机语言'),
+  'Aide': Tr('المساعدة', 'Help', '帮助'),
+  'Contacte-nous': Tr('اتصل بنا', 'Contact us', '联系我们'),
+  'Juridique': Tr('قانوني', 'Legal', '法律信息'),
+  "Conditions d'utilisation": Tr('شروط الاستخدام', 'Terms of use', '使用条款'),
+  'Politique de confidentialité':
+      Tr('سياسة الخصوصية', 'Privacy policy', '隐私政策'),
+  'Déconnexion': Tr('تسجيل الخروج', 'Log out', '退出登录'),
+  "Tu n'as pas encore de factures":
+      Tr('ليس لديك فواتير بعد', "You don't have any invoices yet", '你还没有账单'),
+  'Une fois ton premier achat effectué, les informations de ta facture apparaîtront ici.':
+      Tr(
+          'بعد أول عملية شراء، ستظهر معلومات فاتورتك هنا.',
+          'Once you make your first purchase, your invoice details will appear here.',
+          '完成首次购买后，账单信息将显示在这里。'),
+  'Chaque rapport obtenu avec un crédit apparaîtra ici.': Tr(
+      'كل تقرير تحصل عليه برصيد سيظهر هنا.',
+      'Every report obtained with a credit will appear here.',
+      '每份使用额度获取的报告都会显示在这里。'),
+
+  // Contact
+  'Votre email': Tr('بريدك الإلكتروني', 'Your email', '你的邮箱'),
+  'Sujet': Tr('الموضوع', 'Subject', '主题'),
+  "Je n'ai pas reçu le rapport":
+      Tr('لم أستلم التقرير', "I didn't receive the report", '我没有收到报告'),
+  "J'ai besoin d'une facture": Tr('أحتاج فاتورة', 'I need an invoice', '我需要发票'),
+  'Coopération commerciale':
+      Tr('تعاون تجاري', 'Business cooperation', '商务合作'),
+  'Réclamation': Tr('شكوى', 'Complaint', '投诉'),
+  'Autre': Tr('أخرى', 'Other', '其他'),
+  'Numéro VIN de la voiture que vous avez vérifiée': Tr(
+      'رقم VIN للسيارة التي فحصتها',
+      'VIN of the car you checked',
+      '你查询过的车辆VIN码'),
+  'Votre message': Tr('رسالتك', 'Your message', '你的留言'),
+  'Continuer': Tr('متابعة', 'Continue', '继续'),
+  'Message prêt': Tr('الرسالة جاهزة', 'Message ready', '留言已准备好'),
+  'Ton message a été copié. Colle-le dans un email à {mail}.': Tr(
+      'تم نسخ رسالتك. الصقها في بريد إلكتروني إلى {mail}.',
+      'Your message has been copied. Paste it into an email to {mail}.',
+      '你的留言已复制，请粘贴到发送给 {mail} 的邮件中。'),
+};

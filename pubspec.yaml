@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
 
   cupertino_icons: ^1.0.6
@@ -23,11 +25,14 @@ dependencies:
   image_picker: ^1.0.5
   coupon_uikit: ^0.2.1
   dotted_line: ^3.2.2
-  intl: ^0.20.2
+  intl: ^0.19.0
   # Versions figées : compatibles avec Gradle 8.2 / AGP 8.2 du projet.
   # (webview_flutter_android >= 4.3 exige AGP 8.9+ et casse le build.)
   webview_flutter: 4.10.0
   webview_flutter_android: 4.2.0
+  # Rapport PDF (génération + partage / enregistrement)
+  pdf: 3.11.3
+  printing: 5.14.2
 
 dev_dependencies:
   flutter_test:
@@ -55,3 +60,10 @@ flutter:
     - assets/partner_samples/
     - assets/nissan_accidents/
     - assets/car_icons/
+
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700

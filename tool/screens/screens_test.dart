@@ -1,0 +1,142 @@
+// Captures d'écran pour relecture (hors CI) :
+//   flutter test tool/screens/screens_test.dart --update-goldens
+import 'dart:io';
+
+import 'package:caraudit/constants/app_theme.dart';
+import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/report/account_store.dart';
+import 'package:caraudit/report/report_providers.dart';
+import 'package:caraudit/report/sample_report.dart';
+import 'package:caraudit/ui/account/account_screen.dart';
+import 'package:caraudit/ui/check/check_screen.dart';
+import 'package:caraudit/ui/check/vehicle_preview_screen.dart';
+import 'package:caraudit/ui/main/main_screen.dart';
+import 'package:caraudit/ui/payment/offers_screen.dart';
+import 'package:caraudit/ui/report/report_screen.dart';
+import 'package:caraudit/ui/reports/reports_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Acc extends AccountNotifier {
+  _Acc(AccountState s) : super(autoLoad: false) {
+    state = s;
+  }
+}
+
+Future<void> _loadFonts() async {
+  Future<void> fam(String name, List<String> files) async {
+    final l = FontLoader(name);
+    for (final f in files) {
+      l.addFont(Future.value(ByteData.sublistView(File(f).readAsBytesSync())));
+    }
+    await l.load();
+  }
+
+  await fam('Roboto',
+      ['assets/fonts/Roboto-Regular.ttf', 'assets/fonts/Roboto-Bold.ttf']);
+  final mi = '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}'
+      '/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  await fam('MaterialIcons', [mi]);
+  await fam('ArFallback', [
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+  ]);
+  await fam('ZhFallback', ['/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc']);
+}
+
+Future<void> shot(WidgetTester tester, String name, Widget home,
+    {ThemeMode mode = ThemeMode.light,
+    AppLang lang = AppLang.fr,
+    AccountState? account,
+    double scroll = 0}) async {
+  tester.view.physicalSize = const Size(1080, 2280);
+  tester.view.devicePixelRatio = 2.75;
+  final acc = (account ?? const AccountState(loaded: true))
+      .copyWith(themeMode: mode, lang: lang);
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      accountProvider.overrideWith((ref) => _Acc(acc)),
+      vinPreviewProvider.overrideWith(
+          (ref, vin) async => sampleReport().decode),
+    ],
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: _fb(CaTheme.light()),
+      darkTheme: _fb(CaTheme.dark()),
+      themeMode: mode,
+      locale: lang.locale,
+      supportedLocales: kSupportedLocales,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: home,
+    ),
+  ));
+  await tester.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      final w = e.widget as Image;
+      await precacheImage(w.image, e);
+    }
+  });
+  await tester.pumpAndSettle();
+  if (scroll != 0) {
+    final rs = find.byKey(const Key('report-scroll'));
+    for (var left = scroll; left > 0; left -= 600) {
+      await tester.drag(rs.evaluate().isEmpty ? find.byType(Scrollable).first : rs,
+          Offset(0, -(left > 600 ? 600.0 : left)));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await tester.pumpAndSettle();
+  }
+  await expectLater(
+      find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
+}
+
+ThemeData _fb(ThemeData t) => t.copyWith(
+    textTheme: t.textTheme
+        .apply(fontFamilyFallback: const ['ArFallback', 'ZhFallback']));
+
+void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await _loadFonts();
+  });
+
+  final withReports = AccountState(
+      loaded: true, credits: 1, reports: [sampleReport()]);
+
+  testWidgets('01 verifie', (t) => shot(t, '01_verifie_une_auto', const MainScreen()));
+  testWidgets('02 offres', (t) => shot(t, '02_offres', const OffersScreen()));
+  testWidgets('03 apercu',
+      (t) => shot(t, '03_apercu_vin', const VehiclePreviewScreen(vin: 'JN1BAAB10Z0012345')));
+  testWidgets('04 rapport', (t) => shot(t, '04_rapport_haut', ReportScreen(report: sampleReport())));
+  testWidgets('05 rapport resume',
+      (t) => shot(t, '05_rapport_resume', ReportScreen(report: sampleReport()), scroll: 1500));
+  testWidgets('06 rapport km',
+      (t) => shot(t, '06_rapport_kilometrage', ReportScreen(report: sampleReport()), scroll: 3500));
+  testWidgets('07 rapport dommage',
+      (t) => shot(t, '07_rapport_dommage', ReportScreen(report: sampleReport()), scroll: 5200));
+  testWidgets('08 rapport chrono',
+      (t) => shot(t, '08_rapport_chronologie', ReportScreen(report: sampleReport()), scroll: 7200));
+  testWidgets('09 rapports', (t) => shot(t, '09_rapports', const ReportsScreen(), account: withReports));
+  testWidgets('10 compte', (t) => shot(t, '10_compte', const AccountScreen(), account: withReports));
+  testWidgets('11 sombre', (t) => shot(t, '11_sombre_verifie', const CheckScreen(), mode: ThemeMode.dark));
+  testWidgets('13 arabe', (t) => shot(t, '13_arabe_verifie', const MainScreen(), lang: AppLang.ar));
+  testWidgets('14 arabe offres', (t) => shot(t, '14_arabe_offres', const OffersScreen(), lang: AppLang.ar));
+  testWidgets('15 chinois', (t) => shot(t, '15_chinois_rapport', ReportScreen(report: sampleReport()), lang: AppLang.zh, scroll: 1500));
+  testWidgets('16 anglais', (t) => shot(t, '16_anglais_compte', const AccountScreen(), lang: AppLang.en, account: withReports));
+  testWidgets('12 sombre rapport',
+      (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
+}

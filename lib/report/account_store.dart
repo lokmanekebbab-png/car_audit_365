@@ -1,0 +1,180 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../l10n/l10n.dart';
+import 'car_report.dart';
+
+/// Paiement Chargily enregistré (affiché dans Facturation).
+class Invoice {
+  final String id;
+  final DateTime date;
+  final int amount;
+  final int reports;
+  final String method;
+
+  const Invoice({
+    required this.id,
+    required this.date,
+    required this.amount,
+    required this.reports,
+    required this.method,
+  });
+
+  factory Invoice.fromJson(Map<String, dynamic> j) => Invoice(
+        id: j['id'] as String,
+        date: DateTime.parse(j['date'] as String),
+        amount: (j['amount'] as num).toInt(),
+        reports: (j['reports'] as num).toInt(),
+        method: j['method'] as String,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date.toIso8601String(),
+        'amount': amount,
+        'reports': reports,
+        'method': method,
+      };
+}
+
+class AccountState {
+  final int credits;
+  final List<CarReport> reports;
+  final List<Invoice> invoices;
+  final ThemeMode themeMode;
+
+  /// null : langue du téléphone (français si non prise en charge).
+  final AppLang? lang;
+  final bool loaded;
+
+  const AccountState({
+    this.credits = 0,
+    this.reports = const [],
+    this.invoices = const [],
+    this.themeMode = ThemeMode.system,
+    this.lang,
+    this.loaded = false,
+  });
+
+  AccountState copyWith({
+    int? credits,
+    List<CarReport>? reports,
+    List<Invoice>? invoices,
+    ThemeMode? themeMode,
+    AppLang? lang,
+    bool clearLang = false,
+    bool? loaded,
+  }) =>
+      AccountState(
+        credits: credits ?? this.credits,
+        reports: reports ?? this.reports,
+        invoices: invoices ?? this.invoices,
+        themeMode: themeMode ?? this.themeMode,
+        lang: clearLang ? null : (lang ?? this.lang),
+        loaded: loaded ?? this.loaded,
+      );
+
+  CarReport? reportFor(String vin) {
+    for (final r in reports) {
+      if (r.vin == vin) return r;
+    }
+    return null;
+  }
+}
+
+/// Crédits de rapports, rapports achetés, factures et thème, gardés sur
+/// le téléphone.
+class AccountNotifier extends StateNotifier<AccountState> {
+  static const _kCredits = 'acc_credits';
+  static const _kReports = 'acc_reports';
+  static const _kInvoices = 'acc_invoices';
+  static const _kTheme = 'acc_theme';
+  static const _kLang = 'acc_lang';
+
+  AccountNotifier({bool autoLoad = true}) : super(const AccountState()) {
+    if (autoLoad) load();
+  }
+
+  Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) f) {
+      final raw = p.getString(key);
+      if (raw == null) return [];
+      try {
+        return (jsonDecode(raw) as List)
+            .map((e) => f(Map<String, dynamic>.from(e as Map)))
+            .toList();
+      } catch (_) {
+        return [];
+      }
+    }
+
+    state = AccountState(
+      credits: p.getInt(_kCredits) ?? 0,
+      reports: list(_kReports, CarReport.fromJson),
+      invoices: list(_kInvoices, Invoice.fromJson),
+      themeMode: ThemeMode.values.firstWhere(
+          (m) => m.name == p.getString(_kTheme),
+          orElse: () => ThemeMode.system),
+      lang: AppLang.values
+          .where((l) => l.name == p.getString(_kLang))
+          .firstOrNull,
+      loaded: true,
+    );
+  }
+
+  Future<void> _save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setInt(_kCredits, state.credits);
+    await p.setString(_kReports,
+        jsonEncode(state.reports.map((r) => r.toJson()).toList()));
+    await p.setString(_kInvoices,
+        jsonEncode(state.invoices.map((i) => i.toJson()).toList()));
+    await p.setString(_kTheme, state.themeMode.name);
+    if (state.lang == null) {
+      await p.remove(_kLang);
+    } else {
+      await p.setString(_kLang, state.lang!.name);
+    }
+  }
+
+  /// Paiement confirmé par Chargily : ajoute les crédits et la facture.
+  /// Un même paiement n'est jamais compté deux fois.
+  Future<void> addPurchase(Invoice invoice) async {
+    if (state.invoices.any((i) => i.id == invoice.id)) return;
+    state = state.copyWith(
+      credits: state.credits + invoice.reports,
+      invoices: [invoice, ...state.invoices],
+    );
+    await _save();
+  }
+
+  /// Utilise un crédit et garde le rapport. Renvoie false sans crédit.
+  Future<bool> unlockReport(CarReport report) async {
+    final existing = state.reportFor(report.vin);
+    if (existing == null && state.credits <= 0) return false;
+    final others = state.reports.where((r) => r.vin != report.vin).toList();
+    state = state.copyWith(
+      credits: existing == null ? state.credits - 1 : state.credits,
+      reports: [report, ...others],
+    );
+    await _save();
+    return true;
+  }
+
+  Future<void> setLang(AppLang? lang) async {
+    state = state.copyWith(lang: lang, clearLang: lang == null);
+    await _save();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    state = state.copyWith(themeMode: mode);
+    await _save();
+  }
+}
+
+final accountProvider =
+    StateNotifierProvider<AccountNotifier, AccountState>((ref) => AccountNotifier());
