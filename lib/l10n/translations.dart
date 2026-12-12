@@ -453,4 +453,13 @@ const Map<String, Tr> kTranslations = {
       Tr('نوع البلاغ', 'Report type', '报告类型'),
   'Véhicule signalé volé':
       Tr('مركبة مُبلّغ عنها كمسروقة', 'Vehicle reported stolen', '车辆已被报失窃'),
+  // Pages juridiques
+  "Conditions générales d'utilisation": Tr('الشروط العامة للاستخدام',
+      'General Terms of Use', '通用使用条款'),
+  'Politique de cookies': Tr('سياسة ملفات تعريف الارتباط', 'Cookie Policy', 'Cookie政策'),
+  'Cookies': Tr('ملفات تعريف الارتباط', 'Cookies', 'Cookies'),
+  'Ce document juridique est disponible en français.': Tr(
+      'هذه الوثيقة القانونية متوفرة باللغة الفرنسية.',
+      'This legal document is available in French.',
+      '本法律文件提供法语版本。'),
 };

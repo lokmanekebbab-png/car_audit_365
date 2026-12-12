@@ -6,6 +6,7 @@ import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/ui/account/contact_screen.dart';
 import 'package:caraudit/ui/account/legal_screen.dart';
+import 'package:caraudit/ui/account/legal_texts.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
@@ -120,10 +121,14 @@ class AccountScreen extends ConsumerWidget {
             tile(null, 'Contacte-nous', onTap: () => push(const ContactScreen())),
           ]),
           group(label: 'Juridique', children: [
-            tile(null, "Conditions d'utilisation",
-                onTap: () => push(const LegalScreen(terms: true))),
             tile(null, 'Politique de confidentialité',
-                onTap: () => push(const LegalScreen(terms: false))),
+                onTap: () =>
+                    push(const LegalScreen(kind: LegalDocKind.privacy))),
+            tile(null, "Conditions générales d'utilisation",
+                onTap: () => push(const LegalScreen(kind: LegalDocKind.terms))),
+            tile(null, 'Cookies',
+                onTap: () =>
+                    push(const LegalScreen(kind: LegalDocKind.cookies))),
           ]),
           group(children: [
             tile(null, 'Déconnexion', onTap: () async {

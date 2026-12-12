@@ -14,6 +14,8 @@ import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:caraudit/report/report_providers.dart';
 import 'package:caraudit/report/sample_report.dart';
 import 'package:caraudit/ui/account/account_screen.dart';
+import 'package:caraudit/ui/account/legal_screen.dart';
+import 'package:caraudit/ui/account/legal_texts.dart';
 import 'package:caraudit/ui/check/check_screen.dart';
 import 'package:caraudit/ui/check/vehicle_preview_screen.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
@@ -202,6 +204,10 @@ void main() {
   testWidgets('23 compte securite', (t) => shot(t, '23_compte_securite', const AccountScreen(), account: withReports, scroll: 200));
   testWidgets('24 arabe signalement', (t) => shot(t, '24_arabe_signalement',
       IncidentScreen(initialType: IncidentType.accident, debugLocation: fix), lang: AppLang.ar));
+  testWidgets('25 confidentialite', (t) => shot(t, '25_politique_confidentialite', const LegalScreen(kind: LegalDocKind.privacy)));
+  testWidgets('26 cgu', (t) => shot(t, '26_conditions_utilisation', const LegalScreen(kind: LegalDocKind.terms)));
+  testWidgets('27 cookies', (t) => shot(t, '27_cookies', const LegalScreen(kind: LegalDocKind.cookies)));
+  testWidgets('28 compte juridique', (t) => shot(t, '28_compte_juridique', const AccountScreen(), account: withReports, scroll: 900));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }
