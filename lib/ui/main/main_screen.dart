@@ -4,7 +4,6 @@ import 'package:caraudit/constants/colors.dart';
 import 'package:caraudit/helpers/sheeter.dart';
 import 'package:caraudit/ui/main/home_screen.dart';
 import 'package:caraudit/ui/payment/plans_screen.dart';
-import 'package:caraudit/ui/payment/payment_methods_screen.dart';
 import 'package:caraudit/ui/search/search_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,7 +41,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
           top: false,
-          child: _currentIndex == 0 ? const HomeScreen() : const PaymentMethodsScreen()),
+          child: _currentIndex == 0 ? const HomeScreen() : const PlansScreen()),
       bottomNavigationBar: CustomNavBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),

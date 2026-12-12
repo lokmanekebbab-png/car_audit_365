@@ -93,7 +93,7 @@ class SubscriptionCoupon extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 16.0),
       child: InkWell(
         onTap: () =>
-            AppNavigator.fadeInPush(context, const PaymentMethodsScreen()),
+            AppNavigator.fadeInPush(context, PaymentMethodsScreen(plan: plan)),
         child: CouponCard(
           height: 120,
           backgroundColor: Colors.white,

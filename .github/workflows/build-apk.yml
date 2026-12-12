@@ -8,7 +8,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, master, mise-a-jour-api-vehicules, api-vehicules-nextitstep, historique-reel-vin]
+    branches: [main, master, mise-a-jour-api-vehicules, api-vehicules-nextitstep, historique-reel-vin, paiement-chargily]
 
 jobs:
   build:
@@ -34,7 +34,7 @@ jobs:
       - run: flutter pub get
 
       - name: Tests des API véhicules
-        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart test/vehicle_history_test.dart
+        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart test/vehicle_history_test.dart test/chargily_service_test.dart
 
       # Clé API Ninjas facultative : Settings > Secrets and variables > Actions
       # > New repository secret, nom API_NINJAS_KEY. Sans secret, l'app
@@ -43,6 +43,8 @@ jobs:
       # Secrets facultatifs AUTO_DEV_KEY (auto.dev), CARSXE_KEY (CarsXE),
       # SINOAUTO_KEY (SinoAuto360) et VEHICLEAPI_KEY (vehicleapi.dev).
       # Sans secret, la source correspondante est simplement ignorée.
+      # Paiement Chargily Pay : secret CHARGILY_SECRET_KEY (test_sk_… ou
+      # live_sk_…). Sans secret, le paiement CIB/Edahabia affiche un message.
       - name: Build APK
         run: >
           flutter build apk --release
@@ -53,6 +55,7 @@ jobs:
           --dart-define=SINOAUTO_KEY=${{ secrets.SINOAUTO_KEY }}
           --dart-define=VEHICLEAPI_KEY=${{ secrets.VEHICLEAPI_KEY }}
           --dart-define=CARDOG_KEY=${{ secrets.CARDOG_KEY }}
+          --dart-define=CHARGILY_SECRET_KEY=${{ secrets.CHARGILY_SECRET_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:
