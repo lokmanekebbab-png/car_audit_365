@@ -60,7 +60,16 @@ class VehicleModelName {
 }
 
 /// Origine d'une information décodée.
-enum DataSource { nhtsaVpic, apiNinjas, localWmi, carApiDev, autoDev, carsXe, sinoAuto, cardog }
+enum DataSource {
+  nhtsaVpic,
+  apiNinjas,
+  localWmi,
+  carApiDev,
+  autoDev,
+  carsXe,
+  sinoAuto,
+  cardog
+}
 
 /// Résultat du décodage d'un numéro VIN.
 class VinDecodeResult {

@@ -27,7 +27,10 @@ Future<bool> payOfferWithChargily(
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('${c.tr(offer.reports == 1 ? '1 rapport' : '{n} rapports', {'n': offer.reports})} · ${formatDa(offer.totalPrice)}',
+            Text(
+                '${c.tr(offer.reports == 1 ? '1 rapport' : '{n} rapports', {
+                      'n': offer.reports
+                    })} · ${formatDa(offer.totalPrice)}',
                 style: TextStyle(color: c.muted)),
             const SizedBox(height: 16),
             _MethodTile(
@@ -94,15 +97,19 @@ Future<bool> payOfferWithChargily(
             method: method.apiValue,
           ));
       if (!context.mounted) return true;
-      await _result(context, true,
-          context.tr('Paiement réussi ! {n} rapport(s) ajouté(s) à ton compte.', {'n': offer.reports}));
+      await _result(
+          context,
+          true,
+          context.tr('Paiement réussi ! {n} rapport(s) ajouté(s) à ton compte.',
+              {'n': offer.reports}));
       return true;
     }
     await _result(
         context,
         false,
         status == ChargilyStatus.pending || status == ChargilyStatus.processing
-            ? context.tr("Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
+            ? context.tr(
+                "Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
             : context.tr('Le paiement a échoué ou a été annulé.'));
   } on ChargilyException catch (e) {
     if (nav.canPop()) nav.pop();
@@ -111,7 +118,8 @@ Future<bool> payOfferWithChargily(
           context,
           false,
           e.statusCode == null && e.message.contains('clé')
-              ? context.tr('Paiement indisponible : clé Chargily non configurée.')
+              ? context
+                  .tr('Paiement indisponible : clé Chargily non configurée.')
               : e.message);
     }
   }
@@ -126,8 +134,8 @@ String _locale(BuildContext context) => switch (context.lang) {
 
 /// Paiement via le serveur CarAudit365 : prix, vérification Chargily et
 /// crédits sont gérés côté serveur, sur le compte Google de l'utilisateur.
-Future<bool> _payWithServer(BuildContext context, WidgetRef ref,
-    CreditsApi api, ReportOffer offer, ChargilyPaymentMethod method) async {
+Future<bool> _payWithServer(BuildContext context, WidgetRef ref, CreditsApi api,
+    ReportOffer offer, ChargilyPaymentMethod method) async {
   if (ref.read(authServiceProvider).currentUser == null) {
     final go = await showDialog<bool>(
       context: context,
@@ -163,7 +171,9 @@ Future<bool> _payWithServer(BuildContext context, WidgetRef ref,
   wait();
   try {
     final co = await api.checkout(
-        reports: offer.reports, method: method.apiValue, locale: _locale(context));
+        reports: offer.reports,
+        method: method.apiValue,
+        locale: _locale(context));
     nav.pop();
     await nav.push(MaterialPageRoute(
         builder: (_) => ChargilyCheckoutScreen(checkoutUrl: co.url)));
@@ -171,7 +181,12 @@ Future<bool> _payWithServer(BuildContext context, WidgetRef ref,
     wait();
     // Le serveur relit l'état réel chez Chargily et ajoute les crédits.
     var pay = await api.verify(co.id);
-    for (var i = 0; i < 3 && !pay.paid && pay.status != 'failed' && pay.status != 'canceled'; i++) {
+    for (var i = 0;
+        i < 3 &&
+            !pay.paid &&
+            pay.status != 'failed' &&
+            pay.status != 'canceled';
+        i++) {
       await Future<void>.delayed(const Duration(seconds: 2));
       pay = await api.verify(co.id);
     }
@@ -188,26 +203,34 @@ Future<bool> _payWithServer(BuildContext context, WidgetRef ref,
           ),
           pay.credits);
       if (!context.mounted) return true;
-      await _result(context, true,
-          context.tr('Paiement réussi ! {n} rapport(s) ajouté(s) à ton compte.', {'n': offer.reports}));
+      await _result(
+          context,
+          true,
+          context.tr('Paiement réussi ! {n} rapport(s) ajouté(s) à ton compte.',
+              {'n': offer.reports}));
       return true;
     }
     await _result(
         context,
         false,
         pay.status == 'pending' || pay.status == 'processing'
-            ? context.tr("Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
+            ? context.tr(
+                "Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
             : context.tr('Le paiement a échoué ou a été annulé.'));
   } on CreditsApiException {
     if (nav.canPop()) nav.pop();
     if (context.mounted) {
-      await _result(context, false,
-          context.tr('Recherche impossible pour le moment. Réessaie plus tard.'));
+      await _result(
+          context,
+          false,
+          context
+              .tr('Recherche impossible pour le moment. Réessaie plus tard.'));
     }
   } catch (_) {
     if (nav.canPop()) nav.pop();
     if (context.mounted) {
-      await _result(context, false, context.tr('Pas de connexion Internet. Réessaie.'));
+      await _result(
+          context, false, context.tr('Pas de connexion Internet. Réessaie.'));
     }
   }
   return false;
@@ -247,7 +270,8 @@ class _MethodTile extends StatelessWidget {
                 color: Colors.white, borderRadius: BorderRadius.circular(6)),
             child: Image.asset(asset, height: 32),
           ),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          title:
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right),
         ),
       );

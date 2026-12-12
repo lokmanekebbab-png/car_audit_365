@@ -36,7 +36,8 @@ class _CreditsSyncState extends ConsumerState<CreditsSync>
 
   Future<void> _sync() async {
     final api = ref.read(creditsApiProvider);
-    if (api == null || ref.read(authServiceProvider).currentUser == null) return;
+    if (api == null || ref.read(authServiceProvider).currentUser == null)
+      return;
     try {
       final me = await api.me();
       if (!mounted) return;

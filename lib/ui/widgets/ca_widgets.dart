@@ -13,18 +13,20 @@ class CaLogoTitle extends StatelessWidget {
         children: [
           Image.asset('assets/images/logo_emblem.png', height: height),
           const SizedBox(width: 8),
-          Text.rich(TextSpan(children: [
-            const TextSpan(
-                text: 'CAR',
-                style: TextStyle(
-                    color: CaTheme.yellow, fontWeight: FontWeight.w700)),
-            TextSpan(
-                text: 'AUDIT365',
-                style: TextStyle(
-                    color: context.cs.onSurface,
-                    fontWeight: FontWeight.w400,
-                    letterSpacing: 1.5)),
-          ]), style: TextStyle(fontSize: height * .62)),
+          Text.rich(
+              TextSpan(children: [
+                const TextSpan(
+                    text: 'CAR',
+                    style: TextStyle(
+                        color: CaTheme.yellow, fontWeight: FontWeight.w700)),
+                TextSpan(
+                    text: 'AUDIT365',
+                    style: TextStyle(
+                        color: context.cs.onSurface,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: 1.5)),
+              ]),
+              style: TextStyle(fontSize: height * .62)),
         ],
       );
 }
@@ -45,8 +47,7 @@ class CreditsChip extends StatelessWidget {
           Icon(Icons.description_outlined,
               size: 18, color: context.cs.onSurface),
           const SizedBox(width: 6),
-          Text('$credits',
-              style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text('$credits', style: const TextStyle(fontWeight: FontWeight.w700)),
         ]),
       );
 }
@@ -148,7 +149,8 @@ class Callout extends StatelessWidget {
         Icon(icon, color: c, size: 22),
         const SizedBox(width: 10),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
             if (body != null) ...[
               const SizedBox(height: 4),
@@ -272,11 +274,11 @@ class BrandLogo extends StatelessWidget {
       child: slug == null
           ? fallback
           : Image(
-              image: debugProvider?.call(slug) ??
-                  NetworkImage('$_base$slug.png'),
+              image:
+                  debugProvider?.call(slug) ?? NetworkImage('$_base$slug.png'),
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) =>
-                  Icon(Icons.directions_car, size: size * .55, color: CaTheme.ink),
+              errorBuilder: (_, __, ___) => Icon(Icons.directions_car,
+                  size: size * .55, color: CaTheme.ink),
             ),
     );
   }

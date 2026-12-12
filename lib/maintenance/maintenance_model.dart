@@ -46,6 +46,18 @@ enum MaintenanceType {
   repair('Réparation', 'repair'),
   accident('Sinistre / accident', 'accident'),
   theft('Vol déclaré', 'theft'),
+  clutch('Embrayage', 'clutch'),
+  exhaust('Échappement', 'exhaust'),
+  steering('Direction / géométrie', 'steering'),
+  ignition('Allumage / bougies', 'ignition'),
+  fuelSystem('Injection / alimentation', 'fuel'),
+  lpg('GPL / Sirghaz', 'lpg'),
+  lighting('Éclairage', 'lighting'),
+  glass('Vitrage / pare-brise', 'glass'),
+  wipers('Essuie-glaces', 'wipers'),
+  interior('Intérieur / sellerie', 'interior'),
+  fluids('Niveaux et liquides', 'fluids'),
+  recall('Rappel constructeur', 'recall'),
   other('Autre', 'other');
 
   final String label;
@@ -63,7 +75,10 @@ enum MaintenanceType {
         battery,
         aircon,
         service,
-        inspection
+        inspection,
+        wipers,
+        lighting,
+        fluids
       }.contains(this);
 
   static MaintenanceType of(String? c) =>
@@ -417,6 +432,7 @@ class VehicleCard {
   final String? plate; // privé : jamais dans la base partagée
   final String? fuel;
   final String? displacement;
+  final String? engine; // ex. « 1.5 dCi 90 ch »
   final int? powerHp;
   final String? gearbox;
   final String? color;
@@ -437,6 +453,7 @@ class VehicleCard {
     this.plate,
     this.fuel,
     this.displacement,
+    this.engine,
     this.powerHp,
     this.gearbox,
     this.color,
@@ -464,6 +481,7 @@ class VehicleCard {
         'plate': plate,
         'fuel': fuel,
         'displacement': displacement,
+        'engine': engine,
         'powerHp': powerHp,
         'gearbox': gearbox,
         'color': color,
@@ -484,6 +502,7 @@ class VehicleCard {
         plate: _str(m['plate'], 20),
         fuel: _str(m['fuel'], 20),
         displacement: _str(m['displacement'], 10),
+        engine: _str(m['engine'], 60),
         powerHp: _int(m['powerHp']),
         gearbox: _str(m['gearbox'], 20),
         color: _str(m['color'], 30),

@@ -5,8 +5,10 @@ import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:flutter/material.dart';
 
-List<String> stolenIn(StolenCheck s) =>
-    [for (final e in s.countries.entries) if (e.value) e.key];
+List<String> stolenIn(StolenCheck s) => [
+      for (final e in s.countries.entries)
+        if (e.value) e.key
+    ];
 
 void openWantedReport(BuildContext context,
     {required String vin, String? vehicle, List<String> countries = const []}) {

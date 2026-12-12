@@ -14,9 +14,9 @@ enum AppLang {
   final Locale locale;
   const AppLang(this.nativeName, this.locale);
 
-  static AppLang of(Locale? l) => AppLang.values.firstWhere(
-      (a) => a.locale.languageCode == l?.languageCode,
-      orElse: () => AppLang.fr);
+  static AppLang of(Locale? l) =>
+      AppLang.values.firstWhere((a) => a.locale.languageCode == l?.languageCode,
+          orElse: () => AppLang.fr);
 }
 
 const List<Locale> kSupportedLocales = [

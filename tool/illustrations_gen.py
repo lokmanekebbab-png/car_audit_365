@@ -178,6 +178,96 @@ svg('cat_other', f'''
 <g transform="rotate(-30 120 110)"><rect x="112" y="60" width="16" height="70" rx="4" fill="{Y}" stroke="{INK}" stroke-width="3"/><rect x="116" y="126" width="8" height="34" fill="{G}" stroke="{INK}" stroke-width="2.5"/></g>
 <circle cx="150" cy="150" r="10" fill="{G}" stroke="{INK}" stroke-width="3"/><circle cx="62" cy="146" r="7" fill="{G}" stroke="{INK}" stroke-width="3"/>
 ''')
+# ---------- catégories ajoutées
+import math as _m
+svg('cat_clutch', f"""
+<circle cx="100" cy="102" r="56" fill="{G}" stroke="{INK}" stroke-width="3"/>
+<circle cx="100" cy="102" r="40" fill="{L}" stroke="{INK}" stroke-width="3"/>
+{''.join(f'<path d="M100 102 L{100+38*_m.cos(a*_m.pi/3):.1f} {102+38*_m.sin(a*_m.pi/3):.1f}" stroke="{INK}" stroke-width="5" stroke-linecap="round"/>' for a in range(6))}
+<circle cx="100" cy="102" r="14" fill="{Y}" stroke="{INK}" stroke-width="3"/>
+{''.join(f'<circle cx="{100+48*_m.cos(a*_m.pi/4):.1f}" cy="{102+48*_m.sin(a*_m.pi/4):.1f}" r="3" fill="{INK}"/>' for a in range(8))}
+""")
+svg('cat_exhaust', f"""
+<path d="M24 120 L96 120 Q104 120 108 114 L118 100 L170 100" fill="none" stroke="{G}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M24 120 L96 120 Q104 120 108 114 L118 100 L170 100" fill="none" stroke="{INK}" stroke-width="2.5" stroke-dasharray="1 0" opacity=".0"/>
+<rect x="58" y="104" width="44" height="32" rx="14" fill="{L}" stroke="{INK}" stroke-width="3"/>
+<rect x="150" y="90" width="30" height="20" rx="6" fill="{INK}"/>
+{''.join(f'<circle cx="{c[0]}" cy="{c[1]}" r="{c[2]}" fill="#C9CED8" stroke="{INK}" stroke-width="2.5"/>' for c in [(184,74,10),(168,56,8),(186,42,6)])}
+""")
+svg('cat_steering', f"""
+<circle cx="100" cy="100" r="58" fill="none" stroke="{INK}" stroke-width="14"/>
+<circle cx="100" cy="100" r="58" fill="none" stroke="{G}" stroke-width="8"/>
+<path d="M44 96 Q100 76 156 96 L132 116 L68 116 Z" fill="{G}" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M88 116 L94 156 L106 156 L112 116 Z" fill="{G}" stroke="{INK}" stroke-width="3"/>
+<circle cx="100" cy="104" r="14" fill="{Y}" stroke="{INK}" stroke-width="3"/>
+""")
+svg('cat_ignition', f"""
+<g transform="rotate(20 100 100)">
+<rect x="88" y="30" width="24" height="26" rx="4" fill="{L}" stroke="{INK}" stroke-width="3"/>
+<rect x="82" y="56" width="36" height="54" rx="8" fill="{W}" stroke="{INK}" stroke-width="3"/>
+<path d="M86 70 h28 M86 82 h28 M86 94 h28" stroke="{G}" stroke-width="3"/>
+<rect x="84" y="110" width="32" height="14" fill="{G}" stroke="{INK}" stroke-width="3"/>
+<rect x="92" y="124" width="16" height="26" fill="{G}" stroke="{INK}" stroke-width="3"/>
+<path d="M100 150 v10 h10" stroke="{INK}" stroke-width="4" fill="none"/></g>
+<path d="M142 150 l10 -16 l-8 0 l10 -18" stroke="{Y2}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M150 170 l14 -8 M158 176 l16 0" stroke="{Y2}" stroke-width="4" stroke-linecap="round"/>
+""")
+svg('cat_fuel', f"""
+<rect x="40" y="96" width="90" height="56" rx="10" fill="{G}" stroke="{INK}" stroke-width="3"/>
+{''.join(f'<rect x="{52+i*20}" y="60" width="12" height="40" rx="4" fill="{Y}" stroke="{INK}" stroke-width="3"/><path d="M{58+i*20} 60 v-10" stroke="{INK}" stroke-width="4"/>' for i in range(4))}
+<path d="M130 120 h20 q12 0 12 12 v20" fill="none" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
+<path d="M162 158 q-8 12 0 16 q8 -4 0 -16 Z" fill="#C98B12" stroke="{INK}" stroke-width="2.5"/>
+""")
+svg('cat_lpg', f"""
+<rect x="34" y="70" width="132" height="66" rx="33" fill="#16A34A" stroke="{INK}" stroke-width="3"/>
+<rect x="34" y="70" width="132" height="20" rx="10" fill="{W}" opacity=".25"/>
+<rect x="88" y="52" width="24" height="20" rx="4" fill="{G}" stroke="{INK}" stroke-width="3"/>
+<circle cx="100" cy="48" r="8" fill="{Y}" stroke="{INK}" stroke-width="3"/>
+<text x="100" y="114" font-family="Arial" font-weight="bold" font-size="22" text-anchor="middle" fill="{W}">GPL</text>
+<rect x="50" y="136" width="16" height="18" fill="{INK}"/><rect x="134" y="136" width="16" height="18" fill="{INK}"/>
+""", bg=('#E4F8EC','#B6EBCB'))
+svg('cat_lighting', f"""
+<path d="M60 60 Q120 56 132 100 Q120 144 60 140 Z" fill="{W}" stroke="{INK}" stroke-width="3"/>
+<path d="M60 60 L60 140" stroke="{INK}" stroke-width="3"/>
+<circle cx="92" cy="100" r="16" fill="{Y}" stroke="{INK}" stroke-width="3"/>
+{''.join(f'<path d="M142 {72+i*18} l34 {-6+i*4}" stroke="{Y2}" stroke-width="6" stroke-linecap="round"/>' for i in range(4))}
+""")
+svg('cat_glass', f"""
+<path d="M36 140 L56 66 Q60 56 72 56 L128 56 Q140 56 144 66 L164 140 Z" fill="#BFE3F5" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M70 70 L60 110" stroke="{W}" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+<path d="M112 84 l10 14 l-14 6 l12 12 l-10 12" stroke="{INK}" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+<circle cx="112" cy="84" r="5" fill="{INK}"/>
+<rect x="30" y="140" width="140" height="10" rx="5" fill="{INK}"/>
+""", bg=('#E3F3FF','#B9DFFA'))
+svg('cat_wipers', f"""
+<path d="M30 150 A80 80 0 0 1 170 150 Z" fill="#BFE3F5" stroke="{INK}" stroke-width="3"/>
+<path d="M60 150 L120 74" stroke="{INK}" stroke-width="5" stroke-linecap="round"/>
+<path d="M96 104 L136 54" stroke="{INK}" stroke-width="8" stroke-linecap="round"/>
+<circle cx="60" cy="150" r="7" fill="{Y}" stroke="{INK}" stroke-width="3"/>
+{''.join(f'<path d="M{x} {y} q-5 8 0 11 q5 -3 0 -11 Z" fill="#3BA3E0"/>' for x,y in [(150,100),(132,126),(80,96),(156,130)])}
+""", bg=('#E3F3FF','#B9DFFA'))
+svg('cat_interior', f"""
+<path d="M74 40 Q64 40 64 52 L64 112 Q64 120 72 120 L118 120 Q126 120 126 112 L126 52 Q126 40 116 40 Z" fill="{INK}" stroke="{INK}" stroke-width="3"/>
+<rect x="76" y="50" width="38" height="58" rx="8" fill="#3A4150"/>
+<path d="M56 120 L140 120 Q152 120 152 132 L152 140 Q152 148 144 148 L56 148 Q48 148 48 140 L48 132 Q48 120 56 120 Z" fill="{INK}"/>
+<rect x="84" y="24" width="22" height="18" rx="6" fill="#3A4150" stroke="{INK}" stroke-width="3"/>
+<path d="M90 148 L84 166 M110 148 L116 166" stroke="{G}" stroke-width="6" stroke-linecap="round"/>
+<path d="M80 60 v40 M95 60 v40 M110 60 v40" stroke="{Y}" stroke-width="2" opacity=".6"/>
+""")
+svg('cat_fluids', f"""
+<path d="M40 150 L40 92 Q40 80 52 80 L66 80 L66 66 L82 66 L82 80 L92 80 Q104 80 104 92 L104 150 Z" fill="#3BA3E0" stroke="{INK}" stroke-width="3"/>
+<rect x="48" y="104" width="48" height="26" rx="4" fill="{W}"/>
+<path d="M112 150 L112 100 Q112 90 122 90 L132 90 L132 76 L148 76 L148 90 L156 90 Q166 90 166 100 L166 150 Z" fill="#E0463A" stroke="{INK}" stroke-width="3"/>
+<rect x="118" y="110" width="42" height="22" rx="4" fill="{W}"/>
+<path d="M60 112 h24 M60 120 h16 M124 118 h30 M124 125 h18" stroke="{G}" stroke-width="3"/>
+""", bg=('#E3F3FF','#B9DFFA'))
+svg('cat_recall', f"""
+<path d="M44 86 L44 118 L70 118 L118 146 L118 58 L70 86 Z" fill="{Y}" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M60 118 L68 152 L84 152 L80 122" fill="{G}" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M134 84 q14 18 0 36 M146 72 q26 30 0 60" stroke="{INK}" stroke-width="5" fill="none" stroke-linecap="round"/>
+<circle cx="150" cy="46" r="16" fill="#E0463A" stroke="{INK}" stroke-width="3"/><text x="150" y="53" font-family="Arial" font-weight="bold" font-size="20" text-anchor="middle" fill="{W}">!</text>
+""")
+
 # ---------- dépenses
 svg('exp_fuel', f'''
 <rect x="50" y="52" width="72" height="104" rx="10" fill="{Y}" stroke="{INK}" stroke-width="3"/>

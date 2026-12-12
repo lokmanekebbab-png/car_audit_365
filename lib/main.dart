@@ -54,10 +54,9 @@ class MyApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       // Langue du téléphone si elle est prise en charge, sinon français.
-      localeResolutionCallback: (device, supported) =>
-          supported.firstWhere(
-              (l) => l.languageCode == device?.languageCode,
-              orElse: () => const Locale('fr')),
+      localeResolutionCallback: (device, supported) => supported.firstWhere(
+          (l) => l.languageCode == device?.languageCode,
+          orElse: () => const Locale('fr')),
       home: const SplashScreen(),
     );
   }

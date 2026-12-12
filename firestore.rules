@@ -56,7 +56,9 @@ service cloud.firestore {
           && d.type in ['oil', 'filters', 'brakes', 'tires', 'timing', 'engine', 'cooling',
                         'transmission', 'suspension', 'battery', 'aircon', 'electrical',
                         'body', 'diagnostic', 'service', 'inspection', 'repair',
-                        'accident', 'theft', 'other']
+                        'accident', 'theft', 'clutch', 'exhaust', 'steering', 'ignition',
+                        'fuel', 'lpg', 'lighting', 'glass', 'wipers', 'interior', 'fluids',
+                        'recall', 'other']
           && d.date is timestamp && d.date <= request.time + duration.value(1, 'd')
           && d.mileage is int && d.mileage >= 0 && d.mileage <= 2000000
           && (d.garage == null || (d.garage is string && d.garage.size() <= 80))

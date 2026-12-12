@@ -172,8 +172,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     setState(() => _searching = true);
     try {
       final vin = VinUtils.normalize(notifier.vinNumberCtr.text);
-      final result =
-          await ref.read(vehicleRepositoryProvider).decodeVin(vin);
+      final result = await ref.read(vehicleRepositoryProvider).decodeVin(vin);
       if (!mounted) return;
       if (!result.isIdentified) {
         _showNotFound("Ce VIN n'est reconnu par aucune base constructeur.");

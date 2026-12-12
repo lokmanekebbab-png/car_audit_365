@@ -142,8 +142,8 @@ class _AssetDetailsScreenState extends ConsumerState<ViewCarScreen> {
           buildDetailsContainer(
             {
               "Date of production": car.dateOfProduction,
-              "Mileage": LatestMileageText(
-                  vin: car.vinNumber, declared: car.mileage),
+              "Mileage":
+                  LatestMileageText(vin: car.vinNumber, declared: car.mileage),
               "Paint": car.paint,
             },
           ),

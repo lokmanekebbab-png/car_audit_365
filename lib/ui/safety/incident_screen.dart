@@ -122,7 +122,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
     final ok = await action();
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.tr("Aucune application disponible pour cette action."))));
+          content: Text(
+              context.tr("Aucune application disponible pour cette action."))));
     }
   }
 
@@ -135,8 +136,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
     };
     return Scaffold(
       appBar: AppBar(
-          title: Text(context.tr(
-              wanted ? 'Alerter les autorités' : 'Signaler un incident'))),
+          title: Text(context
+              .tr(wanted ? 'Alerter les autorités' : 'Signaler un incident'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -173,8 +174,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
                   label: Text(context.tr(l)),
                   selected: _type == t,
                   selectedColor: CaTheme.yellow,
-                  labelStyle:
-                      TextStyle(color: _type == t ? CaTheme.ink : null),
+                  labelStyle: TextStyle(color: _type == t ? CaTheme.ink : null),
                   onSelected: (_) => setState(() => _type = t),
                 ),
             ]),
@@ -206,8 +206,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
           Text(context.tr('Ta position'),
               style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          _LocationCard(
-              geo: _geo, locating: _locating, onRetry: _locate),
+          _LocationCard(geo: _geo, locating: _locating, onRetry: _locate),
           const SizedBox(height: 18),
           if (widget.vin != null)
             InfoRow('VIN', widget.vin!)
@@ -215,8 +214,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
             TextField(
               controller: _plate,
               decoration: InputDecoration(
-                  labelText:
-                      context.tr('Immatriculation ou VIN (facultatif)')),
+                  labelText: context.tr('Immatriculation ou VIN (facultatif)')),
             ),
           const SizedBox(height: 12),
           TextField(
@@ -321,7 +319,8 @@ class _LocationCard extends StatelessWidget {
         Icon(icon, color: color),
         const SizedBox(width: 12),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
             if (sub != null)
               Text(sub, style: TextStyle(color: context.muted, fontSize: 13)),
@@ -365,7 +364,8 @@ class _MediaStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget addButton(Key key, IconData icon, String label, VoidCallback onTap) =>
+    Widget addButton(
+            Key key, IconData icon, String label, VoidCallback onTap) =>
         InkWell(
           key: key,
           onTap: canAdd ? onTap : null,
@@ -378,11 +378,13 @@ class _MediaStrip extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: CaTheme.yellow),
             ),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            child:
+                Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(icon, size: 28),
               const SizedBox(height: 4),
               Text(context.tr(label),
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600)),
             ]),
           ),
         );

@@ -29,6 +29,18 @@ IconData maintenanceIcon(MaintenanceType t) => switch (t) {
       MaintenanceType.repair => Icons.car_repair,
       MaintenanceType.accident => Icons.car_crash_outlined,
       MaintenanceType.theft => Icons.no_crash_outlined,
+      MaintenanceType.clutch => Icons.settings_input_component_outlined,
+      MaintenanceType.exhaust => Icons.air_outlined,
+      MaintenanceType.steering => Icons.sports_motorsports_outlined,
+      MaintenanceType.ignition => Icons.flash_on_outlined,
+      MaintenanceType.fuelSystem => Icons.local_gas_station_outlined,
+      MaintenanceType.lpg => Icons.propane_tank_outlined,
+      MaintenanceType.lighting => Icons.lightbulb_outline,
+      MaintenanceType.glass => Icons.window_outlined,
+      MaintenanceType.wipers => Icons.water_drop_outlined,
+      MaintenanceType.interior => Icons.event_seat_outlined,
+      MaintenanceType.fluids => Icons.opacity,
+      MaintenanceType.recall => Icons.campaign_outlined,
       MaintenanceType.other => Icons.more_horiz,
     };
 

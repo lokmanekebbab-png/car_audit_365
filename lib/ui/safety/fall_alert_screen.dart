@@ -91,8 +91,8 @@ class _FallAlertScreenState extends State<FallAlertScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-                context.tr(
-                    "Sans réponse, l'écran d'appel des secours s'ouvrira."),
+                context
+                    .tr("Sans réponse, l'écran d'appel des secours s'ouvrira."),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70)),
             const Spacer(),

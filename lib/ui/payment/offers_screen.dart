@@ -19,7 +19,8 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
   int _selected = 0;
 
   Future<void> _buy() async {
-    final ok = await payOfferWithChargily(context, ref, kReportOffers[_selected]);
+    final ok =
+        await payOfferWithChargily(context, ref, kReportOffers[_selected]);
     if (ok && mounted) Navigator.of(context).pop(true);
   }
 
@@ -135,8 +136,14 @@ class _OfferTile extends StatelessWidget {
             onChanged: (_) => onTap(),
           ),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(context.tr(offer.reports == 1 ? 'Vérifier 1 voiture' : 'Vérifier {n} voitures', {'n': offer.reports}),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                  context.tr(
+                      offer.reports == 1
+                          ? 'Vérifier 1 voiture'
+                          : 'Vérifier {n} voitures',
+                      {'n': offer.reports}),
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
@@ -147,7 +154,9 @@ class _OfferTile extends StatelessWidget {
                 Text.rich(TextSpan(
                     style: TextStyle(color: context.muted, fontSize: 12.5),
                     children: [
-                      TextSpan(text: '${context.tr('Total')} : ${formatDa(offer.totalPrice)} '),
+                      TextSpan(
+                          text:
+                              '${context.tr('Total')} : ${formatDa(offer.totalPrice)} '),
                       TextSpan(
                           text: formatDa(offer.fullPrice!),
                           style: const TextStyle(

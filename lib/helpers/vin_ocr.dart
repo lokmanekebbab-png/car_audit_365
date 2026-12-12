@@ -33,7 +33,8 @@ List<String> findVinCandidates(String text) {
       .where((w) => w.length == 17)
       .toSet();
   int score(String v) =>
-      (VinUtils.hasValidCheckDigit(v) ? 2 : 0) + (exactWords.contains(v) ? 1 : 0);
+      (VinUtils.hasValidCheckDigit(v) ? 2 : 0) +
+      (exactWords.contains(v) ? 1 : 0);
   found.sort((a, b) => score(b).compareTo(score(a)));
   return found.where((v) => score(v) > 0).take(5).toList();
 }

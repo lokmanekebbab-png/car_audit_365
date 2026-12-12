@@ -52,8 +52,7 @@ class CreditsApi {
   final Future<String?> Function() token;
   final http.Client _http;
 
-  CreditsApi(
-      {required this.baseUrl, required this.token, http.Client? client})
+  CreditsApi({required this.baseUrl, required this.token, http.Client? client})
       : _http = client ?? http.Client();
 
   Future<Map<String, dynamic>> _call(String path,
@@ -90,7 +89,9 @@ class CreditsApi {
   }
 
   Future<ServerCheckout> checkout(
-      {required int reports, required String method, required String locale}) async {
+      {required int reports,
+      required String method,
+      required String locale}) async {
     final d = await _call('/checkout',
         body: {'reports': reports, 'method': method, 'locale': locale});
     return ServerCheckout(d['id'] as String, d['checkout_url'] as String,

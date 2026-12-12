@@ -104,7 +104,8 @@ class _ReportScreenState extends State<ReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr(r.isSample ? 'Échantillon de rapport' : 'Rapport')),
+        title:
+            Text(context.tr(r.isSample ? 'Échantillon de rapport' : 'Rapport')),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: SingleChildScrollView(
@@ -164,10 +165,12 @@ class _ReportScreenState extends State<ReportScreen> {
               _gap,
               _section(
                   _Section.maintenance,
-                  Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    _title(context, "Carnet d'entretien"),
-                    ReportMaintenanceSection(vin: r.vin),
-                  ])),
+                  Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _title(context, "Carnet d'entretien"),
+                        ReportMaintenanceSection(vin: r.vin),
+                      ])),
               _gap,
               _section(_Section.timeline, _timeline(context)),
               _gap,
@@ -227,7 +230,8 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               BrandLogo(d.make, size: 48),
               const SizedBox(width: 12),
@@ -269,7 +273,8 @@ class _ReportScreenState extends State<ReportScreen> {
             ]),
             const SizedBox(height: 12),
             Text(
-                context.tr('Généré le {d}', {'d': formatDateTime(r.generatedAt)}),
+                context
+                    .tr('Généré le {d}', {'d': formatDateTime(r.generatedAt)}),
                 style: TextStyle(color: context.muted)),
             const SizedBox(height: 14),
             Row(children: [
@@ -329,17 +334,16 @@ class _ReportScreenState extends State<ReportScreen> {
               ? context.tr('Aucun relevé kilométrique trouvé.')
               : rollbacks > 0
                   ? context.tr('Possible fraude au kilométrage détectée.')
-                  : context.tr('{n} relevés, dernier : {km}.', {
-                      'n': r.mileage.length,
-                      'km': formatKm(r.lastMileage!)
-                    })),
+                  : context.tr('{n} relevés, dernier : {km}.',
+                      {'n': r.mileage.length, 'km': formatKm(r.lastMileage!)})),
       tile(
           'Dommage',
           r.damageLevel,
           r.accidents.isNotEmpty
               ? context.tr('Nous avons trouvé {n} entrée(s) pour ce véhicule.',
                   {'n': r.accidents.length})
-              : context.tr('Aucun dommage enregistré dans les bases consultées.')),
+              : context
+                  .tr('Aucun dommage enregistré dans les bases consultées.')),
       tile(
           'Vol',
           r.theftLevel,
@@ -353,7 +357,8 @@ class _ReportScreenState extends State<ReportScreen> {
           r.recallsLevel,
           r.recalls.isEmpty
               ? context.tr('Aucun rappel constructeur trouvé.')
-              : context.tr('{n} rappel(s) de sécurité.', {'n': r.recalls.length})),
+              : context
+                  .tr('{n} rappel(s) de sécurité.', {'n': r.recalls.length})),
     ]);
   }
 
@@ -371,8 +376,7 @@ class _ReportScreenState extends State<ReportScreen> {
         if (!r.photosExact)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-                context.tr('Photos du modèle, à titre indicatif.'),
+            child: Text(context.tr('Photos du modèle, à titre indicatif.'),
                 style: TextStyle(color: context.muted)),
           ),
         ClipRRect(
@@ -434,14 +438,17 @@ class _ReportScreenState extends State<ReportScreen> {
             ? Callout(
                 level: ReportLevel.ok,
                 title: context.tr('Aucun problème détecté'),
-                body: context.tr('Le compteur augmente normalement entre les relevés.'))
+                body: context
+                    .tr('Le compteur augmente normalement entre les relevés.'))
             : Callout(
                 level: ReportLevel.warning,
                 title: context.tr('Attention'),
-                body: context.tr('Ce véhicule pourrait avoir un kilométrage falsifié !')),
+                body: context.tr(
+                    'Ce véhicule pourrait avoir un kilométrage falsifié !')),
         const SizedBox(height: 12),
         CaCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               const Icon(Icons.circle, size: 10, color: Colors.blue),
               const SizedBox(width: 6),
@@ -496,14 +503,15 @@ class _ReportScreenState extends State<ReportScreen> {
           title: context.tr(r.damageLevel == ReportLevel.ok
               ? 'Aucun problème détecté'
               : 'Aucune donnée trouvée'),
-          body: context.tr(
-              'Aucun dommage enregistré dans les bases consultées.'),
+          body:
+              context.tr('Aucun dommage enregistré dans les bases consultées.'),
         )
       else ...[
         Callout(
             level: ReportLevel.warning,
             title: context.tr('Attention'),
-            body: context.tr('Nous avons trouvé {n} entrée(s) pour ce véhicule.',
+            body: context.tr(
+                'Nous avons trouvé {n} entrée(s) pour ce véhicule.',
                 {'n': r.accidents.length})),
         for (var i = 0; i < r.accidents.length; i++) ...[
           const SizedBox(height: 12),
@@ -556,10 +564,11 @@ class _ReportScreenState extends State<ReportScreen> {
         s.stolen
             ? WantedBanner(
                 vin: r.vin,
-                vehicle: [r.decode.make, r.decode.model,
-                        r.decode.modelYear?.toString()]
-                    .whereType<String>()
-                    .join(' '),
+                vehicle: [
+                  r.decode.make,
+                  r.decode.model,
+                  r.decode.modelYear?.toString()
+                ].whereType<String>().join(' '),
                 countries: stolenIn(s))
             : Callout(
                 level: ReportLevel.ok,
@@ -633,7 +642,8 @@ class _ReportScreenState extends State<ReportScreen> {
     final events = r.timeline;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _title(context, 'Chronologie',
-          count: context.tr('{n} enregistrements trouvés', {'n': events.length})),
+          count:
+              context.tr('{n} enregistrements trouvés', {'n': events.length})),
       if (events.isEmpty)
         Callout(
             level: ReportLevel.unknown,
@@ -641,7 +651,8 @@ class _ReportScreenState extends State<ReportScreen> {
       else
         for (var i = 0; i < events.length; i++)
           IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(
                 width: 24,
                 child: Column(children: [
@@ -650,14 +661,14 @@ class _ReportScreenState extends State<ReportScreen> {
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                        color: events[i].warning
-                            ? CaTheme.warning
-                            : Colors.blue,
+                        color:
+                            events[i].warning ? CaTheme.warning : Colors.blue,
                         shape: BoxShape.circle),
                   ),
                   if (i < events.length - 1)
                     Expanded(
-                        child: Container(width: 1.5, color: context.cs.outline)),
+                        child:
+                            Container(width: 1.5, color: context.cs.outline)),
                 ]),
               ),
               Expanded(
@@ -737,30 +748,45 @@ class _ReportScreenState extends State<ReportScreen> {
             body: context.tr(
                 'Vérifie que les spécifications du véhicule correspondent à ce que t’a indiqué le vendeur.')),
       ),
-      group(Icons.directions_car_outlined, 'Aperçu', rows([
-        ('Marque', d.make),
-        ('Modèle', d.model),
-        ('Année du modèle', d.modelYear),
-        ('Version', d.trim ?? d.series),
-        ('Constructeur', d.manufacturer),
-        ("Pays d'assemblage",
-            [d.plantCity, d.plantCountry].whereType<String>().join(', ')),
-      ])),
-      group(Icons.bolt_outlined, 'Performance et efficacité', rows([
-        ('Type de carburant', d.fuelType),
-        ('Type de transmission', d.transmission),
-        ('Type de conduite', d.driveType),
-        ('Cylindrée',
-            d.displacementL == null ? null : '${d.displacementL!.toStringAsFixed(1)} L'),
-        ('Puissance', d.horsepower == null ? null : '${d.horsepower} ch'),
-        ('Nombre de cylindres', d.cylinders),
-        ('Code du moteur', d.engineModel),
-      ])),
-      group(Icons.airport_shuttle_outlined, 'Carrosserie et dimensions', rows([
-        ('Type de carrosserie', d.bodyClass),
-        ('Type de véhicule', d.vehicleType),
-        ('Nombre de portes', d.doors),
-      ])),
+      group(
+          Icons.directions_car_outlined,
+          'Aperçu',
+          rows([
+            ('Marque', d.make),
+            ('Modèle', d.model),
+            ('Année du modèle', d.modelYear),
+            ('Version', d.trim ?? d.series),
+            ('Constructeur', d.manufacturer),
+            (
+              "Pays d'assemblage",
+              [d.plantCity, d.plantCountry].whereType<String>().join(', ')
+            ),
+          ])),
+      group(
+          Icons.bolt_outlined,
+          'Performance et efficacité',
+          rows([
+            ('Type de carburant', d.fuelType),
+            ('Type de transmission', d.transmission),
+            ('Type de conduite', d.driveType),
+            (
+              'Cylindrée',
+              d.displacementL == null
+                  ? null
+                  : '${d.displacementL!.toStringAsFixed(1)} L'
+            ),
+            ('Puissance', d.horsepower == null ? null : '${d.horsepower} ch'),
+            ('Nombre de cylindres', d.cylinders),
+            ('Code du moteur', d.engineModel),
+          ])),
+      group(
+          Icons.airport_shuttle_outlined,
+          'Carrosserie et dimensions',
+          rows([
+            ('Type de carrosserie', d.bodyClass),
+            ('Type de véhicule', d.vehicleType),
+            ('Nombre de portes', d.doors),
+          ])),
     ]);
   }
 

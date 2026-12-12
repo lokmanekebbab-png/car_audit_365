@@ -25,7 +25,7 @@ class MainScreenState extends State<MainScreen> {
   Widget build(BuildContext context) {
     return CreditsSync(
         child: FallWatcher(
-        child: Scaffold(
+            child: Scaffold(
       body: IndexedStack(
         index: _index,
         children: const [

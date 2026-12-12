@@ -53,11 +53,19 @@ class FirestoreMaintenanceRepository implements MaintenanceRepository {
 
   @override
   Future<List<MaintenanceEntry>> mine(String uid) async {
-    final q = await _db
-        .collectionGroup('maintenance')
-        .where('uid', isEqualTo: uid)
-        .get();
-    return _sorted(q.docs.map(_from));
+    // Pas de requête « collection group » : elle exige un index créé à la
+    // main dans la console. On passe par la liste des véhicules du garage
+    // (users/{uid}/garage), mise à jour à chaque nouvelle intervention.
+    final garage =
+        await _db.collection('users').doc(uid).collection('garage').get();
+    final byId = <String, MaintenanceEntry>{};
+    await Future.wait(garage.docs.map((g) async {
+      final own = await _col(g.id).where('uid', isEqualTo: uid).get();
+      for (final d in own.docs) {
+        byId[d.id] = _from(d);
+      }
+    }));
+    return _sorted(byId.values);
   }
 
   @override
@@ -70,7 +78,11 @@ class FirestoreMaintenanceRepository implements MaintenanceRepository {
       'status': ModerationStatus.pending.code,
       'createdAt': FieldValue.serverTimestamp(),
     };
-    final batch = _db.batch()..set(ref, data);
+    final batch = _db.batch()
+      ..set(ref, data)
+      // Le véhicule apparaît dans « mon garage », même sans fiche remplie.
+      ..set(_db.collection('users').doc(e.uid).collection('garage').doc(e.vin),
+          {'vin': e.vin}, SetOptions(merge: true));
     if (invoice != null) {
       // Pas de Firebase Storage sans forfait Blaze : la facture, compressée
       // dans l'app, est gardée dans un document privé (moins de 700 Ko).

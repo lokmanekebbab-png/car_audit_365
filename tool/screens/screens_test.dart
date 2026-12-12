@@ -1,3 +1,4 @@
+import 'dart:convert';
 // Captures d'écran pour relecture (hors CI) :
 //   flutter test tool/screens/screens_test.dart --update-goldens
 import 'dart:io';
@@ -473,8 +474,14 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await _loadFonts();
     FallWatcher.debugDisabled = true;
-    BrandLogo.debugProvider = (slug) =>
-        MemoryImage(File('tool/screens/logos/$slug.png').readAsBytesSync());
+    BrandLogo.debugProvider = (slug) {
+      final f = File('tool/screens/logos/$slug.png');
+      // Logo absent du jeu de données : image transparente.
+      return MemoryImage(f.existsSync()
+          ? f.readAsBytesSync()
+          : base64Decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+    };
   });
 
   final withReports =
@@ -738,6 +745,32 @@ void main() {
       (t) => shot(t, '65_fiche_vehicule_photo_partage',
           VehicleFormScreen(vin: _va, initial: _clioCard()),
           user: luka, scroll: 900));
+  VehicleCard logan() => VehicleCard(
+      vin: 'UU14SDAG454012345',
+      createdAt: DateTime(2026),
+      make: 'Dacia',
+      model: 'Logan',
+      year: 2015,
+      plate: '01250-115-25');
+  testWidgets(
+      '66 liste marques',
+      (t) => shot(t, '66_liste_marques', const VehicleFormScreen(),
+          user: luka, tap: 'Marque'));
+  testWidgets(
+      '67 liste modeles',
+      (t) => shot(
+          t, '67_liste_modeles_dacia', VehicleFormScreen(initial: logan()),
+          user: luka, tap: 'Modèle'));
+  testWidgets(
+      '68 liste moteurs',
+      (t) => shot(
+          t, '68_liste_moteurs_logan', VehicleFormScreen(initial: logan()),
+          user: luka, tap: 'Moteur'));
+  testWidgets(
+      '69 plaque 3 cases',
+      (t) => shot(t, '69_plaque_3_cases', VehicleFormScreen(initial: logan()),
+          user: luka, scroll: 420));
+
   testWidgets(
       '12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()),

@@ -113,10 +113,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                   const SizedBox(height: 2),
                                   Text(r.vin,
                                       style: TextStyle(
-                                          color: context.muted, fontSize: 12.5)),
+                                          color: context.muted,
+                                          fontSize: 12.5)),
                                   Text(formatDate(r.generatedAt),
                                       style: TextStyle(
-                                          color: context.muted, fontSize: 12.5)),
+                                          color: context.muted,
+                                          fontSize: 12.5)),
                                 ]),
                           ),
                           const Icon(Icons.chevron_right),
@@ -146,8 +148,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                 horizontal: 8, vertical: 4),
                             color: context.surfaceAlt,
                             child: Text('VIN : ${sample.maskedVin}',
-                                style:
-                                    const TextStyle(fontWeight: FontWeight.w600)),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
                           ),
                           const SizedBox(height: 14),
                           OutlinedButton(

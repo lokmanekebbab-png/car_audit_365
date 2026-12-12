@@ -69,8 +69,8 @@ class DMainScreen extends StatelessWidget {
           buildDetailsContainer(
             {
               "Date of production": car.dateOfProduction,
-              "Mileage": LatestMileageText(
-                  vin: car.vinNumber, declared: car.mileage),
+              "Mileage":
+                  LatestMileageText(vin: car.vinNumber, declared: car.mileage),
               "Paint": car.paint,
             },
           ),

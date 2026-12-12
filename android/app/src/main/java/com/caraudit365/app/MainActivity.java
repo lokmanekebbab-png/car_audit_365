@@ -350,14 +350,18 @@ public class MainActivity extends FlutterActivity {
         return m;
     }
 
-    /** Signature sonore : jamais en mode silencieux ou vibreur. */
+    /**
+     * Signature sonore : jouée dans tous les modes (normal, vibreur, silencieux).
+     * Elle passe par le flux « média », que le mode silencieux ne coupe pas.
+     * Si le volume média est à zéro, on utilise le flux « alarme ».
+     */
     private void playJingle() {
         try {
             AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            if (am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;
+            boolean mediaMuted = am != null && am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0;
             MediaPlayer mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setUsage(mediaMuted ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build());
             android.content.res.AssetFileDescriptor fd =

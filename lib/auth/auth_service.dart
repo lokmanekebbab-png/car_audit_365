@@ -14,8 +14,7 @@ class AppUser {
   final String? name;
   final String? email;
   final String? photoUrl;
-  const AppUser(
-      {required this.uid, this.name, this.email, this.photoUrl});
+  const AppUser({required this.uid, this.name, this.email, this.photoUrl});
 
   String get displayName =>
       (name != null && name!.trim().isNotEmpty) ? name! : (email ?? '');
@@ -92,7 +91,8 @@ class FirebaseAuthService implements AuthService {
           idToken: tokens.idToken, accessToken: tokens.accessToken);
       final res = await FirebaseAuth.instance.signInWithCredential(cred);
       final user = _map(res.user)!;
-      await UserProfileStore.save(user, isNew: res.additionalUserInfo?.isNewUser ?? false);
+      await UserProfileStore.save(user,
+          isNew: res.additionalUserInfo?.isNewUser ?? false);
       return user;
     } on AuthException {
       rethrow;

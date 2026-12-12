@@ -59,8 +59,9 @@ class SafetyService {
   Future<bool> openUrl(String url) => _bool('openUrl', {'url': url});
 
   /// Ouvre un média privé (vidéo, photo) dans le lecteur du téléphone.
-  Future<bool> openMedia(List<int> bytes, String name, String mime) =>
-      _bool('openMedia', {'bytes': Uint8List.fromList(bytes), 'name': name, 'mime': mime});
+  Future<bool> openMedia(List<int> bytes, String name, String mime) => _bool(
+      'openMedia',
+      {'bytes': Uint8List.fromList(bytes), 'name': name, 'mime': mime});
 
   /// Ouvre WhatsApp avec le message pré-rempli (choix du contact dans WhatsApp).
   Future<bool> whatsapp(String text, {List<String> files = const []}) =>
@@ -198,7 +199,8 @@ String buildIncidentSms({
   final d = _gsmSafe(details ?? '').trim();
   if (d.isNotEmpty) {
     final room = 160 - msg.length - 3;
-    if (room > 10) msg = '$msg - ${d.length > room ? '${d.substring(0, room - 1)}.' : d}';
+    if (room > 10)
+      msg = '$msg - ${d.length > room ? '${d.substring(0, room - 1)}.' : d}';
   }
   return msg.length > 160 ? msg.substring(0, 160) : msg;
 }
@@ -209,12 +211,44 @@ const _gsmAllowed =
 /// Retire accents et caractères hors alphabet SMS de base.
 String _gsmSafe(String s) {
   const map = {
-    'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ç': 'c', 'é': 'e', 'è': 'e',
-    'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i', 'í': 'i', 'ô': 'o', 'ö': 'o',
-    'ó': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ú': 'u', 'ÿ': 'y', 'œ': 'oe',
-    'À': 'A', 'Â': 'A', 'Ç': 'C', 'É': 'E', 'È': 'E', 'Ê': 'E', 'Î': 'I',
-    'Ô': 'O', 'Ù': 'U', 'Û': 'U', '’': "'", '‘': "'", '«': '"', '»': '"',
-    '–': '-', '—': '-', '…': '...',
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'á': 'a',
+    'ç': 'c',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'î': 'i',
+    'ï': 'i',
+    'í': 'i',
+    'ô': 'o',
+    'ö': 'o',
+    'ó': 'o',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ú': 'u',
+    'ÿ': 'y',
+    'œ': 'oe',
+    'À': 'A',
+    'Â': 'A',
+    'Ç': 'C',
+    'É': 'E',
+    'È': 'E',
+    'Ê': 'E',
+    'Î': 'I',
+    'Ô': 'O',
+    'Ù': 'U',
+    'Û': 'U',
+    '’': "'",
+    '‘': "'",
+    '«': '"',
+    '»': '"',
+    '–': '-',
+    '—': '-',
+    '…': '...',
   };
   final b = StringBuffer();
   for (final ch in s.split('')) {

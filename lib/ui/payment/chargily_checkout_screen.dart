@@ -7,7 +7,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// Android et la page de paiement doit rester chiffrée).
 String secureCheckoutUrl(String url) {
   final t = url.trim();
-  return t.toLowerCase().startsWith('http://') ? 'https://${t.substring(7)}' : t;
+  return t.toLowerCase().startsWith('http://')
+      ? 'https://${t.substring(7)}'
+      : t;
 }
 
 /// Résultat de la page de paiement : null si l'utilisateur a fermé la page.

@@ -14,7 +14,8 @@ import 'api_exception.dart';
 class VehicleApiClient {
   final http.Client _http;
 
-  VehicleApiClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
+  VehicleApiClient({http.Client? httpClient})
+      : _http = httpClient ?? http.Client();
 
   Future<dynamic> getJson(
     Uri uri, {
@@ -23,9 +24,10 @@ class VehicleApiClient {
   }) async {
     final http.Response response;
     try {
-      response = await _http
-          .get(uri, headers: {'Accept': 'application/json', ...headers})
-          .timeout(timeout ?? VehicleApiConfig.requestTimeout);
+      response = await _http.get(uri, headers: {
+        'Accept': 'application/json',
+        ...headers
+      }).timeout(timeout ?? VehicleApiConfig.requestTimeout);
     } on TimeoutException {
       throw const ApiException(ApiErrorType.timeout, 'Délai dépassé');
     } on SocketException catch (e) {

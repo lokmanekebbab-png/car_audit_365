@@ -11,6 +11,9 @@ import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/report_providers.dart';
 import 'package:caraudit/ui/check/vin_scanner.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
+import 'package:caraudit/ui/maintenance/car_picker.dart';
+import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/widgets/dz_plate_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,11 +46,14 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
   late final _owners = TextEditingController(text: i?.owners?.toString());
   late String? _fuel = i?.fuel;
   late String? _gearbox = i?.gearbox;
+  late String? _engine = i?.engine;
   late DateTime? _firstReg = i?.firstRegistration;
   late final List<MediaItem> _photos = [...?i?.photos];
   final Map<String, PendingMedia> _pending = {};
   bool _saving = false;
   bool _share = true;
+  bool _vinError = false;
+  final _scroll = ScrollController();
   String? _error;
 
   static const _fuels = ['Essence', 'Diesel', 'GPL', 'Hybride', 'Électrique'];
@@ -82,6 +88,57 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     } catch (_) {
       setState(() => _error = 'Décodage du VIN impossible pour le moment.');
     }
+  }
+
+  Future<void> _pickMake() async {
+    final v = await pickFromList(context,
+        title: 'Marque',
+        items: catalogMakes(),
+        leading: (m) => BrandLogo(m, size: 36),
+        subtitle: (m) =>
+            context.tr('{n} modèles', {'n': catalogModels(m).length}));
+    if (v == null) return;
+    setState(() {
+      if (v != _make.text) {
+        _model.clear();
+        _engine = null;
+      }
+      _make.text = v;
+    });
+  }
+
+  Future<void> _pickModel() async {
+    final models = catalogModels(_t(_make));
+    final v = await pickFromList(context,
+        title: 'Modèle',
+        items: models,
+        subtitle: (m) => catalogEngines(_t(_make), m)
+            .map((e) => e.label)
+            .take(3)
+            .join(' · '));
+    if (v == null) return;
+    setState(() {
+      if (v != _model.text) _engine = null;
+      _model.text = v;
+    });
+  }
+
+  Future<void> _pickEngine() async {
+    final engines = catalogEngines(_t(_make), _t(_model));
+    final v = await pickFromList(context,
+        title: 'Moteur',
+        items: [for (final e in engines) e.label],
+        subtitle: (l) => engines.firstWhere((e) => e.label == l).summary);
+    if (v == null) return;
+    final e = engines.where((e) => e.label == v).firstOrNull;
+    setState(() {
+      _engine = v;
+      if (e != null) {
+        if (_fuels.contains(e.fuel)) _fuel = e.fuel;
+        _displacement.text = e.displacement;
+        if (e.hp != null) _power.text = '${e.hp}';
+      }
+    });
   }
 
   Future<void> _photo(String view) async {
@@ -150,8 +207,16 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     final uid = ref.read(authServiceProvider).currentUser?.uid;
     if (uid == null) return;
     if (VinUtils.validate(_vin.text) != null) {
-      return setState(() =>
-          _error = 'Numéro VIN invalide : 17 caractères, lettres et chiffres.');
+      setState(() => _vinError = true);
+      _scroll.animateTo(0,
+          duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      return;
+    }
+    if (_plate.text.isNotEmpty && !DzPlateField.isComplete(_plate.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              context.tr('Plaque incomplète : 5 chiffres, puis 3, puis 2.'))));
+      return;
     }
     final vin = VinUtils.normalize(_vin.text);
     setState(() {
@@ -178,6 +243,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
             plate: _t(_plate),
             fuel: _fuel,
             displacement: _t(_displacement),
+            engine: _engine,
             powerHp: _n(_power),
             gearbox: _gearbox,
             color: _t(_color),
@@ -193,11 +259,16 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     } on MediaException {
       setState(
           () => _error = 'Envoi des médias impossible. Vérifie ta connexion.');
-    } catch (_) {
+    } catch (e) {
+      debugPrint('saveVehicle: $e');
       setState(
           () => _error = 'Enregistrement impossible. Vérifie ta connexion.');
     } finally {
       if (mounted) setState(() => _saving = false);
+      if (mounted && _error != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.tr(_error!))));
+      }
     }
   }
 
@@ -224,6 +295,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Fiche du véhicule'))),
       body: ListView(
+          controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             TextField(
@@ -231,8 +303,19 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
               controller: _vin,
               enabled: i == null && widget.vin == null,
               textCapitalization: TextCapitalization.characters,
+              onChanged: (_) {
+                if (_vinError) setState(() => _vinError = false);
+              },
               decoration: InputDecoration(
-                labelText: 'VIN',
+                labelText: '${context.tr('Numéro VIN')} *',
+                helperText: context.tr(
+                    'Obligatoire : 17 caractères, sur la carte grise (numéro de série).'),
+                helperMaxLines: 2,
+                errorText: _vinError
+                    ? context.tr(
+                        'Numéro VIN invalide : 17 caractères, lettres et chiffres.')
+                    : null,
+                errorMaxLines: 2,
                 suffixIcon: i == null && widget.vin == null
                     ? IconButton(
                         tooltip: context.tr('Scanner le code VIN'),
@@ -252,10 +335,29 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                 label: Text(context.tr('Remplir depuis le VIN')),
               ),
             ),
-            pair(field(_make, 'Marque', key: const Key('veh-make')),
-                field(_model, 'Modèle')),
+            pair(
+                PickerField(
+                  key: const Key('veh-make'),
+                  label: 'Marque',
+                  value: _t(_make),
+                  leading: BrandLogo(_t(_make), size: 24),
+                  onTap: _pickMake,
+                ),
+                PickerField(
+                  key: const Key('veh-model'),
+                  label: 'Modèle',
+                  value: _t(_model),
+                  onTap: _pickModel,
+                )),
             gap,
-            pair(field(_version, 'Version'),
+            PickerField(
+              key: const Key('veh-engine'),
+              label: 'Moteur',
+              value: _engine,
+              onTap: _pickEngine,
+            ),
+            gap,
+            pair(field(_version, 'Version / finition'),
                 field(_year, 'Année', number: true)),
             gap,
             InkWell(
@@ -274,21 +376,16 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
               ),
             ),
             gap,
-            TextField(
+            DzPlateField(
+              key: const Key('veh-plate'),
               controller: _plate,
-              textCapitalization: TextCapitalization.characters,
-              decoration: InputDecoration(
-                labelText: context.tr('Immatriculation'),
-                helperText: context.tr('Privée : jamais partagée ni publiée.'),
-                prefixIcon: const Icon(Icons.lock_outline, size: 18),
-              ),
+              helper: 'Privée : jamais partagée ni publiée.',
             ),
             gap,
             pair(
               DropdownButtonFormField<String>(
                 value: _fuel,
-                decoration:
-                    InputDecoration(labelText: context.tr('Motorisation')),
+                decoration: InputDecoration(labelText: context.tr('Carburant')),
                 items: [
                   for (final f in _fuels)
                     DropdownMenuItem(value: f, child: Text(context.tr(f)))

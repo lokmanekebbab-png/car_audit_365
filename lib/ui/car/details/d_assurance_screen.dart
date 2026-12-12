@@ -32,8 +32,8 @@ class DAssuranceScreen extends StatelessWidget {
               ),
               PaperModel(
                   name: "Vignette",
-                  registeredDate: DateTime(2023,3, 1),
-                  renewDate: DateTime(2024,3, 1),
+                  registeredDate: DateTime(2023, 3, 1),
+                  renewDate: DateTime(2024, 3, 1),
                   type: "Liability Insurance",
                   passedString: "Active"),
             ],

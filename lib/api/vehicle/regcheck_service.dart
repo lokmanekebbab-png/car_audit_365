@@ -38,8 +38,10 @@ class PlateLookup {
   const PlateLookup(
       {this.make, this.model, this.year, this.description, this.vin});
 
-  String get title =>
-      [make, model, year].whereType<String>().where((s) => s.isNotEmpty).join(' ');
+  String get title => [make, model, year]
+      .whereType<String>()
+      .where((s) => s.isNotEmpty)
+      .join(' ');
 }
 
 /// Recherche par immatriculation avec l'API REST de RegCheck :
@@ -74,14 +76,15 @@ class RegCheckService {
   static List<String> plateSegments(String plate, PlateCountry country) {
     final p = plate.trim().toUpperCase();
     if (country.code == 'DE') {
-      final parts = p.split(RegExp(r'[/\s\-]+')).where((e) => e.isNotEmpty).toList();
+      final parts =
+          p.split(RegExp(r'[/\s\-]+')).where((e) => e.isNotEmpty).toList();
       if (parts.length >= 2) return [parts.first, parts.skip(1).join()];
     }
     return [p.replaceAll(RegExp(r'[\s\-]'), '')];
   }
 
-  Uri buildUri(String plate, PlateCountry country) => Uri.parse(_base).replace(
-      pathSegments: [
+  Uri buildUri(String plate, PlateCountry country) =>
+      Uri.parse(_base).replace(pathSegments: [
         ...Uri.parse(_base).pathSegments,
         country.operation,
         ...plateSegments(plate, country),
@@ -89,8 +92,8 @@ class RegCheckService {
 
   Future<PlateLookup> lookup(String plate, PlateCountry country) async {
     if (!isConfigured) {
-      throw const ApiException(
-          ApiErrorType.unauthorized, 'Recherche par immatriculation non configurée');
+      throw const ApiException(ApiErrorType.unauthorized,
+          'Recherche par immatriculation non configurée');
     }
     final auth = base64Encode(utf8.encode('$_username:$_apiKey'));
     final http.Response res;
@@ -106,7 +109,8 @@ class RegCheckService {
     }
     final body = utf8.decode(res.bodyBytes);
     if (res.statusCode == 401) {
-      throw const ApiException(ApiErrorType.unauthorized, 'Identifiants RegCheck refusés');
+      throw const ApiException(
+          ApiErrorType.unauthorized, 'Identifiants RegCheck refusés');
     }
     if (res.statusCode != 200) {
       // 500 : texte brut (plaque inconnue, crédits épuisés, méthode inconnue).
@@ -125,7 +129,8 @@ class RegCheckService {
     final trimmed = body.trimLeft();
     final m = RegExp(r'<vehicleJson>([\s\S]*?)</vehicleJson>').firstMatch(body);
     if (!trimmed.startsWith('{') && m == null) {
-      throw const ApiException(ApiErrorType.notFound, 'Immatriculation introuvable');
+      throw const ApiException(
+          ApiErrorType.notFound, 'Immatriculation introuvable');
     }
     final raw = (trimmed.startsWith('{') ? trimmed : m![1]!)
         .replaceAll('&quot;', '"')

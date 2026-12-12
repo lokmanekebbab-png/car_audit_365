@@ -60,7 +60,7 @@ class MaintenanceScreen extends ConsumerWidget {
                 if (entries.isLoading || cards.isLoading) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                if (entries.hasError || cards.hasError) {
+                if (entries.hasError && cards.hasError) {
                   return ListView(padding: const EdgeInsets.all(16), children: [
                     Callout(
                         level: ReportLevel.unknown,
@@ -70,7 +70,9 @@ class MaintenanceScreen extends ConsumerWidget {
                             'Vérifie ta connexion puis tire vers le bas pour réessayer.')),
                   ]);
                 }
-                return _Garage(entries: entries.value!, cards: cards.value!);
+                return _Garage(
+                    entries: entries.valueOrNull ?? const [],
+                    cards: cards.valueOrNull ?? const []);
               }),
             ),
     );

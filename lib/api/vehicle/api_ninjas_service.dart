@@ -113,7 +113,8 @@ class ApiNinjasService {
     }
     return json
         .whereType<Map>()
-        .map((e) => CarSpecification.fromApiNinjas(Map<String, dynamic>.from(e)))
+        .map(
+            (e) => CarSpecification.fromApiNinjas(Map<String, dynamic>.from(e)))
         .toList();
   }
 }

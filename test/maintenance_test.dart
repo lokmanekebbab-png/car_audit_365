@@ -1,3 +1,5 @@
+import 'package:caraudit/ui/maintenance/car_picker.dart';
+import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'dart:io';
@@ -186,5 +188,30 @@ void main() {
     expect(m.live, isFalse);
     expect(await svc.download(m.key), [1, 2, 3, 4]);
     await dir.delete(recursive: true);
+  });
+
+  test('chaque catégorie a son illustration et sa traduction', () {
+    for (final t in MaintenanceType.values) {
+      expect(File('assets/illustrations/cat_${t.code}.svg').existsSync(), isTrue,
+          reason: t.code);
+      expect(trIn(AppLang.ar, t.label), isNot(t.label), reason: t.label);
+    }
+    for (final k in ExpenseKind.values) {
+      expect(File('assets/illustrations/exp_${k.name}.svg').existsSync(), isTrue);
+    }
+    final rules = File('firestore.rules').readAsStringSync();
+    for (final t in MaintenanceType.values) {
+      expect(rules, contains("'${t.code}'"), reason: 'règle ${t.code}');
+    }
+  });
+
+  test('catalogue marques / modèles / moteurs', () {
+    expect(catalogMakes(), containsAll(['Dacia', 'Renault', 'Peugeot', 'Hyundai']));
+    expect(catalogModels('dacia'), contains('Logan'));
+    final e = catalogEngines('Dacia', 'Logan');
+    expect(e.map((x) => x.label), contains('1.5 dCi 90 ch'));
+    final d = e.firstWhere((x) => x.label == '1.5 dCi 90 ch');
+    expect((d.fuel, d.displacement, d.hp), ('Diesel', '1.5', 90));
+    expect(catalogEngines('Inconnue', 'X'), isEmpty);
   });
 }

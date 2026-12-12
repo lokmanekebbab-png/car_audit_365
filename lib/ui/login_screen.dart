@@ -32,8 +32,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!mounted || e.reason == AuthFailure.cancelled) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(context.tr(switch (e.reason) {
-        AuthFailure.network =>
-          'Pas de connexion Internet. Réessaie.',
+        AuthFailure.network => 'Pas de connexion Internet. Réessaie.',
         AuthFailure.notConfigured =>
           'La connexion Google n\'est pas encore activée sur cette version.',
         _ => 'Connexion Google impossible. Réessaie plus tard.',
@@ -123,11 +122,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     style: TextStyle(color: context.muted, fontSize: 12.5),
                     children: [
                       TextSpan(
-                          text: context.tr(
-                              'En continuant, tu acceptes les ')),
+                          text: context.tr('En continuant, tu acceptes les ')),
                       TextSpan(
-                          text: context
-                              .tr("Conditions générales d'utilisation"),
+                          text:
+                              context.tr("Conditions générales d'utilisation"),
                           style: link,
                           recognizer: TapGestureRecognizer()
                             ..onTap = () => legal(LegalDocKind.terms)),
@@ -173,8 +171,10 @@ class _GPainter extends CustomPainter {
     canvas.drawArc(r, -140 * deg, -90 * deg, false, p(0xFFFBBC05)); // jaune
     canvas.drawArc(r, 130 * deg, -85 * deg, false, p(0xFF34A853)); // vert
     canvas.drawArc(r, 45 * deg, -45 * deg, false, p(0xFF4285F4)); // bleu
-    canvas.drawLine(Offset(s.width / 2, s.height / 2),
-        Offset(s.width - w / 2, s.height / 2), p(0xFF4285F4)..strokeCap = StrokeCap.butt);
+    canvas.drawLine(
+        Offset(s.width / 2, s.height / 2),
+        Offset(s.width - w / 2, s.height / 2),
+        p(0xFF4285F4)..strokeCap = StrokeCap.butt);
   }
 
   @override

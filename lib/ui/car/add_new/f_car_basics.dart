@@ -142,10 +142,9 @@ class _CarBasicsFragmentState extends ConsumerState<CarBasicsFragment>
       data: (models) {
         final names = models.map((m) => m.name).toList();
         if (names.isEmpty) names.add('Autre');
-        final model =
-            (selectedModel != null && names.contains(selectedModel))
-                ? selectedModel!
-                : names.first;
+        final model = (selectedModel != null && names.contains(selectedModel))
+            ? selectedModel!
+            : names.first;
         return Column(
           children: [
             CustomDropDown(
@@ -171,8 +170,8 @@ class _CarBasicsFragmentState extends ConsumerState<CarBasicsFragment>
   }
 
   Widget _buildEngineDropDown(String make, String model) {
-    final specsAsync = ref.watch(carSpecificationsProvider(SpecsQuery(make,
-        model: model, year: int.tryParse(selectedYear))));
+    final specsAsync = ref.watch(carSpecificationsProvider(
+        SpecsQuery(make, model: model, year: int.tryParse(selectedYear))));
     final fromApi = specsAsync.valueOrNull
             ?.map((s) => s.engine ?? s.name)
             .whereType<String>()
