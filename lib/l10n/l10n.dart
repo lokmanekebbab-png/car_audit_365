@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'market_translations.dart';
 import 'translations.dart';
 
 /// Langues de l'application. Le français est la langue de référence : chaque
@@ -30,7 +31,7 @@ const List<Locale> kSupportedLocales = [
 String trIn(AppLang lang, String fr, [Map<String, Object>? args]) {
   var s = fr;
   if (lang != AppLang.fr) {
-    final t = kTranslations[fr];
+    final t = kTranslations[fr] ?? kMarketTranslations[fr];
     if (t != null) {
       final v = switch (lang) {
         AppLang.ar => t.ar,

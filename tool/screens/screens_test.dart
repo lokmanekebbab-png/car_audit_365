@@ -25,6 +25,10 @@ import 'package:caraudit/ui/account/legal_texts.dart';
 import 'package:caraudit/ui/check/check_screen.dart';
 import 'package:caraudit/ui/check/vehicle_preview_screen.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
+import 'package:caraudit/ui/marketplace/cars_screens.dart';
+import 'package:caraudit/ui/marketplace/parts_screens.dart';
+import 'package:caraudit/ui/marketplace/spaces_screens.dart';
+import 'package:caraudit/marketplace/market_models.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
@@ -172,7 +176,9 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     await tester.pump(const Duration(seconds: 3));
   }
   if (tap != null) {
-    await tester.tap(find.text(tap).first);
+    final byKey = find.byKey(Key(tap));
+    await tester.tap(
+        byKey.evaluate().isNotEmpty ? byKey.first : find.text(tap).first);
     await tester.pumpAndSettle();
   }
   await tester.runAsync(() async {
@@ -950,4 +956,90 @@ void main() {
       (t) => shot(t, '78_simulation_chute',
           const FallAlertScreen(seconds: 10, test: true),
           sosContact: _karim, settle: false));
+
+  // ---- Marketplace automobile
+  testWidgets(
+      'market 80 accueil',
+      (t) => shot(t, '80_marketplace_accueil', const MainScreen(initialTab: 2),
+          account: withReports));
+  testWidgets(
+      'market 81 accueil suite',
+      (t) => shot(t, '81_marketplace_accueil_suite',
+          const MainScreen(initialTab: 2),
+          account: withReports, scroll: 700));
+  testWidgets('market 82 pieces',
+      (t) => shot(t, '82_pieces_accueil', const PartsHomeScreen(), user: luka));
+  testWidgets(
+      'market 83 pieces vehicule',
+      (t) => shot(
+          t,
+          '83_pieces_compatibles_clio',
+          const PartsListScreen(
+              title: 'Renault Clio 4',
+              initial: PartFilter(
+                  vehicleMake: 'Renault',
+                  vehicleModel: 'Clio 4',
+                  vehicleYear: 2016))));
+  testWidgets(
+      'market 84 pieces filtres',
+      (t) => shot(t, '84_pieces_filtres', const PartsListScreen(),
+          tap: 'parts-filters'));
+  testWidgets('market 85 vente auto',
+      (t) => shot(t, '85_vente_automobile', const CarsHomeScreen()));
+  testWidgets(
+      'market 86 moins de 3 ans',
+      (t) => shot(t, '86_vente_moins_3_ans',
+          const CarsHomeScreen(initialSpace: CarSpace.recent)));
+  testWidgets(
+      'market 87 moteur recherche',
+      (t) => shot(t, '87_moteur_recherche', const CarsHomeScreen(),
+          tap: 'cars-filters'));
+  testWidgets('market 88 fiche annonce',
+      (t) => shot(t, '88_fiche_annonce', const ListingDetailScreen(id: 'l3')));
+  testWidgets(
+      'market 89 fiche inspection',
+      (t) => shot(t, '89_fiche_annonce_inspection',
+          const ListingDetailScreen(id: 'l3'),
+          scroll: 1250));
+  testWidgets(
+      'market 90 showroom',
+      (t) => shot(
+          t, '90_showroom_auto_prestige', const ShowroomScreen(id: 'sr-prestige')));
+  testWidgets(
+      'market 91 showroom suite',
+      (t) => shot(t, '91_showroom_vehicules',
+          const ShowroomScreen(id: 'sr-prestige'),
+          scroll: 650));
+  testWidgets(
+      'market 92 verification',
+      (t) => shot(t, '92_centre_verification',
+          const VerificationCenterScreen()));
+  testWidgets(
+      'market 93 verification badges',
+      (t) => shot(t, '93_badges_verification',
+          const VerificationCenterScreen(),
+          scroll: 1100));
+  testWidgets('market 94 depot',
+      (t) => shot(t, '94_depot_annonce', const SellFlowScreen()));
+  testWidgets(
+      'market 95 espace pro',
+      (t) => shot(t, '95_espace_professionnel', const ProSpaceScreen(),
+          scroll: 300));
+  testWidgets(
+      'market 96 arabe',
+      (t) => shot(t, '96_marketplace_arabe', const MainScreen(initialTab: 2),
+          account: withReports, lang: AppLang.ar));
+  testWidgets(
+      'market 97 sombre',
+      (t) => shot(t, '97_vente_auto_sombre', const CarsHomeScreen(),
+          mode: ThemeMode.dark));
+  testWidgets(
+      'market 98 chinois',
+      (t) => shot(t, '98_fiche_annonce_chinois',
+          const ListingDetailScreen(id: 'l1'),
+          lang: AppLang.zh));
+  testWidgets(
+      'market 99 anglais',
+      (t) => shot(t, '99_pieces_anglais', const PartsHomeScreen(),
+          lang: AppLang.en));
 }
