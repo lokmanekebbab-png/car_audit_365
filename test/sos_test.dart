@@ -213,6 +213,8 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       await tester.tap(find.byKey(const Key('sos-remove')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sos-remove-confirm')));
+      await tester.pumpAndSettle();
       expect(container.read(emergencyContactProvider), isNull);
       expect(
           calls

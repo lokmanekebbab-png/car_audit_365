@@ -1275,4 +1275,12 @@ const Map<String, Tr> kTranslations = {
       'المراقبة والتطبيق مغلق غير مفعّلة. تحقق من الأذونات (الموقع، الإشعارات).',
       'Closed-app monitoring is not active. Check the permissions (location, notifications).',
       '应用关闭监测未开启。请检查权限（位置、通知）。'),
+  "Supprimer le contact d'urgence ?": Tr('حذف جهة اتصال الطوارئ؟',
+      'Delete the emergency contact?', '删除紧急联系人？'),
+  "Supprimer le contact d'urgence": Tr('حذف جهة اتصال الطوارئ',
+      'Delete the emergency contact', '删除紧急联系人'),
+  "{name} ne sera plus prévenu en cas de choc et la surveillance appli fermée s'arrête. Ton consentement est retiré.": Tr(
+      'لن يتم إبلاغ {name} بعد الآن عند حدوث صدمة، وتتوقف المراقبة والتطبيق مغلق. يتم سحب موافقتك.',
+      '{name} will no longer be alerted after a shock and closed-app monitoring stops. Your consent is withdrawn.',
+      '发生撞击时将不再通知{name}，应用关闭监测也会停止。你的同意将被撤回。'),
 };

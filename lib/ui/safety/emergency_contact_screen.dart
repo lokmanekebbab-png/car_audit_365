@@ -1,4 +1,5 @@
 import 'package:caraudit/api/credits/credits_api.dart';
+import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
@@ -131,6 +132,28 @@ class _EmergencyContactScreenState
   }
 
   Future<void> _remove() async {
+    final c = ref.read(emergencyContactProvider);
+    if (c == null) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr("Supprimer le contact d'urgence ?")),
+        content: Text(ctx.tr(
+            "{name} ne sera plus prévenu en cas de choc et la surveillance appli fermée s'arrête. Ton consentement est retiré.",
+            {'name': c.name})),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.tr('Annuler'))),
+          TextButton(
+              key: const Key('sos-remove-confirm'),
+              style: TextButton.styleFrom(foregroundColor: CaTheme.danger),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.tr('Supprimer'))),
+        ],
+      ),
+    );
+    if (yes != true) return;
     await ref.read(emergencyContactProvider.notifier).clear();
     await _syncBackground(null);
     if (!mounted) return;
@@ -138,6 +161,9 @@ class _EmergencyContactScreenState
       _name.clear();
       _phone.clear();
       _consent = false;
+      _autoSms = true;
+      _photos = true;
+      _background = true;
     });
     _snack(context.tr("Contact d'urgence supprimé."));
   }
@@ -146,7 +172,18 @@ class _EmergencyContactScreenState
   Widget build(BuildContext context) {
     final saved = ref.watch(emergencyContactProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr("Contact d'urgence"))),
+      appBar: AppBar(
+        title: Text(context.tr("Contact d'urgence")),
+        actions: [
+          if (saved != null)
+            IconButton(
+              key: const Key('sos-remove-top'),
+              tooltip: context.tr("Supprimer le contact d'urgence"),
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _remove,
+            ),
+        ],
+      ),
       body: Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -286,11 +323,15 @@ class _EmergencyContactScreenState
                   context.tr('Prévenir {name} par SMS', {'name': saved.name})),
               onPressed: _invite,
             ),
-            TextButton(
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
               key: const Key('sos-remove'),
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: CaTheme.danger,
+                  side: const BorderSide(color: CaTheme.danger)),
+              icon: const Icon(Icons.delete_outline),
+              label: Text(context.tr("Supprimer le contact d'urgence")),
               onPressed: _remove,
-              child:
-                  Text(context.tr('Supprimer le contact et mon consentement')),
             ),
           ],
         ]),
