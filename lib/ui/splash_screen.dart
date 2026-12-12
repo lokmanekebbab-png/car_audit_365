@@ -1,32 +1,30 @@
+import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/components/custom_button.dart';
 import 'package:caraudit/constants/colors.dart';
 import 'package:caraudit/constants/dimens.dart';
 import 'package:caraudit/helpers/navigator.dart';
 import 'package:flutter/material.dart';
-import 'package:riverpod_context/riverpod_context.dart';
 
-import '../providers/auth_provider.dart';
+import 'package:caraudit/auth/auth_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'login_screen.dart';
 import 'main/main_screen.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
+  /// Connecté avec Google ou « sans compte » → accueil ; sinon connexion.
   void handleRedirect() async {
-    if (await context
-        .read(authProvider.notifier)
-        .loadTokenFromSecureStorage()) {
-      if (!mounted) return;
-      AppNavigator.fadeInPushReplacement(context, const MainScreen());
-    } else {
-      if (!mounted) return;
-      AppNavigator.fadeInPushReplacement(context, const LoginScreen());
-    }
+    final signedIn = ref.read(authServiceProvider).currentUser != null;
+    final guest = await GuestMode.get();
+    if (!mounted) return;
+    AppNavigator.fadeInPushReplacement(context,
+        signedIn || guest ? const MainScreen() : const LoginScreen());
   }
 
   @override
@@ -64,7 +62,7 @@ class _SplashScreenState extends State<SplashScreen> {
             left: 24,
             child: SafeArea(
               child: CustomButton.filled(
-                text: "Login",
+                text: context.tr('Commencer'),
                 fillColor: Colors.black,
                 textColor: Colors.white,
                 onPressed: () {

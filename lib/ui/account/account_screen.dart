@@ -1,3 +1,4 @@
+import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/providers/auth_provider.dart';
@@ -23,6 +24,8 @@ class AccountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(accountProvider);
     final notifier = ref.read(accountProvider.notifier);
+    final user = ref.watch(authUserProvider).valueOrNull ??
+        ref.read(authServiceProvider).currentUser;
     void push(Widget w) =>
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
@@ -59,6 +62,8 @@ class AccountScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _ProfileCard(user: user),
+          const SizedBox(height: 14),
           group(children: [
             tile(Icons.shopping_cart_outlined, 'Acheter des rapports',
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -131,7 +136,10 @@ class AccountScreen extends ConsumerWidget {
                     push(const LegalScreen(kind: LegalDocKind.cookies))),
           ]),
           group(children: [
-            tile(null, 'Déconnexion', onTap: () async {
+            tile(null, user != null ? 'Déconnexion' : 'Quitter le mode sans compte',
+                onTap: () async {
+              await ref.read(authServiceProvider).signOut();
+              await GuestMode.set(false);
               await const FlutterSecureStorage().delete(key: 'token');
               ref.read(authProvider.notifier).setToken('');
               if (!context.mounted) return;
@@ -293,4 +301,76 @@ class _Empty extends StatelessWidget {
           ]),
         ),
       );
+}
+
+
+/// Compte Google connecté, ou invitation à se connecter.
+class _ProfileCard extends StatelessWidget {
+  final AppUser? user;
+  const _ProfileCard({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final u = user;
+    if (u == null) {
+      return CaCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            CircleAvatar(
+                radius: 24,
+                backgroundColor: context.surfaceAlt,
+                child: Icon(Icons.person_outline, color: context.muted)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr('Mode sans compte'),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                    context.tr(
+                        'Connecte-toi avec Google pour retrouver tes rapports sur un autre téléphone.'),
+                    style: TextStyle(color: context.muted, fontSize: 13)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const Key('account-sign-in'),
+            onPressed: () => Navigator.of(context, rootNavigator: true)
+                .push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+            child: Text(context.tr('Continuer avec Google')),
+          ),
+        ]),
+      );
+    }
+    final initials = u.displayName.isEmpty ? '?' : u.displayName[0].toUpperCase();
+    return CaCard(
+      child: Row(children: [
+        CircleAvatar(
+          radius: 26,
+          backgroundColor: CaTheme.yellow,
+          foregroundImage:
+              u.photoUrl == null ? null : NetworkImage(u.photoUrl!),
+          child: Text(initials,
+              style: const TextStyle(
+                  color: CaTheme.ink, fontWeight: FontWeight.w800, fontSize: 20)),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(u.displayName,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            if (u.email != null)
+              Text(u.email!, style: TextStyle(color: context.muted, fontSize: 13)),
+            const SizedBox(height: 4),
+            Row(children: [
+              const Icon(Icons.verified, size: 15, color: CaTheme.success),
+              const SizedBox(width: 4),
+              Text(context.tr('Connecté avec Google'),
+                  style: const TextStyle(fontSize: 12.5)),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
 }

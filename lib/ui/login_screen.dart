@@ -1,132 +1,182 @@
-import 'package:caraudit/components/text_field.dart';
-import 'package:caraudit/constants/colors.dart';
-import 'package:caraudit/constants/dimens.dart';
+import 'package:caraudit/auth/auth_service.dart';
+import 'package:caraudit/constants/app_theme.dart';
+import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/ui/account/legal_screen.dart';
+import 'package:caraudit/ui/account/legal_texts.dart';
+import 'package:caraudit/ui/main/main_screen.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_context/riverpod_context.dart';
 
-import '../api/rest_states.dart';
-import '../components/custom_button.dart';
-import '../helpers/navigator.dart';
-import '../helpers/toaster.dart';
-import '../providers/auth_provider.dart';
-import 'main/main_screen.dart';
-
+/// Connexion : compte Google (Firebase) ou sans compte.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  ConsumerState<LoginScreen> createState() => _MicrosoftLoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _MicrosoftLoginScreenState extends ConsumerState<LoginScreen> {
-  bool _obscurePsw = true;
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  bool _busy = false;
+
+  void _goHome() => Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const MainScreen()), (_) => false);
+
+  Future<void> _google() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(authServiceProvider).signInWithGoogle();
+      await GuestMode.set(false);
+      if (mounted) _goHome();
+    } on AuthException catch (e) {
+      if (!mounted || e.reason == AuthFailure.cancelled) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.tr(switch (e.reason) {
+        AuthFailure.network =>
+          'Pas de connexion Internet. Réessaie.',
+        AuthFailure.notConfigured =>
+          'La connexion Google n\'est pas encore activée sur cette version.',
+        _ => 'Connexion Google impossible. Réessaie plus tard.',
+      }))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _guest() async {
+    await GuestMode.set(true);
+    if (mounted) _goHome();
+  }
 
   @override
   Widget build(BuildContext context) {
+    void legal(LegalDocKind k) => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => LegalScreen(kind: k)));
+    final link = TextStyle(
+        color: context.cs.onSurface,
+        fontWeight: FontWeight.w600,
+        decoration: TextDecoration.underline);
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Welcome Back',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-            ),
-            const Text(
-              'Sign in to your account',
-              style: TextStyle(color: kSecondaryGrey),
-            ),
-            SPACE_BIG,
-            SPACE_BIG,
-            const CustomTextField(
-              hint: "Enter your email or Phone",
-              label: "Email or phone",
-            ),
-            SPACE_NORMAL,
-            SPACE_NORMAL,
-            CustomTextField(
-              obscureText: _obscurePsw,
-              hint: "Password",
-              label: "Enter your password",
-              trailing: InkWell(
-                onTap: () {
-                  setState(() {
-                    _obscurePsw = !_obscurePsw;
-                  });
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Icon(
-                    _obscurePsw
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 20,
-                    color: kSecondaryGrey,
-                  ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(flex: 2),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24)),
+                  child: Image.asset('assets/images/logo_caraudit365.png',
+                      height: 120),
                 ),
               ),
-            ),
-            SPACE_NORMAL,
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  "Forgot Password?",
-                  style: TextStyle(
-                      color: AppColors.primary, fontWeight: FontWeight.w700),
-                )
-              ],
-            ),
-            SPACE_GIANT,
-            SPACE_GIANT,
-            Container(
-              decoration: BoxDecoration(boxShadow: [
-                BoxShadow(
-                    color: AppColors.primary.withOpacity(0.5),
-                    spreadRadius: 1,
-                    blurRadius: 12,
-                    offset: const Offset(0, 7))
-              ]),
-              child: CustomButton.filled(
-                onPressed:
-                    ref.watch(authProvider).postLoginState is SendingRequest
-                        ? null
-                        : () async {
-                            //todo : remove when logic is added
-                            AppNavigator.fadeInPushReplacement(
-                                context, const MainScreen());
-                            return;
-
-                            context.read(authProvider.notifier).login(
-                                onFailed: (err) {
-                              Toaster.showErrorToast(err);
-                            }, onSuccess: () {
-                              AppNavigator.fadeInPushReplacement(
-                                  context, const MainScreen());
-                            });
-                          },
-                child: ref.watch(authProvider).postLoginState is SendingRequest
-                    ? const CircularProgressIndicator()
-                    : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            "Sign In",
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
+              const SizedBox(height: 28),
+              Text(context.tr('Bienvenue sur CarAudit365'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(
+                  context.tr(
+                      "Vérifie l'historique d'une voiture avant de l'acheter : kilométrage, dommages, vol et plus."),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.muted, height: 1.4)),
+              const Spacer(flex: 3),
+              SizedBox(
+                height: 54,
+                child: OutlinedButton(
+                  key: const Key('google-sign-in'),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF1F1F1F),
+                    side: const BorderSide(color: Color(0xFFDADCE0)),
+                  ),
+                  onPressed: _busy ? null : _google,
+                  child: _busy
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          const _GoogleG(size: 22),
+                          const SizedBox(width: 12),
+                          Text(context.tr('Continuer avec Google'),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1F1F1F))),
+                        ]),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+              TextButton(
+                key: const Key('guest'),
+                onPressed: _busy ? null : _guest,
+                child: Text(context.tr('Continuer sans compte')),
+              ),
+              const SizedBox(height: 12),
+              Text.rich(
+                TextSpan(
+                    style: TextStyle(color: context.muted, fontSize: 12.5),
+                    children: [
+                      TextSpan(
+                          text: context.tr(
+                              'En continuant, tu acceptes les ')),
+                      TextSpan(
+                          text: context
+                              .tr("Conditions générales d'utilisation"),
+                          style: link,
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () => legal(LegalDocKind.terms)),
+                      TextSpan(text: context.tr(' et la ')),
+                      TextSpan(
+                          text: context.tr('Politique de confidentialité'),
+                          style: link,
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () => legal(LegalDocKind.privacy)),
+                      const TextSpan(text: '.'),
+                    ]),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// « G » de Google aux quatre couleurs.
+class _GoogleG extends StatelessWidget {
+  final double size;
+  const _GoogleG({required this.size});
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _GPainter());
+}
+
+class _GPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width * .2;
+    final r = Rect.fromLTWH(w / 2, w / 2, s.width - w, s.height - w);
+    Paint p(int c) => Paint()
+      ..color = Color(c)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w;
+    const deg = 3.1415926535 / 180;
+    canvas.drawArc(r, -40 * deg, -100 * deg, false, p(0xFFEA4335)); // rouge
+    canvas.drawArc(r, -140 * deg, -90 * deg, false, p(0xFFFBBC05)); // jaune
+    canvas.drawArc(r, 130 * deg, -85 * deg, false, p(0xFF34A853)); // vert
+    canvas.drawArc(r, 45 * deg, -45 * deg, false, p(0xFF4285F4)); // bleu
+    canvas.drawLine(Offset(s.width / 2, s.height / 2),
+        Offset(s.width - w / 2, s.height / 2), p(0xFF4285F4)..strokeCap = StrokeCap.butt);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

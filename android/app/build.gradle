@@ -43,7 +43,8 @@ android {
         applicationId "com.nextitstep.caraudit"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
-        minSdkVersion flutter.minSdkVersion
+        // Firebase Auth exige Android 6.0 (API 23) minimum.
+        minSdkVersion 23
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
@@ -81,4 +82,9 @@ android {
 
 flutter {
     source '../..'
+}
+
+// Firebase : activé dès que google-services.json est présent dans android/app.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
 }

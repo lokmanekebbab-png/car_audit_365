@@ -462,4 +462,35 @@ const Map<String, Tr> kTranslations = {
       'هذه الوثيقة القانونية متوفرة باللغة الفرنسية.',
       'This legal document is available in French.',
       '本法律文件提供法语版本。'),
+  // Connexion Google
+  'Pas de connexion Internet. Réessaie.':
+      Tr('لا يوجد اتصال بالإنترنت. أعد المحاولة.', 'No internet connection. Try again.', '没有网络连接，请重试。'),
+  'La connexion Google n\'est pas encore activée sur cette version.':
+      Tr('تسجيل الدخول عبر Google غير مفعّل بعد في هذه النسخة.', 'Google sign-in is not enabled yet in this version.', '此版本尚未启用Google登录。'),
+  'Connexion Google impossible. Réessaie plus tard.':
+      Tr('تعذر تسجيل الدخول عبر Google. أعد المحاولة لاحقًا.', 'Google sign-in failed. Try again later.', 'Google登录失败，请稍后再试。'),
+  'Bienvenue sur CarAudit365':
+      Tr('مرحبًا بك في CarAudit365', 'Welcome to CarAudit365', '欢迎使用CarAudit365'),
+  'Vérifie l\'historique d\'une voiture avant de l\'acheter : kilométrage, dommages, vol et plus.':
+      Tr('افحص تاريخ السيارة قبل شرائها: عدد الكيلومترات، الأضرار، السرقة والمزيد.', 'Check a car\'s history before you buy it: mileage, damage, theft and more.', '购车前查询车辆历史：里程、损伤、盗抢等。'),
+  'Continuer avec Google':
+      Tr('المتابعة باستخدام Google', 'Continue with Google', '使用Google继续'),
+  'Continuer sans compte':
+      Tr('المتابعة بدون حساب', 'Continue without an account', '不登录继续'),
+  'En continuant, tu acceptes les ':
+      Tr('بالمتابعة، أنت توافق على ', 'By continuing, you accept the ', '继续即表示你同意'),
+  ' et la ':
+      Tr(' و', ' and the ', '和'),
+  'Commencer':
+      Tr('ابدأ', 'Start', '开始'),
+  'Quitter le mode sans compte':
+      Tr('الخروج من وضع بدون حساب', 'Leave guest mode', '退出访客模式'),
+  'Mode sans compte':
+      Tr('وضع بدون حساب', 'Guest mode', '访客模式'),
+  'Connecte-toi avec Google pour retrouver tes rapports sur un autre téléphone.':
+      Tr('سجّل الدخول عبر Google لاسترجاع تقاريرك على هاتف آخر.', 'Sign in with Google to find your reports on another phone.', '使用Google登录，可在其他手机上找回你的报告。'),
+  'Se connecter':
+      Tr('تسجيل الدخول', 'Sign in', '登录'),
+  'Connecté avec Google':
+      Tr('متصل عبر Google', 'Signed in with Google', '已通过Google登录'),
 };

@@ -1,3 +1,4 @@
+import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/account_store.dart';
@@ -10,10 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oktoast/oktoast.dart';
 import 'package:riverpod_context/riverpod_context.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final firebase = await initFirebase();
   runApp(
-    const ProviderScope(
-      child: InheritedConsumer(
+    ProviderScope(
+      overrides: [
+        authServiceProvider.overrideWithValue(FirebaseAuthService(firebase)),
+      ],
+      child: const InheritedConsumer(
         child: OKToast(
           child: MyApp(),
         ),

@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/models/vehicle_history.dart';
+import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/providers/vehicle_history_provider.dart';
 import 'package:caraudit/report/account_store.dart';
 import 'package:caraudit/safety/safety_service.dart';
@@ -64,6 +66,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     double scroll = 0,
     bool stolen = false,
     bool settle = true,
+    AppUser? user,
     String? tap}) async {
   tester.view.physicalSize = const Size(1080, 2280);
   tester.view.devicePixelRatio = 2.75;
@@ -72,6 +75,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
   await tester.pumpWidget(ProviderScope(
     overrides: [
       accountProvider.overrideWith((ref) => _Acc(acc)),
+      authServiceProvider.overrideWithValue(_StaticAuth(user)),
+      authUserProvider.overrideWith((ref) => Stream.value(user)),
       vinPreviewProvider.overrideWith(
           (ref, vin) async => sampleReport().decode),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
@@ -146,6 +151,20 @@ ButtonStyle? _fbButton(ButtonStyle? s) {
           ts.copyWith(fontFamilyFallback: _fallback)));
 }
 
+class _StaticAuth implements AuthService {
+  _StaticAuth(this.currentUser);
+  @override
+  final AppUser? currentUser;
+  @override
+  bool get available => true;
+  @override
+  Stream<AppUser?> userChanges() => Stream.value(currentUser);
+  @override
+  Future<AppUser> signInWithGoogle() async => currentUser!;
+  @override
+  Future<void> signOut() async {}
+}
+
 ThemeData _fb(ThemeData t) => t.copyWith(
     textTheme: t.textTheme.apply(fontFamilyFallback: _fallback),
     appBarTheme: t.appBarTheme.copyWith(
@@ -208,6 +227,12 @@ void main() {
   testWidgets('26 cgu', (t) => shot(t, '26_conditions_utilisation', const LegalScreen(kind: LegalDocKind.terms)));
   testWidgets('27 cookies', (t) => shot(t, '27_cookies', const LegalScreen(kind: LegalDocKind.cookies)));
   testWidgets('28 compte juridique', (t) => shot(t, '28_compte_juridique', const AccountScreen(), account: withReports, scroll: 900));
+  const luka = AppUser(uid: 'u1', name: 'Luka', email: 'luka@caraudit365.com');
+  testWidgets('29 connexion', (t) => shot(t, '29_connexion_google', const LoginScreen()));
+  testWidgets('30 connexion sombre', (t) => shot(t, '30_connexion_sombre', const LoginScreen(), mode: ThemeMode.dark));
+  testWidgets('31 compte connecte', (t) => shot(t, '31_compte_connecte', const AccountScreen(), account: withReports, user: luka));
+  testWidgets('32 compte invite', (t) => shot(t, '32_compte_sans_compte', const AccountScreen(), account: withReports));
+  testWidgets('33 connexion arabe', (t) => shot(t, '33_connexion_arabe', const LoginScreen(), lang: AppLang.ar));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }
