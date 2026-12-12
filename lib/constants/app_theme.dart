@@ -1,3 +1,4 @@
+import 'package:caraudit/ui/widgets/carousel_transition.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,42 +25,43 @@ class CaTheme {
     font,
     'NotoNaskhArabic',
     'ArFallback',
-    'ZhFallback'
+    'ZhFallback',
   ];
 
   /// Texte « instrument de mesure » (chiffres, VIN, étiquettes).
-  static TextStyle mono(
-          {double size = 13,
-          FontWeight weight = FontWeight.w500,
-          Color? color,
-          double letterSpacing = 0}) =>
-      TextStyle(
-          fontFamily: monoFont,
-          fontFamilyFallback: monoFallback,
-          fontSize: size,
-          fontWeight: weight,
-          color: color,
-          letterSpacing: letterSpacing);
+  static TextStyle mono({
+    double size = 13,
+    FontWeight weight = FontWeight.w500,
+    Color? color,
+    double letterSpacing = 0,
+  }) => TextStyle(
+    fontFamily: monoFont,
+    fontFamilyFallback: monoFallback,
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    letterSpacing: letterSpacing,
+  );
 
   static ThemeData light() => _build(
-        brightness: Brightness.light,
-        scaffold: const Color(0xFFF5F5F2),
-        surface: Colors.white,
-        surfaceAlt: const Color(0xFFF0F0EB),
-        onSurface: ink,
-        muted: const Color(0xFF6E6E69),
-        outline: const Color(0xFFE3E3DD),
-      );
+    brightness: Brightness.light,
+    scaffold: const Color(0xFFF5F5F2),
+    surface: Colors.white,
+    surfaceAlt: const Color(0xFFF0F0EB),
+    onSurface: ink,
+    muted: const Color(0xFF6E6E69),
+    outline: const Color(0xFFE3E3DD),
+  );
 
   static ThemeData dark() => _build(
-        brightness: Brightness.dark,
-        scaffold: const Color(0xFF0A0A0A),
-        surface: const Color(0xFF121212),
-        surfaceAlt: const Color(0xFF1A1A1A),
-        onSurface: const Color(0xFFEDEDED),
-        muted: const Color(0xFF8C8C8C),
-        outline: const Color(0xFF262626),
-      );
+    brightness: Brightness.dark,
+    scaffold: const Color(0xFF0A0A0A),
+    surface: const Color(0xFF121212),
+    surfaceAlt: const Color(0xFF1A1A1A),
+    onSurface: const Color(0xFFEDEDED),
+    muted: const Color(0xFF8C8C8C),
+    outline: const Color(0xFF262626),
+  );
 
   static ThemeData _build({
     required Brightness brightness,
@@ -87,6 +89,7 @@ class CaTheme {
       outlineVariant: outline,
     );
     return ThemeData(
+      pageTransitionsTheme: carouselPageTransitionsTheme,
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
@@ -103,14 +106,16 @@ class CaTheme {
         scrolledUnderElevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
-            fontFamily: font,
-            fontFamilyFallback: fallback,
-            color: onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.w700),
-        systemOverlayStyle: brightness == Brightness.dark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
+          fontFamily: font,
+          fontFamilyFallback: fallback,
+          color: onSurface,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+        systemOverlayStyle:
+            brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
       ),
       cardTheme: CardTheme(
         color: surface,
@@ -118,87 +123,123 @@ class CaTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: outline)),
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: outline),
+        ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: surface,
         selectedColor: yellow,
         side: BorderSide(color: outline),
         labelStyle: TextStyle(
-            fontFamily: font, fontFamilyFallback: fallback, color: onSurface),
+          fontFamily: font,
+          fontFamilyFallback: fallback,
+          color: onSurface,
+        ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-          backgroundColor: WidgetStateProperty.resolveWith((s) =>
-              s.contains(WidgetState.selected)
-                  ? (brightness == Brightness.dark
-                      ? yellow.withOpacity(.14)
-                      : yellow)
-                  : surface),
-          foregroundColor: WidgetStateProperty.resolveWith((s) =>
-              s.contains(WidgetState.selected)
-                  ? (brightness == Brightness.dark ? yellow : ink)
-                  : muted),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) =>
+                s.contains(WidgetState.selected)
+                    ? (brightness == Brightness.dark
+                        ? yellow.withOpacity(.14)
+                        : yellow)
+                    : surface,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) =>
+                s.contains(WidgetState.selected)
+                    ? (brightness == Brightness.dark ? yellow : ink)
+                    : muted,
+          ),
           side: WidgetStatePropertyAll(BorderSide(color: outline)),
           shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-          textStyle: const WidgetStatePropertyAll(TextStyle(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(
               fontFamily: monoFont,
               fontFamilyFallback: monoFallback,
               fontWeight: FontWeight.w700,
-              letterSpacing: .6)),
+              letterSpacing: .6,
+            ),
+          ),
         ),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? ink : muted),
+          (s) => s.contains(WidgetState.selected) ? ink : muted,
+        ),
         trackColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? yellow : surfaceAlt),
+          (s) => s.contains(WidgetState.selected) ? yellow : surfaceAlt,
+        ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? yellow : outline),
+          (s) => s.contains(WidgetState.selected) ? yellow : outline,
+        ),
       ),
-      progressIndicatorTheme:
-          ProgressIndicatorThemeData(color: yellow, linearTrackColor: outline),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: yellow,
+        linearTrackColor: outline,
+      ),
       bottomSheetTheme: BottomSheetThemeData(
-          backgroundColor: surface, surfaceTintColor: Colors.transparent),
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+      ),
       dialogTheme: DialogTheme(
-          backgroundColor: surface, surfaceTintColor: Colors.transparent),
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scaffold,
         surfaceTintColor: Colors.transparent,
-        indicatorColor:
-            yellow.withOpacity(brightness == Brightness.dark ? .14 : 1),
-        indicatorShape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-            color: s.contains(WidgetState.selected)
-                ? (brightness == Brightness.dark ? yellow : ink)
-                : muted)),
-        labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+        indicatorColor: yellow.withOpacity(
+          brightness == Brightness.dark ? .14 : 1,
+        ),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            color:
+                s.contains(WidgetState.selected)
+                    ? (brightness == Brightness.dark ? yellow : ink)
+                    : muted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => TextStyle(
             fontFamily: font,
             fontFamilyFallback: fallback,
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: s.contains(WidgetState.selected)
-                ? (brightness == Brightness.dark ? yellow : ink)
-                : muted)),
+            color:
+                s.contains(WidgetState.selected)
+                    ? (brightness == Brightness.dark ? yellow : ink)
+                    : muted,
+          ),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
         hintStyle: TextStyle(color: muted, letterSpacing: 0),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 18,
+        ),
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: outline)),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: outline),
+        ),
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: muted.withOpacity(.5))),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: muted.withOpacity(.5)),
+        ),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: yellow, width: 2)),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: yellow, width: 2),
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -208,13 +249,15 @@ class CaTheme {
           disabledBackgroundColor: yellow.withOpacity(.4),
           disabledForegroundColor: ink.withOpacity(.6),
           minimumSize: const Size.fromHeight(54),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(
-              fontFamily: font,
-              fontFamilyFallback: fallback,
-              fontSize: 16.5,
-              fontWeight: FontWeight.w700),
+            fontFamily: font,
+            fontFamilyFallback: fallback,
+            fontSize: 16.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -222,16 +265,20 @@ class CaTheme {
           foregroundColor: onSurface,
           minimumSize: const Size.fromHeight(52),
           side: BorderSide(
-              color: brightness == Brightness.dark
-                  ? outline
-                  : onSurface.withOpacity(.25)),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            color:
+                brightness == Brightness.dark
+                    ? outline
+                    : onSurface.withOpacity(.25),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(
-              fontFamily: font,
-              fontFamilyFallback: fallback,
-              fontSize: 16,
-              fontWeight: FontWeight.w600),
+            fontFamily: font,
+            fontFamilyFallback: fallback,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       tabBarTheme: TabBarTheme(
@@ -240,9 +287,10 @@ class CaTheme {
         indicatorColor: yellow,
         dividerColor: outline,
         labelStyle: const TextStyle(
-            fontFamily: font,
-            fontFamilyFallback: fallback,
-            fontWeight: FontWeight.w700),
+          fontFamily: font,
+          fontFamilyFallback: fallback,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: yellow,
@@ -255,23 +303,26 @@ class CaTheme {
           backgroundColor: yellow,
           foregroundColor: ink,
           minimumSize: const Size.fromHeight(50),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(
-              fontFamily: font,
-              fontFamilyFallback: fallback,
-              fontSize: 16,
-              fontWeight: FontWeight.w700),
+            fontFamily: font,
+            fontFamilyFallback: fallback,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: brightness == Brightness.dark ? yellow : ink,
           textStyle: const TextStyle(
-              fontFamily: font,
-              fontFamilyFallback: fallback,
-              fontWeight: FontWeight.w600,
-              decoration: TextDecoration.underline),
+            fontFamily: font,
+            fontFamilyFallback: fallback,
+            fontWeight: FontWeight.w600,
+            decoration: TextDecoration.underline,
+          ),
         ),
       ),
     );

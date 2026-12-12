@@ -1,3 +1,4 @@
+import 'package:caraudit/ui/widgets/carousel_transition.dart';
 import 'package:flutter/material.dart';
 
 class AppNavigator {
@@ -7,24 +8,24 @@ class AppNavigator {
       context,
       PageRouteBuilder(
         pageBuilder: (c, a1, a2) => screen,
-        transitionsBuilder: (c, anim, a2, child) =>
-            FadeTransition(opacity: anim, child: child),
-        transitionDuration: const Duration(milliseconds: 400),
+        transitionsBuilder: carouselTransition,
+        transitionDuration: kCarouselDuration,
       ),
     );
   }
 
   static Future<dynamic> fadeInPush(
-          BuildContext context, Widget screen) async =>
-      await Navigator.push(
-        context,
-        PageRouteBuilder(
-            pageBuilder: (c, a1, a2) => screen,
-            transitionsBuilder: (c, anim, a2, child) =>
-                FadeTransition(opacity: anim, child: child),
-            transitionDuration: const Duration(milliseconds: 400),
-            reverseTransitionDuration: const Duration(milliseconds: 400)),
-      );
+    BuildContext context,
+    Widget screen,
+  ) async => await Navigator.push(
+    context,
+    PageRouteBuilder(
+      pageBuilder: (c, a1, a2) => screen,
+      transitionsBuilder: carouselTransition,
+      transitionDuration: kCarouselDuration,
+      reverseTransitionDuration: kCarouselDuration,
+    ),
+  );
 
   static void pop(BuildContext context, [dynamic result]) {
     Navigator.pop(context, result);
@@ -35,9 +36,8 @@ class AppNavigator {
       context,
       PageRouteBuilder(
         pageBuilder: (c, a1, a2) => screen,
-        transitionsBuilder: (c, anim, a2, child) =>
-            FadeTransition(opacity: anim, child: child),
-        transitionDuration: const Duration(milliseconds: 400),
+        transitionsBuilder: carouselTransition,
+        transitionDuration: kCarouselDuration,
       ),
       (route) => false,
     );
