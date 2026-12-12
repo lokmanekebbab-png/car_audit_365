@@ -337,7 +337,9 @@ class RadarLabel extends StatelessWidget {
   Widget build(BuildContext context) => Text(text.toUpperCase(),
       style: CaTheme.mono(
           size: 11,
-          letterSpacing: 1.8,
+          // Pas d'espacement en arabe/chinois : il casserait les lettres.
+          letterSpacing:
+              RegExp(r'^[\x00-\u024F ·/]*$').hasMatch(text) ? 1.8 : 0,
           color: color ?? context.muted,
           weight: FontWeight.w500));
 }

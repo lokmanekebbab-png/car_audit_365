@@ -805,11 +805,11 @@ void main() {
     testWidgets('radar accueil $tag',
         (t) => shot(t, 'radar_${tag}_1_accueil', const MainScreen(), mode: m, account: withReports));
     testWidgets('radar rapport $tag',
-        (t) => shot(t, 'radar_${tag}_2_rapport', ReportScreen(report: sampleReport()), mode: m, scroll: 900));
+        (t) => shot(t, 'radar_${tag}_2_rapport', ReportScreen(report: sampleReport()), mode: m, scroll: 640));
     testWidgets('radar carnet $tag',
-        (t) => shot(t, 'radar_${tag}_3_carnet', const MainScreen(initialTab: 2), mode: m, account: withReports));
+        (t) => shot(t, 'radar_${tag}_3_carnet', const VehicleCarnetScreen(vin: _va), mode: m, user: luka));
     testWidgets('radar compte $tag',
-        (t) => shot(t, 'radar_${tag}_4_compte', const AccountScreen(), mode: m, account: withReports));
+        (t) => shot(t, 'radar_${tag}_4_compte', const AccountScreen(), mode: m, account: withReports, user: luka));
     testWidgets('radar recherche $tag', (t) async {
       RadarScanView.debugFreezeAt = 1.35;
       await shot(t, 'radar_${tag}_5_recherche', const Scaffold(body: SafeArea(child: RadarScanView(vin: 'VF15R0J0H62012345'))), mode: m);

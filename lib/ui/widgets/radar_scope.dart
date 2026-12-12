@@ -81,7 +81,8 @@ class _ScopePainter extends CustomPainter {
     final ring = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
-      ..color = (dark ? y : const Color(0xFF8A6D00)).withOpacity(.35);
+      ..color =
+          (dark ? y : const Color(0xFF8A6D00)).withOpacity(dark ? .35 : .45);
     for (final f in [.97, .68, .39]) {
       canvas.drawCircle(c, r * f, ring);
     }
@@ -106,15 +107,15 @@ class _ScopePainter extends CustomPainter {
             center: Alignment.center,
             startAngle: 0,
             endAngle: span,
-            colors: [y.withOpacity(0), y.withOpacity(dark ? .5 : .65)],
+            colors: [y.withOpacity(0), y.withOpacity(dark ? .5 : .9)],
           ).createShader(rect));
     canvas.restore();
     canvas.drawLine(
         c,
         c + Offset(math.cos(end), math.sin(end)) * r * .97,
         Paint()
-          ..color = y
-          ..strokeWidth = 1.6);
+          ..color = dark ? y : const Color(0xFFE0A800)
+          ..strokeWidth = 1.8);
 
     // Échos : visibles après le passage du faisceau, puis s'estompent.
     for (final (a, d, col) in _blips) {

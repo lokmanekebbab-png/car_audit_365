@@ -46,7 +46,7 @@ class MainScreenState extends State<MainScreen> {
           NavigationDestination(
               icon: const Icon(Icons.radar),
               selectedIcon: const Icon(Icons.radar),
-              label: context.tr('Vérifie une auto')),
+              label: context.tr('Vérifier')),
           NavigationDestination(
               icon: const Icon(Icons.menu_book_outlined),
               selectedIcon: const Icon(Icons.menu_book),

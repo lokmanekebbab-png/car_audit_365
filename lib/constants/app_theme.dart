@@ -19,6 +19,14 @@ class CaTheme {
   static const String monoFont = 'JetBrainsMono';
   static const List<String> fallback = ['NotoNaskhArabic'];
 
+  /// Repli pour la police mono : arabe et chinois (polices de test incluses).
+  static const List<String> monoFallback = [
+    font,
+    'NotoNaskhArabic',
+    'ArFallback',
+    'ZhFallback'
+  ];
+
   /// Texte « instrument de mesure » (chiffres, VIN, étiquettes).
   static TextStyle mono(
           {double size = 13,
@@ -27,7 +35,7 @@ class CaTheme {
           double letterSpacing = 0}) =>
       TextStyle(
           fontFamily: monoFont,
-          fontFamilyFallback: const [font, 'NotoNaskhArabic'],
+          fontFamilyFallback: monoFallback,
           fontSize: size,
           fontWeight: weight,
           color: color,
@@ -137,8 +145,9 @@ class CaTheme {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
           textStyle: const WidgetStatePropertyAll(TextStyle(
               fontFamily: monoFont,
+              fontFamilyFallback: monoFallback,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.5)),
+              letterSpacing: .6)),
         ),
       ),
       switchTheme: SwitchThemeData(
@@ -167,10 +176,9 @@ class CaTheme {
                 ? (brightness == Brightness.dark ? yellow : ink)
                 : muted)),
         labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-            fontFamily: monoFont,
-            fontFamilyFallback: const [font, 'NotoNaskhArabic'],
-            fontSize: 10.5,
-            letterSpacing: .3,
+            fontFamily: font,
+            fontFamilyFallback: fallback,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
             color: s.contains(WidgetState.selected)
                 ? (brightness == Brightness.dark ? yellow : ink)
@@ -224,6 +232,36 @@ class CaTheme {
               fontFamilyFallback: fallback,
               fontSize: 16,
               fontWeight: FontWeight.w600),
+        ),
+      ),
+      tabBarTheme: TabBarTheme(
+        labelColor: brightness == Brightness.dark ? yellow : ink,
+        unselectedLabelColor: muted,
+        indicatorColor: yellow,
+        dividerColor: outline,
+        labelStyle: const TextStyle(
+            fontFamily: font,
+            fontFamilyFallback: fallback,
+            fontWeight: FontWeight.w700),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: yellow,
+        foregroundColor: ink,
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: yellow,
+          foregroundColor: ink,
+          minimumSize: const Size.fromHeight(50),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(
+              fontFamily: font,
+              fontFamilyFallback: fallback,
+              fontSize: 16,
+              fontWeight: FontWeight.w700),
         ),
       ),
       textButtonTheme: TextButtonThemeData(

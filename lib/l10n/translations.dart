@@ -1036,4 +1036,34 @@ const Map<String, Tr> kTranslations = {
       "记得在到期前续保。"),
   "Pense à acheter la vignette automobile.": Tr("لا تنس شراء قسيمة السيارات.",
       "Remember to buy the road tax sticker.", "记得购买车辆年税标。"),
+  // Design Radar
+  'Scanner prêt': Tr('الماسح جاهز', 'Scanner ready', '扫描就绪'),
+  'Lancer le scan': Tr('ابدأ الفحص', 'Start scan', '开始扫描'),
+  'Signaler': Tr('إبلاغ', 'Report', '举报'),
+  'Vérifier': Tr('افحص', 'Check', '查车'),
+  'Solde': Tr('الرصيد', 'Balance', '余额'),
+  'rapports': Tr('تقارير', 'reports', '份报告'),
+  'Recharger': Tr('شحن', 'Top up', '充值'),
+  'Offres · Edahabia / CIB': Tr('العروض · الذهبية / CIB',
+      'Offers · Edahabia / CIB', '套餐 · Edahabia / CIB'),
+  'Son radar pendant la recherche':
+      Tr('صوت الرادار أثناء البحث', 'Radar sound while searching', '搜索时播放雷达音效'),
+  "Joue l'effet sonore radar quand tu lances la recherche d'une voiture.": Tr(
+      'يشغّل صوت الرادار عند بدء البحث عن سيارة.',
+      'Plays the radar sound effect when you start searching for a car.',
+      '开始查询车辆时播放雷达音效。'),
+  'Contrôles sans problème':
+      Tr('فحوصات بدون مشكلة', 'Checks without issues', '无问题的检查项'),
+  'Points à vérifier': Tr('نقاط يجب التحقق منها', 'Points to check', '需要核实的项目'),
+  '{n} ALERTE(S)': Tr('{n} تنبيه', '{n} ALERT(S)', '{n} 项警示'),
+  'TOUT EST OK': Tr('كل شيء سليم', 'ALL CLEAR', '一切正常'),
+  'Scan en cours': Tr('الفحص جارٍ', 'Scanning', '扫描中'),
+  'Recherche du véhicule':
+      Tr('البحث عن السيارة', 'Searching the vehicle', '正在查询车辆'),
+  'Décodage du VIN': Tr('فك رموز رقم الهيكل', 'Decoding the VIN', '解码车架号'),
+  'Bases internationales':
+      Tr('القواعد الدولية', 'International databases', '国际数据库'),
+  'Contrôle de vol': Tr('فحص السرقة', 'Theft check', '盗抢查询'),
+  'Kilométrage et rappels':
+      Tr('عدد الكيلومترات والاستدعاءات', 'Mileage and recalls', '里程与召回'),
 };
