@@ -8,6 +8,8 @@
 // - PUT  /media      : envoie une photo/vidéo du carnet (R2, empreinte SHA-256)
 // - GET  /media/...  : lit un média (auteur ou administrateur seulement)
 // - DELETE /media/...: supprime un média (auteur)
+// - PUT  /catalog    : photo floutée pour la base partagée (marque/modèle)
+// - GET  /media/c/...: photo de la base partagée (tout utilisateur connecté)
 //
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
@@ -15,6 +17,7 @@
 
 import {
   MEDIA_LIMITS, MEDIA_TYPES, buildMediaKey, mediaKind, parseMediaKey, sha256Hex, validEntryId,
+  buildCatalogKey, parseCatalogKey, validSlug,
   OFFERS, chargilyBase, fieldsToObj, normalizeVin, objToFields,
   signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
 } from './lib.js';
@@ -214,6 +217,7 @@ async function media(req, env, user, url) {
     return json({ key, sha256, size: buf.byteLength, kind });
   }
   const key = decodeURIComponent(url.pathname.slice('/media/'.length));
+  if (key.startsWith('c/')) return catalogMedia(req, env, user, key);
   const k = parseMediaKey(key);
   if (!k) throw new HttpError(400, 'bad_key');
   const own = k.uid === user.uid;
@@ -231,6 +235,48 @@ async function media(req, env, user, url) {
   }
   if (req.method === 'DELETE') {
     if (!own) throw new HttpError(403, 'not_yours');
+    await env.MEDIA.delete(key);
+    return json({ ok: true });
+  }
+  return json({ error: 'not_found' }, 404);
+}
+
+async function catalogPut(req, env, user, url) {
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  const q = url.searchParams;
+  const make = q.get('make');
+  const model = q.get('model');
+  if (!validSlug(make) || !validSlug(model) || q.get('ext') !== 'jpg') throw new HttpError(400, 'bad_catalog');
+  const buf = await req.arrayBuffer();
+  if (!buf.byteLength) throw new HttpError(400, 'empty');
+  if (buf.byteLength > MEDIA_LIMITS.photo) throw new HttpError(413, 'too_large');
+  const sha256 = await sha256Hex(buf);
+  const rand = Math.random().toString(36).slice(2, 10).padEnd(6, '0');
+  const key = buildCatalogKey(make, model, sha256, rand);
+  await env.MEDIA.put(key, buf, {
+    httpMetadata: { contentType: 'image/jpeg' },
+    customMetadata: { uid: user.uid, make, model, sha256, uploadedAt: new Date().toISOString() },
+  });
+  return json({ key, sha256, size: buf.byteLength });
+}
+
+async function catalogMedia(req, env, user, key) {
+  if (!parseCatalogKey(key)) throw new HttpError(400, 'bad_key');
+  const obj = await env.MEDIA.get(key);
+  if (!obj) throw new HttpError(404, 'not_found');
+  if (req.method === 'GET') {
+    return new Response(obj.body, {
+      headers: {
+        'content-type': 'image/jpeg',
+        'cache-control': 'private, max-age=604800',
+        'x-sha256': obj.customMetadata?.sha256 || '',
+      },
+    });
+  }
+  if (req.method === 'DELETE') {
+    if (obj.customMetadata?.uid !== user.uid && !(await isAdmin(env, user.uid))) {
+      throw new HttpError(403, 'not_yours');
+    }
     await env.MEDIA.delete(key);
     return json({ ok: true });
   }
@@ -266,6 +312,7 @@ async function route(req, env) {
   }
 
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
+  if (req.method === 'PUT' && p === '/catalog') return catalogPut(req, env, user, url);
 
   const body = await req.json().catch(() => ({}));
 

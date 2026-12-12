@@ -96,6 +96,31 @@ class CarArt extends StatelessWidget {
       height: size);
 }
 
+/// Photo du véhicule prise par l'utilisateur (face avant de préférence),
+/// sinon une illustration de voiture.
+class VehicleAvatar extends ConsumerWidget {
+  final String vin;
+  final VehicleCard? card;
+  final double size;
+  const VehicleAvatar(
+      {super.key, required this.vin, this.card, this.size = 64});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photos = card?.photos ?? const <MediaItem>[];
+    final art = CarArt(vin: vin, color: card?.color, size: size);
+    if (photos.isEmpty) return art;
+    final m = photos.firstWhere((p) => p.note == 'Face avant',
+        orElse: () => photos.first);
+    final bytes = ref.watch(mediaBytesProvider(m.key)).valueOrNull;
+    if (bytes == null) return art;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * .18),
+      child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover),
+    );
+  }
+}
+
 /// Badge « Déclaré par le propriétaire » / « Vérifié par un professionnel ».
 class VerificationBadge extends StatelessWidget {
   final Verification v;

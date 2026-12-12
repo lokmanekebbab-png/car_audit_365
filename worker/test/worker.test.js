@@ -248,3 +248,33 @@ test('médias : envoi, empreinte, accès privé, suppression', async () => {
   assert.equal((await get(up.key, t1, 'DELETE')).status, 200);
   assert.equal(bucket.m.size, 0);
 });
+
+test('base partagée : photo floutée classée par marque/modèle', async () => {
+  const w = fakeWorld();
+  const bucket = fakeBucket();
+  const menv = { ...env, MEDIA: bucket };
+  const t1 = await idToken(goodClaims('u1'));
+  const t2 = await idToken(goodClaims('u2'));
+  const bytes = new TextEncoder().encode('jpeg-floute');
+  const put = (q, tok) => worker.fetch(new Request(`https://api.test/catalog?${q}`, {
+    method: 'PUT', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/octet-stream' }, body: bytes,
+  }), menv);
+  const call = (key, tok, method = 'GET') => worker.fetch(new Request(
+    `https://api.test/media/${encodeURIComponent(key)}`, { method, headers: { authorization: `Bearer ${tok}` } }), menv);
+
+  assert.equal((await put('make=Renault&model=clio&ext=jpg', t1)).status, 400);
+  assert.equal((await put('make=renault&model=../x&ext=jpg', t1)).status, 400);
+  assert.equal((await put('make=renault&model=clio&ext=png', t1)).status, 400);
+  const r = await put('make=renault&model=clio&ext=jpg', t1);
+  assert.equal(r.status, 200);
+  const up = await r.json();
+  assert.ok(up.key.startsWith('c/renault/clio/'));
+  assert.ok(!up.key.includes('u1'));
+  assert.equal(bucket.m.get(up.key).customMetadata.uid, 'u1');
+  assert.equal((await call(up.key, t2)).status, 200);           // lisible par tous
+  assert.equal((await call('c/../x', t2)).status, 400);
+  assert.equal((await call(up.key, t2, 'DELETE')).status, 403); // pas l'auteur
+  w.docs.set('admins/u2', { at: 1 });
+  assert.equal((await call(up.key, t2, 'DELETE')).status, 200); // administrateur
+  assert.equal(bucket.m.size, 0);
+});

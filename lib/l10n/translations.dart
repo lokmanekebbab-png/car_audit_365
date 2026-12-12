@@ -1037,4 +1037,21 @@ const Map<String, Tr> kTranslations = {
       Tr("شكرًا لاستعمالك CarAudit365.", "Thank you for using CarAudit365.", "感谢您使用 CarAudit365。"),
   "RAPPORT D'EXEMPLE - données de démonstration.":
       Tr("تقرير تجريبي - بيانات للعرض.", "SAMPLE REPORT - demo data.", "示例报告 - 演示数据。"),
+  // Photo du véhicule, base partagée, aperçu gratuit
+  "Informations de base":
+      Tr("المعلومات الأساسية", "Basic information", "基本信息"),
+  "Gratuit":
+      Tr("مجاني", "Free", "免费"),
+  "{n} photo(s) de ce modèle dans la base CarAudit365":
+      Tr("{n} صورة لهذا الطراز في قاعدة CarAudit365", "{n} photo(s) of this model in the CarAudit365 database", "CarAudit365 数据库中有此车型的 {n} 张照片"),
+  "Débloque-les avec le rapport complet":
+      Tr("افتحها مع التقرير الكامل", "Unlock them with the full report", "购买完整报告即可查看"),
+  "Partager mes photos avec la base CarAudit365":
+      Tr("مشاركة صوري مع قاعدة CarAudit365", "Share my photos with the CarAudit365 database", "与 CarAudit365 数据库分享我的照片"),
+  "La plaque est floutée sur ton téléphone avant l’envoi. Ni ton nom, ni la plaque, ni le VIN ne sont partagés. Les photos sont classées par marque et modèle et vérifiées avant publication.":
+      Tr("تُموَّه لوحة الترقيم على هاتفك قبل الإرسال. لا تتم مشاركة اسمك ولا لوحة الترقيم ولا رقم VIN. تُصنَّف الصور حسب العلامة والطراز وتُراجع قبل النشر.", "The plate is blurred on your phone before sending. Your name, plate and VIN are never shared. Photos are sorted by make and model and reviewed before publication.", "发送前会在您的手机上模糊车牌。您的姓名、车牌和 VIN 都不会被分享。照片按品牌和车型分类，并在发布前审核。"),
+  "Ajoute la photo de ta voiture":
+      Tr("أضف صورة سيارتك", "Add a photo of your car", "添加您的车辆照片"),
+  "Changer la photo":
+      Tr("تغيير الصورة", "Change photo", "更换照片"),
 };

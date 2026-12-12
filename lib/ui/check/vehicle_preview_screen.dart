@@ -1,3 +1,6 @@
+import 'package:caraudit/maintenance/media_service.dart';
+import 'package:caraudit/maintenance/catalog.dart';
+import 'dart:ui' show ImageFilter;
 import 'package:caraudit/api/credits/credits_api.dart';
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
@@ -36,14 +39,15 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
       return;
     }
     if (account.credits <= 0 && !account.isPaid(decoded.vin)) {
-      final bought = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(builder: (_) => const OffersScreen()));
+      final bought = await Navigator.of(context)
+          .push<bool>(MaterialPageRoute(builder: (_) => const OffersScreen()));
       if (bought != true || !mounted) return;
     }
     setState(() => _building = true);
     try {
-      final report =
-          await ref.read(reportBuilderProvider).build(decoded.vin, decoded: decoded);
+      final report = await ref
+          .read(reportBuilderProvider)
+          .build(decoded.vin, decoded: decoded);
       final api = ref.read(creditsApiProvider);
       final notifier = ref.read(accountProvider.notifier);
       bool ok;
@@ -60,8 +64,8 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
     } on CreditsApiException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(context
-                .tr('Recherche impossible pour le moment. Réessaie plus tard.'))));
+            content: Text(context.tr(
+                'Recherche impossible pour le moment. Réessaie plus tard.'))));
       }
     } finally {
       if (mounted) setState(() => _building = false);
@@ -137,9 +141,11 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
                                             .join(' ')
                                             .isEmpty
                                         ? context.tr('Véhicule')
-                                        : [d.make, d.model, d.modelYear?.toString()]
-                                            .whereType<String>()
-                                            .join(' '),
+                                        : [
+                                            d.make,
+                                            d.model,
+                                            d.modelYear?.toString()
+                                          ].whereType<String>().join(' '),
                                     style: const TextStyle(
                                         fontSize: 19,
                                         fontWeight: FontWeight.w700)),
@@ -163,6 +169,9 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
                       ]),
                     ]),
               ),
+              const SizedBox(height: 16),
+              _BaseInfo(d),
+              _CommunityTeaser(d, onUnlock: () => _getReport(d)),
               const SizedBox(height: 20),
               Text(context.tr('Ce que contient le rapport complet'),
                   style: const TextStyle(
@@ -179,9 +188,13 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
                     (Icons.campaign_outlined, 'Rappels constructeur'),
                     (Icons.timeline, 'Chronologie'),
                     (Icons.tune, 'Spécifications complètes'),
-                    (Icons.picture_as_pdf_outlined, 'Rapport PDF téléchargeable'),
+                    (
+                      Icons.picture_as_pdf_outlined,
+                      'Rapport PDF téléchargeable'
+                    ),
                   ])
                     ListTile(
+                      onTap: _building ? null : () => _getReport(d),
                       leading: Icon(i),
                       title: Text(context.tr(t)),
                       trailing: Icon(
@@ -241,4 +254,128 @@ class _Chip extends StatelessWidget {
             borderRadius: BorderRadius.circular(8)),
         child: Text(text, style: const TextStyle(fontSize: 13)),
       );
+}
+
+/// Informations de base, gratuites, issues du décodage du VIN.
+class _BaseInfo extends StatelessWidget {
+  final VinDecodeResult d;
+  const _BaseInfo(this.d);
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(String, String?)>[
+      ('Marque', d.make),
+      ('Modèle', d.model),
+      ('Année', d.modelYear?.toString()),
+      ('Version', d.trim ?? d.series),
+      ('Carrosserie', d.bodyClass),
+      ('Moteur', d.engineLabel),
+      ('Carburant', d.fuelType),
+      ('Boîte de vitesses', d.transmission),
+      ('Transmission', d.driveType),
+      ('Nombre de portes', d.doors?.toString()),
+      ('Constructeur', d.manufacturer),
+      (
+        "Pays d'assemblage",
+        [d.plantCity, d.plantCountry].whereType<String>().join(', ')
+      ),
+    ].where((r) => r.$2 != null && r.$2!.trim().isNotEmpty).toList();
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return CaCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text(context.tr('Informations de base'),
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+                color: CaTheme.success.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(20)),
+            child: Text(context.tr('Gratuit'),
+                style: const TextStyle(
+                    color: CaTheme.success,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        for (final (k, v) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                  width: 140,
+                  child: Text(context.tr(k),
+                      style: TextStyle(color: context.muted))),
+              Expanded(
+                  child: Text(v!,
+                      style: const TextStyle(fontWeight: FontWeight.w600))),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Photos du même modèle dans la base CarAudit365 : visibles floutées,
+/// débloquées avec le rapport.
+class _CommunityTeaser extends ConsumerWidget {
+  final VinDecodeResult d;
+  final VoidCallback onUnlock;
+  const _CommunityTeaser(this.d, {required this.onUnlock});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photos =
+        ref.watch(catalogPhotosProvider((d.make, d.model))).valueOrNull ??
+            const [];
+    if (photos.isEmpty) return const SizedBox.shrink();
+    final bytes = ref.watch(mediaBytesProvider(photos.first.key)).valueOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: InkWell(
+        key: const Key('preview-community'),
+        onTap: onUnlock,
+        borderRadius: BorderRadius.circular(18),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: SizedBox(
+            height: 150,
+            child: Stack(fit: StackFit.expand, children: [
+              if (bytes != null)
+                ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: Image.memory(bytes, fit: BoxFit.cover),
+                )
+              else
+                Container(color: context.surfaceAlt),
+              Container(color: Colors.black.withValues(alpha: .35)),
+              Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.lock_outline, color: Colors.white, size: 30),
+                  const SizedBox(height: 6),
+                  Text(
+                      context.tr(
+                          '{n} photo(s) de ce modèle dans la base CarAudit365',
+                          {'n': photos.length}),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15)),
+                  const SizedBox(height: 2),
+                  Text(context.tr('Débloque-les avec le rapport complet'),
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 12.5)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -149,7 +149,7 @@ class _Garage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        CarArt(vin: vin, color: card?.color, size: 64),
+                        VehicleAvatar(vin: vin, card: card, size: 64),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -316,7 +316,38 @@ class _Dashboard extends StatelessWidget {
         children: [
           CaCard(
             child: Column(children: [
-              Center(child: CarArt(vin: vin, color: card?.color, size: 128)),
+              Center(
+                child: InkWell(
+                  key: const Key('veh-photo'),
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) =>
+                          VehicleFormScreen(initial: card, vin: vin))),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    VehicleAvatar(vin: vin, card: card, size: 128),
+                    Positioned(
+                      right: -6,
+                      bottom: -6,
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                            color: CaTheme.yellow,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: context.cs.surface, width: 3)),
+                        child: const Icon(Icons.photo_camera_outlined,
+                            size: 18, color: CaTheme.ink),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                  context.tr((card?.photos ?? const []).isEmpty
+                      ? 'Ajoute la photo de ta voiture'
+                      : 'Changer la photo'),
+                  style: TextStyle(color: context.muted, fontSize: 12.5)),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(

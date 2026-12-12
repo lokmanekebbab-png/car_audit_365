@@ -8,8 +8,8 @@ import 'package:image_picker/image_picker.dart';
 /// la reconnaissance de texte ML Kit, sur le téléphone, sans Internet.
 /// Renvoie le VIN choisi, ou null.
 Future<String?> scanVinWithCamera(BuildContext context) async {
-  final photo = await ImagePicker().pickImage(
-      source: ImageSource.camera, maxWidth: 2400, imageQuality: 92);
+  final photo = await ImagePicker()
+      .pickImage(source: ImageSource.camera, maxWidth: 2400, imageQuality: 92);
   if (photo == null || !context.mounted) return null;
 
   final recognizer = TextRecognizer(script: TextRecognitionScript.latin);

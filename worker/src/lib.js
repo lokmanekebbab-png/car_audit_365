@@ -173,6 +173,17 @@ export function parseMediaKey(key) {
   return m ? { uid: m[1], vin: m[2], entry: m[3] } : null;
 }
 
+/** Photo de la base partagée : c/{marque}/{modele}/{sha16}-{rand}.jpg (sans VIN ni uid). */
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export function validSlug(s) { return typeof s === 'string' && s.length <= 40 && SLUG_RE.test(s); }
+export function buildCatalogKey(make, model, sha256, rand) {
+  return `c/${make}/${model}/${sha256.slice(0, 16)}-${rand}.jpg`;
+}
+export function parseCatalogKey(key) {
+  const m = /^c\/([a-z0-9-]{1,40})\/([a-z0-9-]{1,40})\/[a-f0-9]{16}-[a-z0-9]{6,16}\.jpg$/.exec(String(key || ''));
+  return m && validSlug(m[1]) && validSlug(m[2]) ? { make: m[1], model: m[2] } : null;
+}
+
 export function validEntryId(id) { return ID_RE.test(String(id || '')); }
 
 export async function sha256Hex(buf) {

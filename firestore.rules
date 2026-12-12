@@ -97,6 +97,25 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // Base partagée de photos (plaques floutées sur le téléphone, sans VIN,
+    // sans plaque ni identité). Visible seulement après validation.
+    match /catalog/{id} {
+      allow read: if signedIn()
+        && (resource.data.status == 'approved' || resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['make', 'model', 'makeLabel', 'modelLabel', 'year',
+             'color', 'view', 'key', 'uid', 'platesBlurred', 'status', 'createdAt'])
+        && request.resource.data.make is string && request.resource.data.make.size() <= 40
+        && request.resource.data.model is string && request.resource.data.model.size() <= 40
+        && request.resource.data.key is string
+        && request.resource.data.key.matches('^c/[a-z0-9-]+/[a-z0-9-]+/[a-f0-9]{16}-[a-z0-9]{6,16}[.]jpg$');
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

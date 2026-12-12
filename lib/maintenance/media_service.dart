@@ -59,6 +59,11 @@ abstract class MediaService {
       {required String vin, required String entryId, int? mileage});
   Future<Uint8List> download(String key);
   Future<void> delete(String key);
+
+  /// Photo (déjà floutée) pour la base partagée, classée par marque/modèle.
+  /// Retourne la clé R2 « c/marque/modele/... ».
+  Future<String> uploadCatalog(Uint8List jpeg,
+      {required String make, required String model});
 }
 
 String sha256Of(List<int> bytes) => crypto.sha256.convert(bytes).toString();
@@ -67,7 +72,8 @@ class HttpMediaService implements MediaService {
   final String baseUrl;
   final Future<String?> Function() token;
   final http.Client _http;
-  HttpMediaService({required this.baseUrl, required this.token, http.Client? client})
+  HttpMediaService(
+      {required this.baseUrl, required this.token, http.Client? client})
       : _http = client ?? http.Client();
 
   Future<Map<String, String>> _auth() async {
@@ -80,7 +86,8 @@ class HttpMediaService implements MediaService {
   Future<MediaItem> upload(PendingMedia m,
       {required String vin, required String entryId, int? mileage}) async {
     final bytes = await m.file.readAsBytes();
-    if (bytes.length > (m.video ? MediaService.maxVideo : MediaService.maxPhoto)) {
+    if (bytes.length >
+        (m.video ? MediaService.maxVideo : MediaService.maxPhoto)) {
       throw const MediaException('too_large');
     }
     final local = sha256Of(bytes);
@@ -92,9 +99,12 @@ class HttpMediaService implements MediaService {
       'phase': m.phase.code,
     });
     final r = await _http.put(uri,
-        headers: {...await _auth(), 'content-type': 'application/octet-stream'}, body: bytes);
-    final d = jsonDecode(r.body.isEmpty ? '{}' : r.body) as Map<String, dynamic>;
-    if (r.statusCode != 200) throw MediaException(d['error']?.toString() ?? 'http_${r.statusCode}');
+        headers: {...await _auth(), 'content-type': 'application/octet-stream'},
+        body: bytes);
+    final d =
+        jsonDecode(r.body.isEmpty ? '{}' : r.body) as Map<String, dynamic>;
+    if (r.statusCode != 200)
+      throw MediaException(d['error']?.toString() ?? 'http_${r.statusCode}');
     // L'empreinte calculée par le serveur doit être identique à la nôtre.
     if (d['sha256'] != local) throw const MediaException('hash_mismatch');
     return MediaItem(
@@ -114,8 +124,28 @@ class HttpMediaService implements MediaService {
   }
 
   @override
+  Future<String> uploadCatalog(Uint8List jpeg,
+      {required String make, required String model}) async {
+    if (jpeg.length > MediaService.maxPhoto)
+      throw const MediaException('too_large');
+    final uri = Uri.parse('$baseUrl/catalog')
+        .replace(queryParameters: {'make': make, 'model': model, 'ext': 'jpg'});
+    final r = await _http.put(uri,
+        headers: {...await _auth(), 'content-type': 'application/octet-stream'},
+        body: jpeg);
+    final d =
+        jsonDecode(r.body.isEmpty ? '{}' : r.body) as Map<String, dynamic>;
+    if (r.statusCode != 200)
+      throw MediaException(d['error']?.toString() ?? 'http_${r.statusCode}');
+    if (d['sha256'] != sha256Of(jpeg))
+      throw const MediaException('hash_mismatch');
+    return d['key'] as String;
+  }
+
+  @override
   Future<Uint8List> download(String key) async {
-    final r = await _http.get(Uri.parse('$baseUrl/media/${Uri.encodeComponent(key)}'),
+    final r = await _http.get(
+        Uri.parse('$baseUrl/media/${Uri.encodeComponent(key)}'),
         headers: await _auth());
     if (r.statusCode != 200) throw MediaException('http_${r.statusCode}');
     return r.bodyBytes;
@@ -138,7 +168,8 @@ class MemoryMediaService implements MediaService {
       {required String vin, required String entryId, int? mileage}) async {
     final bytes = await m.file.readAsBytes();
     final h = sha256Of(bytes);
-    final key = 'm/u/$vin/$entryId/${h.substring(0, 16)}-${(_n++).toString().padLeft(6, '0')}.${m.ext}';
+    final key =
+        'm/u/$vin/$entryId/${h.substring(0, 16)}-${(_n++).toString().padLeft(6, '0')}.${m.ext}';
     files[key] = bytes;
     return MediaItem(
         key: key,
@@ -156,6 +187,15 @@ class MemoryMediaService implements MediaService {
   }
 
   @override
+  Future<String> uploadCatalog(Uint8List jpeg,
+      {required String make, required String model}) async {
+    final key =
+        'c/$make/$model/${sha256Of(jpeg).substring(0, 16)}-${(_n++).toString().padLeft(6, '0')}.jpg';
+    files[key] = jpeg;
+    return key;
+  }
+
+  @override
   Future<Uint8List> download(String key) async =>
       files[key] ?? (throw const MediaException('not_found'));
 
@@ -164,7 +204,8 @@ class MemoryMediaService implements MediaService {
 }
 
 final mediaServiceProvider = Provider<MediaService>((ref) => HttpMediaService(
-    baseUrl: kCarauditApiUrl, token: () => ref.read(authServiceProvider).idToken()));
+    baseUrl: kCarauditApiUrl,
+    token: () => ref.read(authServiceProvider).idToken()));
 
 /// Octets d'un média (miniatures), mis en cache le temps de l'écran.
 final mediaBytesProvider = FutureProvider.autoDispose.family<Uint8List, String>(

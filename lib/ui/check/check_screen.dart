@@ -146,8 +146,8 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
           key: const Key('sos-button'),
           tooltip: context.tr('Signaler un incident'),
           icon: const Icon(Icons.sos, color: CaTheme.danger),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const IncidentScreen())),
+          onPressed: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const IncidentScreen())),
         ),
       ]),
       body: ListView(

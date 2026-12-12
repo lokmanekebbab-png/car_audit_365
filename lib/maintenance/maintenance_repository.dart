@@ -131,7 +131,8 @@ class MemoryMaintenanceRepository implements MaintenanceRepository {
   Future<List<MaintenanceEntry>> forVin(String vin, {String? uid}) async =>
       FirestoreMaintenanceRepository._sorted(_items.where((e) =>
           e.vin == vin &&
-          (e.status == ModerationStatus.approved || (uid != null && e.uid == uid))));
+          (e.status == ModerationStatus.approved ||
+              (uid != null && e.uid == uid))));
 
   @override
   Future<List<MaintenanceEntry>> mine(String uid) async =>
@@ -139,7 +140,8 @@ class MemoryMaintenanceRepository implements MaintenanceRepository {
 
   @override
   Future<MaintenanceEntry> add(MaintenanceEntry e, {File? invoice}) async {
-    final saved = MaintenanceEntry.fromMap(e.id.isEmpty ? 'm${_next++}' : e.id, {
+    final saved =
+        MaintenanceEntry.fromMap(e.id.isEmpty ? 'm${_next++}' : e.id, {
       ...e.toMap(),
       'hasInvoice': invoice != null || e.hasInvoice,
       'status': ModerationStatus.pending.code,
@@ -179,7 +181,9 @@ class FirestoreGarageRepository implements GarageRepository {
 
   static Map<String, dynamic> _ts(Map<String, Object?> m) => {
         for (final e in m.entries)
-          e.key: e.value is DateTime ? Timestamp.fromDate(e.value as DateTime) : _deep(e.value)
+          e.key: e.value is DateTime
+              ? Timestamp.fromDate(e.value as DateTime)
+              : _deep(e.value)
       };
   static Object? _deep(Object? v) => v is List
       ? [for (final x in v) x is Map<String, Object?> ? _ts(x) : x]
@@ -187,7 +191,10 @@ class FirestoreGarageRepository implements GarageRepository {
 
   @override
   Future<List<VehicleCard>> vehicles(String uid) async =>
-      (await _garage(uid).get()).docs.map((d) => VehicleCard.fromMap(d.data())).toList()
+      (await _garage(uid).get())
+          .docs
+          .map((d) => VehicleCard.fromMap(d.data()))
+          .toList()
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
   @override
@@ -209,10 +216,12 @@ class FirestoreGarageRepository implements GarageRepository {
         ..sort((a, b) => b.date.compareTo(a.date));
 
   @override
-  Future<void> addExpense(String uid, Expense e) => _exp(uid).add(_ts(e.toMap()));
+  Future<void> addExpense(String uid, Expense e) =>
+      _exp(uid).add(_ts(e.toMap()));
 
   @override
-  Future<void> deleteExpense(String uid, Expense e) => _exp(uid).doc(e.id).delete();
+  Future<void> deleteExpense(String uid, Expense e) =>
+      _exp(uid).doc(e.id).delete();
 
   @override
   String newEntryId(String vin) =>
@@ -220,7 +229,9 @@ class FirestoreGarageRepository implements GarageRepository {
 }
 
 class MemoryGarageRepository implements GarageRepository {
-  MemoryGarageRepository({Iterable<VehicleCard> vehicles = const [], Iterable<Expense> expenses = const []})
+  MemoryGarageRepository(
+      {Iterable<VehicleCard> vehicles = const [],
+      Iterable<Expense> expenses = const []})
       : _v = {for (final v in vehicles) v.vin: v},
         _e = [...expenses];
   final Map<String, VehicleCard> _v;
@@ -235,22 +246,33 @@ class MemoryGarageRepository implements GarageRepository {
   Future<void> saveVehicle(String uid, VehicleCard v) async => _v[v.vin] = v;
   @override
   Future<List<Expense>> expenses(String uid, String vin) async =>
-      _e.where((e) => e.vin == vin).toList()..sort((a, b) => b.date.compareTo(a.date));
+      _e.where((e) => e.vin == vin).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
   @override
   Future<void> addExpense(String uid, Expense e) async => _e.add(Expense(
-      id: 'x${_n++}', vin: e.vin, kind: e.kind, date: e.date, amount: e.amount, note: e.note));
+      id: 'x${_n++}',
+      vin: e.vin,
+      kind: e.kind,
+      date: e.date,
+      amount: e.amount,
+      note: e.note));
   @override
-  Future<void> deleteExpense(String uid, Expense e) async => _e.removeWhere((x) => x.id == e.id);
+  Future<void> deleteExpense(String uid, Expense e) async =>
+      _e.removeWhere((x) => x.id == e.id);
   @override
-  String newEntryId(String vin) => 'e${DateTime.now().microsecondsSinceEpoch}${_n++}';
+  String newEntryId(String vin) =>
+      'e${DateTime.now().microsecondsSinceEpoch}${_n++}';
 }
 
-final garageRepositoryProvider = Provider<GarageRepository>((ref) => FirestoreGarageRepository());
+final garageRepositoryProvider =
+    Provider<GarageRepository>((ref) => FirestoreGarageRepository());
 
-String? _uid(Ref ref) =>
-    (ref.watch(authUserProvider).valueOrNull ?? ref.watch(authServiceProvider).currentUser)?.uid;
+String? _uid(Ref ref) => (ref.watch(authUserProvider).valueOrNull ??
+        ref.watch(authServiceProvider).currentUser)
+    ?.uid;
 
-final myVehiclesProvider = FutureProvider.autoDispose<List<VehicleCard>>((ref) async {
+final myVehiclesProvider =
+    FutureProvider.autoDispose<List<VehicleCard>>((ref) async {
   final uid = _uid(ref);
   if (uid == null) return const [];
   return ref.watch(garageRepositoryProvider).vehicles(uid);

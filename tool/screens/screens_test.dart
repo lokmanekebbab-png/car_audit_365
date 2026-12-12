@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/auth/auth_service.dart';
+import 'package:caraudit/models/vehicle_catalog.dart';
 import 'package:caraudit/models/vehicle_history.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/providers/vehicle_history_provider.dart';
@@ -31,6 +32,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/maintenance/media_service.dart';
+import 'package:caraudit/maintenance/catalog.dart';
 import 'package:caraudit/ui/maintenance/vehicle_form_screen.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
@@ -90,10 +92,13 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       garageRepositoryProvider.overrideWithValue(_sampleGarage()),
       mediaServiceProvider.overrideWithValue(_media),
       vinPreviewProvider.overrideWith(
-          (ref, vin) async => sampleReport().decode),
+          (ref, vin) async => vin == _va ? _clioDecode : sampleReport().decode),
+      catalogRepositoryProvider.overrideWithValue(_sampleCatalog()),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
           stolen: stolen,
-          countries: stolen ? const {'FR': true, 'ES': false, 'IT': false} : const {})),
+          countries: stolen
+              ? const {'FR': true, 'ES': false, 'IT': false}
+              : const {})),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -134,7 +139,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
   if (scroll != 0) {
     final rs = find.byKey(const Key('report-scroll'));
     for (var left = scroll; left > 0; left -= 600) {
-      await tester.drag(rs.evaluate().isEmpty ? find.byType(Scrollable).first : rs,
+      await tester.drag(
+          rs.evaluate().isEmpty ? find.byType(Scrollable).first : rs,
           Offset(0, -(left > 600 ? 600.0 : left)));
       await tester.pump();
     }
@@ -159,15 +165,20 @@ ButtonStyle? _fbButton(ButtonStyle? s) {
   final ts = s?.textStyle?.resolve({});
   if (s == null || ts == null) return s;
   return s.copyWith(
-      textStyle: WidgetStatePropertyAll(
-          ts.copyWith(fontFamilyFallback: _fallback)));
+      textStyle:
+          WidgetStatePropertyAll(ts.copyWith(fontFamilyFallback: _fallback)));
 }
 
 const _va = 'VF15R0J0H62012345', _vb = 'WVWZZZCDZMW012345';
 final _media = MemoryMediaService();
 
 MediaItem _mi(String key, String file, MediaPhase ph, String cat, DateTime at,
-    {bool video = false, bool live = true, double? lat, double? lng, int km = 71400}) {
+    {bool video = false,
+    bool live = true,
+    double? lat,
+    double? lng,
+    int km = 71400,
+    String? note}) {
   final bytes = File(file).readAsBytesSync();
   _media.files[key] = bytes;
   return MediaItem(
@@ -181,77 +192,211 @@ MediaItem _mi(String key, String file, MediaPhase ph, String cat, DateTime at,
       sha256: sha256Of(bytes),
       size: bytes.length,
       lat: lat,
-      lng: lng);
+      lng: lng,
+      note: note);
 }
 
 MaintenanceRepository _sampleCarnet() {
-  MaintenanceEntry m(String id, String vin, MaintenanceType t, DateTime d, int km,
-          {String? garage, int? cost, String? notes, bool inv = false,
+  MaintenanceEntry m(
+          String id, String vin, MaintenanceType t, DateTime d, int km,
+          {String? garage,
+          int? cost,
+          String? notes,
+          bool inv = false,
           ModerationStatus s = ModerationStatus.approved,
-          List<Part> parts = const [], int? labour, int? nextKm, DateTime? nextDate,
-          List<MediaItem> media = const [], Verification v = Verification.owner}) =>
-      MaintenanceEntry(id: id, vin: vin, uid: 'u1', type: t, date: d, mileage: km,
-          garage: garage, cost: cost, notes: notes, hasInvoice: inv, status: s,
-          parts: parts, labourCost: labour, nextDueKm: nextKm, nextDueDate: nextDate,
-          media: media, verification: v);
+          List<Part> parts = const [],
+          int? labour,
+          int? nextKm,
+          DateTime? nextDate,
+          List<MediaItem> media = const [],
+          Verification v = Verification.owner}) =>
+      MaintenanceEntry(
+          id: id,
+          vin: vin,
+          uid: 'u1',
+          type: t,
+          date: d,
+          mileage: km,
+          garage: garage,
+          cost: cost,
+          notes: notes,
+          hasInvoice: inv,
+          status: s,
+          parts: parts,
+          labourCost: labour,
+          nextDueKm: nextKm,
+          nextDueDate: nextDate,
+          media: media,
+          verification: v);
   // Photos de démonstration : plaques floutées (loi 18-07).
   const c = 'tool/screens/samples';
   return MemoryMaintenanceRepository([
     m('1', _va, MaintenanceType.oil, DateTime(2023, 5, 14), 31500,
-        garage: 'Speedy Auto Bir Mourad Raïs', cost: 8200, notes: 'Huile 5W40 Elf + filtre à huile', inv: true),
+        garage: 'Speedy Auto Bir Mourad Raïs',
+        cost: 8200,
+        notes: 'Huile 5W40 Elf + filtre à huile',
+        inv: true),
     m('2', _va, MaintenanceType.tires, DateTime(2024, 3, 2), 42800,
-        garage: 'Pneus Service Kouba', v: Verification.pro, labour: 2000,
+        garage: 'Pneus Service Kouba',
+        v: Verification.pro,
+        labour: 2000,
         parts: const [
-          Part(name: 'Pneus 195/55 R16', brand: 'Michelin', ref: 'Primacy 4', qty: 4, unitPrice: 14500, warrantyMonths: 24, nextDueKm: 82800),
+          Part(
+              name: 'Pneus 195/55 R16',
+              brand: 'Michelin',
+              ref: 'Primacy 4',
+              qty: 4,
+              unitPrice: 14500,
+              warrantyMonths: 24,
+              nextDueKm: 82800),
           Part(name: 'Équilibrage + valves', qty: 4, unitPrice: 500),
         ]),
     m('3', _va, MaintenanceType.battery, DateTime(2024, 12, 18), 51200,
-        garage: 'Électricité Auto Hussein Dey', cost: 16500,
-        parts: const [Part(name: 'Batterie 12V 60Ah', brand: 'Varta', ref: 'E44', unitPrice: 15000, warrantyMonths: 24)]),
+        garage: 'Électricité Auto Hussein Dey',
+        cost: 16500,
+        parts: const [
+          Part(
+              name: 'Batterie 12V 60Ah',
+              brand: 'Varta',
+              ref: 'E44',
+              unitPrice: 15000,
+              warrantyMonths: 24)
+        ]),
     m('4', _va, MaintenanceType.body, DateTime(2025, 6, 9), 58700,
-        garage: 'Tôlerie Peinture Chéraga', cost: 38000, notes: 'Rayure portière droite, débosselage et peinture', inv: true,
+        garage: 'Tôlerie Peinture Chéraga',
+        cost: 38000,
+        notes: 'Rayure portière droite, débosselage et peinture',
+        inv: true,
         media: [
-          _mi('k/b1', '$c/clio2.jpg', MediaPhase.before, 'Carrosserie', DateTime(2025, 6, 9, 17, 40), lat: 36.7525, lng: 3.04197, km: 58700),
-          _mi('k/b2', '$c/clio4.jpg', MediaPhase.after, 'Carrosserie', DateTime(2025, 6, 16, 12, 5), km: 58720),
+          _mi('k/b1', '$c/clio2.jpg', MediaPhase.before, 'Carrosserie',
+              DateTime(2025, 6, 9, 17, 40),
+              lat: 36.7525, lng: 3.04197, km: 58700),
+          _mi('k/b2', '$c/clio4.jpg', MediaPhase.after, 'Carrosserie',
+              DateTime(2025, 6, 16, 12, 5),
+              km: 58720),
         ]),
     m('5', _va, MaintenanceType.aircon, DateTime(2025, 7, 1), 60100,
-        garage: 'Clim Auto Bab Ezzouar', cost: 7000, notes: 'Recharge gaz R134a + filtre habitacle'),
+        garage: 'Clim Auto Bab Ezzouar',
+        cost: 7000,
+        notes: 'Recharge gaz R134a + filtre habitacle'),
     m('6', _va, MaintenanceType.service, DateTime(2026, 10, 20), 71400,
-        garage: 'Renault Service Alger', s: ModerationStatus.pending, labour: 7500,
-        notes: 'Révision 75 000 km : vidange, filtres, bougies, contrôle freins et courroie.',
-        nextKm: 86400, nextDate: DateTime(2027, 10, 20),
+        garage: 'Renault Service Alger',
+        s: ModerationStatus.pending,
+        labour: 7500,
+        notes:
+            'Révision 75 000 km : vidange, filtres, bougies, contrôle freins et courroie.',
+        nextKm: 86400,
+        nextDate: DateTime(2027, 10, 20),
         parts: const [
-          Part(name: 'Huile moteur 5W40', brand: 'Elf', ref: 'Evolution 900', qty: 5, unitPrice: 1400, nextDueKm: 86400),
-          Part(name: 'Filtre à huile', brand: 'Renault', ref: '8200768913', unitPrice: 1300, nextDueKm: 86400),
-          Part(name: 'Bougies', brand: 'NGK', ref: 'PLZKAR6A', qty: 3, unitPrice: 1600, nextDueKm: 101400),
+          Part(
+              name: 'Huile moteur 5W40',
+              brand: 'Elf',
+              ref: 'Evolution 900',
+              qty: 5,
+              unitPrice: 1400,
+              nextDueKm: 86400),
+          Part(
+              name: 'Filtre à huile',
+              brand: 'Renault',
+              ref: '8200768913',
+              unitPrice: 1300,
+              nextDueKm: 86400),
+          Part(
+              name: 'Bougies',
+              brand: 'NGK',
+              ref: 'PLZKAR6A',
+              qty: 3,
+              unitPrice: 1600,
+              nextDueKm: 101400),
         ],
         media: [
-          _mi('k/s1', '$c/clio3.jpg', MediaPhase.before, 'Extérieur', DateTime(2026, 10, 20, 8, 55)),
-          _mi('k/s2', '$c/clio1.jpg', MediaPhase.before, 'Extérieur', DateTime(2026, 10, 20, 8, 56)),
-          _mi('k/s3', '$c/clio2.jpg', MediaPhase.after, 'Extérieur', DateTime(2026, 10, 20, 11, 10), live: false),
-          _mi('k/s4', '$c/clio3.jpg', MediaPhase.control, 'Démarrage à froid', DateTime(2026, 10, 20, 11, 20), video: true),
+          _mi('k/s1', '$c/clio3.jpg', MediaPhase.before, 'Extérieur',
+              DateTime(2026, 10, 20, 8, 55)),
+          _mi('k/s2', '$c/clio1.jpg', MediaPhase.before, 'Extérieur',
+              DateTime(2026, 10, 20, 8, 56)),
+          _mi('k/s3', '$c/clio2.jpg', MediaPhase.after, 'Extérieur',
+              DateTime(2026, 10, 20, 11, 10),
+              live: false),
+          _mi('k/s4', '$c/clio3.jpg', MediaPhase.control, 'Démarrage à froid',
+              DateTime(2026, 10, 20, 11, 20),
+              video: true),
         ]),
     m('7', _vb, MaintenanceType.timing, DateTime(2026, 6, 14), 98000,
         garage: 'VW Service Oran', cost: 54000, inv: true, nextKm: 218000),
   ]);
 }
 
+const _clioDecode = VinDecodeResult(
+  vin: _va,
+  make: 'Renault',
+  model: 'Clio 4',
+  modelYear: 2019,
+  trim: 'Limited',
+  manufacturer: 'Renault SAS',
+  bodyClass: 'Berline compacte 5 portes',
+  fuelType: 'Essence',
+  displacementL: 0.9,
+  cylinders: 3,
+  horsepower: 90,
+  engineModel: 'TCe 90 (H4B)',
+  transmission: 'Manuelle 5 rapports',
+  driveType: 'Traction',
+  doors: 5,
+  plantCity: 'Bursa',
+  plantCountry: 'Turquie',
+  sources: {DataSource.localWmi},
+);
+
+MemoryCatalogRepository _sampleCatalog() {
+  CatalogPhoto c(String id, String file, String view) {
+    final bytes = File(file).readAsBytesSync();
+    final key =
+        'c/renault/clio/${sha256Of(bytes).substring(0, 16)}-00000$id.jpg';
+    _media.files[key] = bytes;
+    return CatalogPhoto(
+        id: id,
+        make: 'renault',
+        model: 'clio',
+        makeLabel: 'Renault',
+        modelLabel: 'Clio 4',
+        view: view,
+        key: key,
+        uid: 'u9',
+        platesBlurred: 1,
+        status: CatalogStatus.approved,
+        createdAt: DateTime(2026, 12, 1));
+  }
+
+  return MemoryCatalogRepository([
+    c('1', 'tool/screens/samples/clio3.jpg', 'Face avant'),
+    c('2', 'tool/screens/samples/clio1.jpg', 'Arrière'),
+    c('3', 'tool/screens/samples/clio2.jpg', 'Profil'),
+  ]);
+}
+
+VehicleCard _clioCard() => VehicleCard(
+        vin: _va,
+        createdAt: DateTime(2023, 1, 1),
+        make: 'Renault',
+        model: 'Clio 4',
+        version: 'Limited',
+        year: 2019,
+        plate: '00000-119-16',
+        fuel: 'Essence',
+        displacement: '0.9 TCe',
+        powerHp: 90,
+        gearbox: 'Manuelle',
+        color: 'Gris titanium',
+        currentKm: 72100,
+        owners: 1,
+        photos: [
+          _mi('k/v1', 'tool/screens/samples/clio3.jpg', MediaPhase.after,
+              'Extérieur', DateTime(2026, 9, 1),
+              km: 70000, note: 'Face avant'),
+        ]);
+
 GarageRepository _sampleGarage() => MemoryGarageRepository(vehicles: [
-      VehicleCard(
-          vin: _va,
-          createdAt: DateTime(2023, 1, 1),
-          make: 'Renault',
-          model: 'Clio 4',
-          version: 'Limited',
-          year: 2019,
-          plate: '00000-119-16',
-          fuel: 'Essence',
-          displacement: '0.9 TCe',
-          powerHp: 90,
-          gearbox: 'Manuelle',
-          color: 'Gris titanium',
-          currentKm: 72100,
-          owners: 1),
+      _clioCard(),
       VehicleCard(
           vin: _vb,
           createdAt: DateTime(2024, 1, 1),
@@ -267,10 +412,31 @@ GarageRepository _sampleGarage() => MemoryGarageRepository(vehicles: [
           currentKm: 99000,
           owners: 1),
     ], expenses: [
-      Expense(id: 'x1', vin: _va, kind: ExpenseKind.fuel, date: DateTime(2026, 12, 5), amount: 3500, note: 'Plein'),
-      Expense(id: 'x2', vin: _va, kind: ExpenseKind.insurance, date: DateTime(2026, 1, 10), amount: 24500),
-      Expense(id: 'x3', vin: _va, kind: ExpenseKind.washing, date: DateTime(2026, 11, 20), amount: 800),
-      Expense(id: 'x4', vin: _va, kind: ExpenseKind.tax, date: DateTime(2026, 3, 30), amount: 3000),
+      Expense(
+          id: 'x1',
+          vin: _va,
+          kind: ExpenseKind.fuel,
+          date: DateTime(2026, 12, 5),
+          amount: 3500,
+          note: 'Plein'),
+      Expense(
+          id: 'x2',
+          vin: _va,
+          kind: ExpenseKind.insurance,
+          date: DateTime(2026, 1, 10),
+          amount: 24500),
+      Expense(
+          id: 'x3',
+          vin: _va,
+          kind: ExpenseKind.washing,
+          date: DateTime(2026, 11, 20),
+          amount: 800),
+      Expense(
+          id: 'x4',
+          vin: _va,
+          kind: ExpenseKind.tax,
+          date: DateTime(2026, 3, 30),
+          amount: 3000),
     ]);
 
 class _StaticAuth implements AuthService {
@@ -295,10 +461,10 @@ ThemeData _fb(ThemeData t) => t.copyWith(
     appBarTheme: t.appBarTheme.copyWith(
         titleTextStyle: t.appBarTheme.titleTextStyle
             ?.copyWith(fontFamilyFallback: _fallback)),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-        style: _fbButton(t.elevatedButtonTheme.style)),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-        style: _fbButton(t.outlinedButtonTheme.style)),
+    elevatedButtonTheme:
+        ElevatedButtonThemeData(style: _fbButton(t.elevatedButtonTheme.style)),
+    outlinedButtonTheme:
+        OutlinedButtonThemeData(style: _fbButton(t.outlinedButtonTheme.style)),
     textButtonTheme:
         TextButtonThemeData(style: _fbButton(t.textButtonTheme.style)));
 
@@ -311,99 +477,269 @@ void main() {
         MemoryImage(File('tool/screens/logos/$slug.png').readAsBytesSync());
   });
 
-  final withReports = AccountState(
-      loaded: true, credits: 1, reports: [sampleReport()]);
+  final withReports =
+      AccountState(loaded: true, credits: 1, reports: [sampleReport()]);
 
-  testWidgets('01 verifie', (t) => shot(t, '01_verifie_une_auto', const MainScreen()));
+  testWidgets(
+      '01 verifie', (t) => shot(t, '01_verifie_une_auto', const MainScreen()));
   testWidgets('02 offres', (t) => shot(t, '02_offres', const OffersScreen()));
-  testWidgets('03 apercu',
-      (t) => shot(t, '03_apercu_vin', const VehiclePreviewScreen(vin: 'JN1BAAB10Z0012345')));
-  testWidgets('04 rapport', (t) => shot(t, '04_rapport_haut', ReportScreen(report: sampleReport())));
-  testWidgets('05 rapport resume',
-      (t) => shot(t, '05_rapport_resume', ReportScreen(report: sampleReport()), scroll: 1500));
-  testWidgets('06 rapport km',
-      (t) => shot(t, '06_rapport_kilometrage', ReportScreen(report: sampleReport()), scroll: 3500));
-  testWidgets('07 rapport dommage',
-      (t) => shot(t, '07_rapport_dommage', ReportScreen(report: sampleReport()), scroll: 5200));
-  testWidgets('08 rapport chrono',
-      (t) => shot(t, '08_rapport_chronologie', ReportScreen(report: sampleReport()), scroll: 7200));
-  testWidgets('09 rapports', (t) => shot(t, '09_rapports', const ReportsScreen(), account: withReports));
-  testWidgets('10 compte', (t) => shot(t, '10_compte', const AccountScreen(), account: withReports));
-  testWidgets('11 sombre', (t) => shot(t, '11_sombre_verifie', const CheckScreen(), mode: ThemeMode.dark));
-  testWidgets('13 arabe', (t) => shot(t, '13_arabe_verifie', const MainScreen(), lang: AppLang.ar));
-  testWidgets('14 arabe offres', (t) => shot(t, '14_arabe_offres', const OffersScreen(), lang: AppLang.ar));
-  testWidgets('15 chinois', (t) => shot(t, '15_chinois_rapport', ReportScreen(report: sampleReport()), lang: AppLang.zh, scroll: 1500));
-  testWidgets('16 anglais', (t) => shot(t, '16_anglais_compte', const AccountScreen(), lang: AppLang.en, account: withReports));
-  testWidgets('17 plaque', (t) => shot(t, '17_plaque_algerie', const CheckScreen(), tap: 'IMM', scroll: 250));
-  testWidgets('18 vin scan', (t) => shot(t, '18_vin_scanner', const CheckScreen(), scroll: 250));
-  final fix = GeoResult.ok(GeoFix(36.75383, 3.05882, 9, DateTime(2026, 12, 12, 11, 42)));
-  testWidgets('19 vole apercu', (t) => shot(t, '19_vehicule_vole_alerte',
-      const VehiclePreviewScreen(vin: 'VF1BB05CF26012345'), stolen: true));
-  testWidgets('20 signalement vole', (t) => shot(t, '20_signalement_vehicule_vole',
-      IncidentScreen(initialType: IncidentType.wanted, vin: 'VF1BB05CF26012345',
-          vehicle: 'Renault Clio 2007', stolenCountries: const ['FR'], debugLocation: fix)));
-  testWidgets('21 signaler incident', (t) => shot(t, '21_signaler_incident',
-      IncidentScreen(debugLocation: fix)));
-  testWidgets('22 chute', (t) => shot(t, '22_chute_tout_va_bien', const FallAlertScreen(), settle: false));
-  testWidgets('23 compte securite', (t) => shot(t, '23_compte_securite', const AccountScreen(), account: withReports, scroll: 200));
-  testWidgets('24 arabe signalement', (t) => shot(t, '24_arabe_signalement',
-      IncidentScreen(initialType: IncidentType.accident, debugLocation: fix), lang: AppLang.ar));
-  testWidgets('25 confidentialite', (t) => shot(t, '25_politique_confidentialite', const LegalScreen(kind: LegalDocKind.privacy)));
-  testWidgets('26 cgu', (t) => shot(t, '26_conditions_utilisation', const LegalScreen(kind: LegalDocKind.terms)));
-  testWidgets('27 cookies', (t) => shot(t, '27_cookies', const LegalScreen(kind: LegalDocKind.cookies)));
-  testWidgets('28 compte juridique', (t) => shot(t, '28_compte_juridique', const AccountScreen(), account: withReports, scroll: 900));
+  testWidgets(
+      '03 apercu',
+      (t) => shot(t, '03_apercu_vin',
+          const VehiclePreviewScreen(vin: 'JN1BAAB10Z0012345')));
+  testWidgets('04 rapport',
+      (t) => shot(t, '04_rapport_haut', ReportScreen(report: sampleReport())));
+  testWidgets(
+      '05 rapport resume',
+      (t) => shot(t, '05_rapport_resume', ReportScreen(report: sampleReport()),
+          scroll: 1500));
+  testWidgets(
+      '06 rapport km',
+      (t) => shot(
+          t, '06_rapport_kilometrage', ReportScreen(report: sampleReport()),
+          scroll: 3500));
+  testWidgets(
+      '07 rapport dommage',
+      (t) => shot(t, '07_rapport_dommage', ReportScreen(report: sampleReport()),
+          scroll: 5200));
+  testWidgets(
+      '08 rapport chrono',
+      (t) => shot(
+          t, '08_rapport_chronologie', ReportScreen(report: sampleReport()),
+          scroll: 7200));
+  testWidgets(
+      '09 rapports',
+      (t) =>
+          shot(t, '09_rapports', const ReportsScreen(), account: withReports));
+  testWidgets('10 compte',
+      (t) => shot(t, '10_compte', const AccountScreen(), account: withReports));
+  testWidgets(
+      '11 sombre',
+      (t) => shot(t, '11_sombre_verifie', const CheckScreen(),
+          mode: ThemeMode.dark));
+  testWidgets('13 arabe',
+      (t) => shot(t, '13_arabe_verifie', const MainScreen(), lang: AppLang.ar));
+  testWidgets(
+      '14 arabe offres',
+      (t) =>
+          shot(t, '14_arabe_offres', const OffersScreen(), lang: AppLang.ar));
+  testWidgets(
+      '15 chinois',
+      (t) => shot(t, '15_chinois_rapport', ReportScreen(report: sampleReport()),
+          lang: AppLang.zh, scroll: 1500));
+  testWidgets(
+      '16 anglais',
+      (t) => shot(t, '16_anglais_compte', const AccountScreen(),
+          lang: AppLang.en, account: withReports));
+  testWidgets(
+      '17 plaque',
+      (t) => shot(t, '17_plaque_algerie', const CheckScreen(),
+          tap: 'IMM', scroll: 250));
+  testWidgets('18 vin scan',
+      (t) => shot(t, '18_vin_scanner', const CheckScreen(), scroll: 250));
+  final fix = GeoResult.ok(
+      GeoFix(36.75383, 3.05882, 9, DateTime(2026, 12, 12, 11, 42)));
+  testWidgets(
+      '19 vole apercu',
+      (t) => shot(t, '19_vehicule_vole_alerte',
+          const VehiclePreviewScreen(vin: 'VF1BB05CF26012345'),
+          stolen: true));
+  testWidgets(
+      '20 signalement vole',
+      (t) => shot(
+          t,
+          '20_signalement_vehicule_vole',
+          IncidentScreen(
+              initialType: IncidentType.wanted,
+              vin: 'VF1BB05CF26012345',
+              vehicle: 'Renault Clio 2007',
+              stolenCountries: const ['FR'],
+              debugLocation: fix)));
+  testWidgets(
+      '21 signaler incident',
+      (t) =>
+          shot(t, '21_signaler_incident', IncidentScreen(debugLocation: fix)));
+  testWidgets(
+      '22 chute',
+      (t) => shot(t, '22_chute_tout_va_bien', const FallAlertScreen(),
+          settle: false));
+  testWidgets(
+      '23 compte securite',
+      (t) => shot(t, '23_compte_securite', const AccountScreen(),
+          account: withReports, scroll: 200));
+  testWidgets(
+      '24 arabe signalement',
+      (t) => shot(
+          t,
+          '24_arabe_signalement',
+          IncidentScreen(
+              initialType: IncidentType.accident, debugLocation: fix),
+          lang: AppLang.ar));
+  testWidgets(
+      '25 confidentialite',
+      (t) => shot(t, '25_politique_confidentialite',
+          const LegalScreen(kind: LegalDocKind.privacy)));
+  testWidgets(
+      '26 cgu',
+      (t) => shot(t, '26_conditions_utilisation',
+          const LegalScreen(kind: LegalDocKind.terms)));
+  testWidgets(
+      '27 cookies',
+      (t) =>
+          shot(t, '27_cookies', const LegalScreen(kind: LegalDocKind.cookies)));
+  testWidgets(
+      '28 compte juridique',
+      (t) => shot(t, '28_compte_juridique', const AccountScreen(),
+          account: withReports, scroll: 900));
   const luka = AppUser(uid: 'u1', name: 'Luka', email: 'luka@caraudit365.com');
-  testWidgets('29 connexion', (t) => shot(t, '29_connexion_google', const LoginScreen()));
-  testWidgets('30 connexion sombre', (t) => shot(t, '30_connexion_sombre', const LoginScreen(), mode: ThemeMode.dark));
-  testWidgets('31 compte connecte', (t) => shot(t, '31_compte_connecte', const AccountScreen(), account: withReports, user: luka));
-  testWidgets('32 compte invite', (t) => shot(t, '32_compte_sans_compte', const AccountScreen(), account: withReports));
-  testWidgets('33 connexion arabe', (t) => shot(t, '33_connexion_arabe', const LoginScreen(), lang: AppLang.ar));
-  testWidgets('34 signalement bas', (t) => shot(t, '34_signalement_whatsapp_photos',
-      IncidentScreen(debugLocation: fix), scroll: 900));
-  testWidgets('35 carnet', (t) => shot(t, '35_carnet_entretien', const MaintenanceScreen(), user: luka));
-  testWidgets('36 carnet ajout', (t) => shot(t, '36_carnet_ajout', const AddMaintenanceScreen(vin: _va), user: luka));
-  testWidgets('37 carnet ajout bas', (t) => shot(t, '37_carnet_ajout_justificatif', const AddMaintenanceScreen(vin: _va), user: luka, scroll: 700));
-  testWidgets('38 rapport entretien', (t) => shot(t, '38_rapport_entretien', ReportScreen(report: sampleReport()), scroll: 3400));
-  testWidgets('39 assurance', (t) => shot(t, '39_assurance_auto', const InsuranceScreen()));
-  testWidgets('40 assurance bas', (t) => shot(t, '40_assurance_auto_suite', const InsuranceScreen(), scroll: 900));
-  testWidgets('41 carnet arabe', (t) => shot(t, '41_carnet_arabe', const MaintenanceScreen(), user: luka, lang: AppLang.ar));
-  testWidgets('42 carnet invite', (t) => shot(t, '42_carnet_sans_compte', const MaintenanceScreen()));
+  testWidgets('29 connexion',
+      (t) => shot(t, '29_connexion_google', const LoginScreen()));
+  testWidgets(
+      '30 connexion sombre',
+      (t) => shot(t, '30_connexion_sombre', const LoginScreen(),
+          mode: ThemeMode.dark));
+  testWidgets(
+      '31 compte connecte',
+      (t) => shot(t, '31_compte_connecte', const AccountScreen(),
+          account: withReports, user: luka));
+  testWidgets(
+      '32 compte invite',
+      (t) => shot(t, '32_compte_sans_compte', const AccountScreen(),
+          account: withReports));
+  testWidgets(
+      '33 connexion arabe',
+      (t) =>
+          shot(t, '33_connexion_arabe', const LoginScreen(), lang: AppLang.ar));
+  testWidgets(
+      '34 signalement bas',
+      (t) => shot(t, '34_signalement_whatsapp_photos',
+          IncidentScreen(debugLocation: fix),
+          scroll: 900));
+  testWidgets(
+      '35 carnet',
+      (t) => shot(t, '35_carnet_entretien', const MaintenanceScreen(),
+          user: luka));
+  testWidgets(
+      '36 carnet ajout',
+      (t) => shot(t, '36_carnet_ajout', const AddMaintenanceScreen(vin: _va),
+          user: luka));
+  testWidgets(
+      '37 carnet ajout bas',
+      (t) => shot(t, '37_carnet_ajout_justificatif',
+          const AddMaintenanceScreen(vin: _va),
+          user: luka, scroll: 700));
+  testWidgets(
+      '38 rapport entretien',
+      (t) => shot(
+          t, '38_rapport_entretien', ReportScreen(report: sampleReport()),
+          scroll: 3400));
+  testWidgets('39 assurance',
+      (t) => shot(t, '39_assurance_auto', const InsuranceScreen()));
+  testWidgets(
+      '40 assurance bas',
+      (t) => shot(t, '40_assurance_auto_suite', const InsuranceScreen(),
+          scroll: 900));
+  testWidgets(
+      '41 carnet arabe',
+      (t) => shot(t, '41_carnet_arabe', const MaintenanceScreen(),
+          user: luka, lang: AppLang.ar));
+  testWidgets('42 carnet invite',
+      (t) => shot(t, '42_carnet_sans_compte', const MaintenanceScreen()));
   Future<void> splash(WidgetTester t, String name, double at) async {
     SplashScreen.debugFreezeAt = at;
     await shot(t, name, const SplashScreen(), mode: ThemeMode.dark);
     SplashScreen.debugFreezeAt = null;
   }
+
   testWidgets('43 demarrage a', (t) => splash(t, '43_demarrage_radar_0s6', .6));
-  testWidgets('44 demarrage b', (t) => splash(t, '44_demarrage_radar_1s2', 1.2));
-  testWidgets('45 demarrage c', (t) => splash(t, '45_demarrage_radar_fin', 2.9));
+  testWidgets(
+      '44 demarrage b', (t) => splash(t, '44_demarrage_radar_1s2', 1.2));
+  testWidgets(
+      '45 demarrage c', (t) => splash(t, '45_demarrage_radar_fin', 2.9));
   if (Platform.environment['SPLASH_VIDEO'] == '1') {
     for (var f = 0; f < 90; f++) {
-      testWidgets('video $f', (t) => splash(t, 'video/f${f.toString().padLeft(3, '0')}', f / 30));
+      testWidgets('video $f',
+          (t) => splash(t, 'video/f${f.toString().padLeft(3, '0')}', f / 30));
     }
   }
-  testWidgets('50 carnet tableau', (t) => shot(t, '50_carnet_tableau_de_bord', const VehicleCarnetScreen(vin: _va), user: luka));
-  testWidgets('51 carnet chrono', (t) => shot(t, '51_carnet_chronologie', const VehicleCarnetScreen(vin: _va), user: luka, tap: 'Chronologie'));
-  testWidgets('52 carnet pieces', (t) => shot(t, '52_carnet_pieces', const VehicleCarnetScreen(vin: _va), user: luka, tap: 'Pièces'));
-  testWidgets('53 carnet depenses', (t) => shot(t, '53_carnet_depenses', const VehicleCarnetScreen(vin: _va), user: luka, tap: 'Dépenses'));
+  testWidgets(
+      '50 carnet tableau',
+      (t) => shot(
+          t, '50_carnet_tableau_de_bord', const VehicleCarnetScreen(vin: _va),
+          user: luka));
+  testWidgets(
+      '51 carnet chrono',
+      (t) => shot(
+          t, '51_carnet_chronologie', const VehicleCarnetScreen(vin: _va),
+          user: luka, tap: 'Chronologie'));
+  testWidgets(
+      '52 carnet pieces',
+      (t) => shot(t, '52_carnet_pieces', const VehicleCarnetScreen(vin: _va),
+          user: luka, tap: 'Pièces'));
+  testWidgets(
+      '53 carnet depenses',
+      (t) => shot(t, '53_carnet_depenses', const VehicleCarnetScreen(vin: _va),
+          user: luka, tap: 'Dépenses'));
   testWidgets('54 fiche intervention', (t) async {
     final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '6');
-    await shot(t, '54_carnet_intervention_detail', EntryDetailScreen(e: e), user: luka);
+    await shot(t, '54_carnet_intervention_detail', EntryDetailScreen(e: e),
+        user: luka);
   });
   testWidgets('55 fiche intervention bas', (t) async {
     final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '6');
-    await shot(t, '55_carnet_photos_avant_apres', EntryDetailScreen(e: e), user: luka, scroll: 700);
+    await shot(t, '55_carnet_photos_avant_apres', EntryDetailScreen(e: e),
+        user: luka, scroll: 700);
   });
   testWidgets('56 media', (t) async {
     final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '4');
-    await shot(t, '56_carnet_photo_preuve', MediaViewerScreen(m: e.media.first), user: luka);
+    await shot(t, '56_carnet_photo_preuve', MediaViewerScreen(m: e.media.first),
+        user: luka);
   });
-  testWidgets('57 fiche vehicule', (t) => shot(t, '57_fiche_vehicule', const VehicleFormScreen(vin: _va), user: luka));
-  testWidgets('58 ajout pieces', (t) => shot(t, '58_carnet_ajout_pieces_photos',
-      const AddMaintenanceScreen(vin: _va), user: luka, scroll: 1100));
-  testWidgets('59 carnet arabe', (t) => shot(t, '59_carnet_tableau_arabe', const VehicleCarnetScreen(vin: _va), user: luka, lang: AppLang.ar));
-  testWidgets('60 cgu arabe', (t) => shot(t, '60_cgu_arabe', const LegalScreen(kind: LegalDocKind.terms), lang: AppLang.ar));
-  testWidgets('61 confidentialite anglais', (t) => shot(t, '61_confidentialite_anglais', const LegalScreen(kind: LegalDocKind.privacy), lang: AppLang.en));
-  testWidgets('62 cookies chinois', (t) => shot(t, '62_cookies_chinois', const LegalScreen(kind: LegalDocKind.cookies), lang: AppLang.zh));
-  testWidgets('12 sombre rapport',
-      (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
+  testWidgets(
+      '57 fiche vehicule',
+      (t) => shot(t, '57_fiche_vehicule', const VehicleFormScreen(vin: _va),
+          user: luka));
+  testWidgets(
+      '58 ajout pieces',
+      (t) => shot(t, '58_carnet_ajout_pieces_photos',
+          const AddMaintenanceScreen(vin: _va),
+          user: luka, scroll: 1100));
+  testWidgets(
+      '59 carnet arabe',
+      (t) => shot(
+          t, '59_carnet_tableau_arabe', const VehicleCarnetScreen(vin: _va),
+          user: luka, lang: AppLang.ar));
+  testWidgets(
+      '60 cgu arabe',
+      (t) => shot(
+          t, '60_cgu_arabe', const LegalScreen(kind: LegalDocKind.terms),
+          lang: AppLang.ar));
+  testWidgets(
+      '61 confidentialite anglais',
+      (t) => shot(t, '61_confidentialite_anglais',
+          const LegalScreen(kind: LegalDocKind.privacy),
+          lang: AppLang.en));
+  testWidgets(
+      '62 cookies chinois',
+      (t) => shot(t, '62_cookies_chinois',
+          const LegalScreen(kind: LegalDocKind.cookies),
+          lang: AppLang.zh));
+  testWidgets(
+      '63 apercu gratuit',
+      (t) => shot(
+          t, '63_apercu_vin_gratuit', const VehiclePreviewScreen(vin: _va)));
+  testWidgets(
+      '64 apercu gratuit bas',
+      (t) => shot(t, '64_apercu_vin_photos_verrouillees',
+          const VehiclePreviewScreen(vin: _va),
+          scroll: 650));
+  testWidgets(
+      '65 fiche partage',
+      (t) => shot(t, '65_fiche_vehicule_photo_partage',
+          VehicleFormScreen(vin: _va, initial: _clioCard()),
+          user: luka, scroll: 900));
+  testWidgets(
+      '12 sombre rapport',
+      (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()),
+          mode: ThemeMode.dark, scroll: 1500));
 }

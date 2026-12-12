@@ -57,7 +57,13 @@ enum MaintenanceType {
 
   /// Entretien courant (le reste = intervention mécanique).
   bool get isRoutine => const {
-        oil, filters, tires, battery, aircon, service, inspection
+        oil,
+        filters,
+        tires,
+        battery,
+        aircon,
+        service,
+        inspection
       }.contains(this);
 
   static MaintenanceType of(String? c) =>
@@ -220,7 +226,8 @@ class MediaItem {
         video: m['video'] == true,
         phase: MediaPhase.of(m['phase'] as String?),
         category: _str(m['category'], 40) ?? 'Extérieur',
-        capturedAt: _date(m['capturedAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+        capturedAt:
+            _date(m['capturedAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
         mileage: _int(m['mileage']),
         live: m['live'] == true,
         sha256: m['sha256'] as String? ?? '',
@@ -289,7 +296,8 @@ class MaintenanceEntry {
   int get photoCount => media.where((m) => !m.video).length;
   int get videoCount => media.where((m) => m.video).length;
 
-  MaintenanceEntry copyWith({String? id, List<MediaItem>? media, ModerationStatus? status}) =>
+  MaintenanceEntry copyWith(
+          {String? id, List<MediaItem>? media, ModerationStatus? status}) =>
       MaintenanceEntry(
         id: id ?? this.id,
         vin: vin,
@@ -333,7 +341,8 @@ class MaintenanceEntry {
         'verification': verification.code,
       };
 
-  factory MaintenanceEntry.fromMap(String id, Map<String, dynamic> m) => MaintenanceEntry(
+  factory MaintenanceEntry.fromMap(String id, Map<String, dynamic> m) =>
+      MaintenanceEntry(
         id: id,
         vin: m['vin'] as String? ?? '',
         uid: m['uid'] as String? ?? '',
@@ -372,7 +381,8 @@ class MaintenanceEntry {
     if (mileage == null || mileage < 0 || mileage > 2000000) {
       return 'Kilométrage invalide.';
     }
-    if (date == null || date.isAfter(DateTime.now().add(const Duration(days: 1)))) {
+    if (date == null ||
+        date.isAfter(DateTime.now().add(const Duration(days: 1)))) {
       return 'Date invalide.';
     }
     if ((notes ?? '').length > maxNotes) return 'Texte trop long.';
@@ -437,7 +447,10 @@ class VehicleCard {
   });
 
   String get title {
-    final t = [make, model, version].whereType<String>().where((s) => s.isNotEmpty).join(' ');
+    final t = [make, model, version]
+        .whereType<String>()
+        .where((s) => s.isNotEmpty)
+        .join(' ');
     return t.isEmpty ? 'VIN $vin' : t;
   }
 
@@ -519,8 +532,13 @@ class Expense {
       required this.amount,
       this.note});
 
-  Map<String, Object?> toMap() =>
-      {'vin': vin, 'kind': kind.code, 'date': date, 'amount': amount, 'note': note};
+  Map<String, Object?> toMap() => {
+        'vin': vin,
+        'kind': kind.code,
+        'date': date,
+        'amount': amount,
+        'note': note
+      };
 
   factory Expense.fromMap(String id, Map<String, dynamic> m) => Expense(
         id: id,
@@ -543,9 +561,12 @@ class DueItem {
   final int? daysLeft;
   const DueItem(this.label, {this.km, this.date, this.kmLeft, this.daysLeft});
 
-  bool get overdue => (kmLeft != null && kmLeft! <= 0) || (daysLeft != null && daysLeft! <= 0);
+  bool get overdue =>
+      (kmLeft != null && kmLeft! <= 0) || (daysLeft != null && daysLeft! <= 0);
   bool get soon =>
-      !overdue && ((kmLeft != null && kmLeft! <= 1000) || (daysLeft != null && daysLeft! <= 30));
+      !overdue &&
+      ((kmLeft != null && kmLeft! <= 1000) ||
+          (daysLeft != null && daysLeft! <= 30));
 
   /// Pour trier : la plus proche d'abord (1 jour ≈ 40 km).
   double get urgency {
@@ -594,7 +615,8 @@ class CarnetStats {
 CarnetStats computeStats(List<MaintenanceEntry> entries, List<Expense> expenses,
     {int? currentKm, DateTime? today}) {
   final now = today ?? DateTime.now();
-  final lastKm = [currentKm ?? 0, ...entries.map((e) => e.mileage)].fold(0, (a, b) => a > b ? a : b);
+  final lastKm = [currentKm ?? 0, ...entries.map((e) => e.mileage)]
+      .fold(0, (a, b) => a > b ? a : b);
   final byCategory = <String, int>{};
   final byYear = <int, int>{};
   var workshop = 0;
@@ -608,7 +630,8 @@ CarnetStats computeStats(List<MaintenanceEntry> entries, List<Expense> expenses,
   var other = 0;
   for (final x in expenses) {
     other += x.amount;
-    byCategory.update(x.kind.label, (v) => v + x.amount, ifAbsent: () => x.amount);
+    byCategory.update(x.kind.label, (v) => v + x.amount,
+        ifAbsent: () => x.amount);
     byYear.update(x.date.year, (v) => v + x.amount, ifAbsent: () => x.amount);
   }
   // Échéances : la plus récente intervention de chaque catégorie / pièce.
@@ -625,14 +648,17 @@ CarnetStats computeStats(List<MaintenanceEntry> entries, List<Expense> expenses,
     }
     for (final p in e.parts) {
       if (p.nextDueKm != null || p.nextDueDate != null) {
-        latest['part:${p.name.toLowerCase()}'] = make(p.name, p.nextDueKm, p.nextDueDate);
+        latest['part:${p.name.toLowerCase()}'] =
+            make(p.name, p.nextDueKm, p.nextDueDate);
       }
     }
   }
-  final due = latest.values.toList()..sort((a, b) => a.urgency.compareTo(b.urgency));
+  final due = latest.values.toList()
+    ..sort((a, b) => a.urgency.compareTo(b.urgency));
   return CarnetStats(
     routine: entries.where((e) => e.type.isRoutine).length,
-    mechanical: entries.where((e) => !e.type.isRoutine && !e.type.isIncident).length,
+    mechanical:
+        entries.where((e) => !e.type.isRoutine && !e.type.isIncident).length,
     incidents: entries.where((e) => e.type.isIncident).length,
     photos: entries.fold(0, (a, e) => a + e.photoCount),
     videos: entries.fold(0, (a, e) => a + e.videoCount),
