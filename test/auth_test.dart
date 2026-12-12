@@ -32,6 +32,9 @@ class FakeAuth implements AuthService {
   }
 
   @override
+  Future<String?> idToken() async => currentUser == null ? null : 'tok';
+
+  @override
   Future<void> signOut() async {
     _user = null;
     _ctrl.add(null);

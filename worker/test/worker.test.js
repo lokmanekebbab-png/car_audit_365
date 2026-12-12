@@ -1,0 +1,189 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  b64url, chargilySignature, verifyChargilySignature, verifyFirebaseIdToken,
+  normalizeVin, toFs, fromFs, fieldsToObj, objToFields, signServiceJwt, OFFERS, enc,
+} from '../src/lib.js';
+import worker from '../src/index.js';
+
+// ------------------------------------------------------------ helpers
+const { publicKey, privateKey } = await crypto.subtle.generateKey(
+  { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+  true, ['sign', 'verify']);
+const jwk = { ...(await crypto.subtle.exportKey('jwk', publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+const pkcs8 = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
+const pem = `-----BEGIN PRIVATE KEY-----\n${pkcs8.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----\n`;
+
+async function idToken(claims, kid = 'k1') {
+  const h = b64url(JSON.stringify({ alg: 'RS256', kid }));
+  const p = b64url(JSON.stringify(claims));
+  const s = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, enc.encode(`${h}.${p}`));
+  return `${h}.${p}.${b64url(s)}`;
+}
+const now = Math.floor(Date.now() / 1000);
+const goodClaims = (uid = 'u1') => ({
+  aud: 'caraudit365', iss: 'https://securetoken.google.com/caraudit365',
+  sub: uid, iat: now - 10, exp: now + 3000, email: 'a@b.c',
+});
+
+// ---------------------------------------------------------------- lib
+test('signature Chargily', async () => {
+  const body = '{"type":"checkout.paid"}';
+  const sig = await chargilySignature(body, 'test_sk_x');
+  assert.match(sig, /^[0-9a-f]{64}$/);
+  assert.ok(await verifyChargilySignature(body, sig, 'test_sk_x'));
+  assert.ok(!(await verifyChargilySignature(body + ' ', sig, 'test_sk_x')));
+  assert.ok(!(await verifyChargilySignature(body, sig, 'test_sk_y')));
+  assert.ok(!(await verifyChargilySignature(body, null, 'test_sk_x')));
+});
+
+test('jeton Firebase', async () => {
+  const keys = { keys: [jwk] };
+  assert.equal((await verifyFirebaseIdToken(await idToken(goodClaims()), 'caraudit365', keys)).uid, 'u1');
+  await assert.rejects(verifyFirebaseIdToken(await idToken({ ...goodClaims(), aud: 'autre' }), 'caraudit365', keys));
+  await assert.rejects(verifyFirebaseIdToken(await idToken({ ...goodClaims(), exp: now - 4000 }), 'caraudit365', keys));
+  await assert.rejects(verifyFirebaseIdToken(await idToken(goodClaims(), 'k2'), 'caraudit365', keys));
+  const t = await idToken(goodClaims());
+  const forged = t.split('.'); forged[1] = b64url(JSON.stringify(goodClaims('pirate')));
+  await assert.rejects(verifyFirebaseIdToken(forged.join('.'), 'caraudit365', keys));
+});
+
+test('JWT compte de service signé', async () => {
+  const jwt = await signServiceJwt({ client_email: 'x@y', private_key: pem }, 'scope');
+  const [h, p, s] = jwt.split('.');
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', publicKey,
+    Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64'), enc.encode(`${h}.${p}`));
+  assert.ok(ok);
+});
+
+test('valeurs Firestore et VIN', () => {
+  assert.deepEqual(fieldsToObj(objToFields({ a: 3, b: 'x', c: true, d: { e: 1.5 } })), { a: 3, b: 'x', c: true, d: { e: 1.5 } });
+  assert.equal(fromFs(toFs(null)), null);
+  assert.equal(normalizeVin('vf1-bb05cf26012345'), 'VF1BB05CF26012345');
+  assert.equal(normalizeVin('VF1BB05CF2601234I'), null);
+  assert.deepEqual(OFFERS, { 1: 5000, 2: 9000, 5: 22000 });
+});
+
+// ------------------------------------------------- routes (faux réseau)
+function fakeWorld() {
+  const docs = new Map(); // chemin relatif → objet
+  const checkouts = new Map();
+  let n = 0;
+  const root = 'projects/caraudit365/databases/(default)/documents';
+  const rel = (name) => name.slice(root.length + 1);
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    const ok = (data) => new Response(JSON.stringify(data), { status: 200 });
+    if (u.href.startsWith('https://www.googleapis.com/service_accounts')) return ok({ keys: [jwk] });
+    if (u.href === 'https://oauth2.googleapis.com/token') return ok({ access_token: 'tok' });
+    if (u.host === 'pay.chargily.net') {
+      if (init.method === 'POST') {
+        const b = JSON.parse(init.body);
+        const c = { id: `ch_${++n}`, checkout_url: `https://pay/${n}`, status: 'pending', ...b };
+        checkouts.set(c.id, c);
+        return ok(c);
+      }
+      const c = checkouts.get(u.pathname.split('/').pop());
+      return c ? ok(c) : new Response('{}', { status: 404 });
+    }
+    if (u.host === 'firestore.googleapis.com') {
+      const path = decodeURIComponent(u.pathname.replace('/v1/', ''));
+      if (path.endsWith(':beginTransaction')) return ok({ transaction: 't' });
+      if (path.endsWith(':commit')) {
+        const { writes } = JSON.parse(init.body);
+        for (const w of writes) {
+          const k = rel(w.update.name);
+          if (w.currentDocument?.exists === false && docs.has(k)) return new Response('{}', { status: 409 });
+          const cur = { ...(docs.get(k) || {}) };
+          Object.assign(cur, fieldsToObj(w.update.fields));
+          for (const t of w.updateTransforms || []) cur[t.fieldPath] = (cur[t.fieldPath] || 0) + Number(t.increment.integerValue);
+          docs.set(k, cur);
+        }
+        return ok({});
+      }
+      const k = rel(path);
+      if (docs.has(k)) return ok({ name: path, fields: objToFields(docs.get(k)) });
+      const kids = [...docs.keys()].filter((d) => d.startsWith(`${k}/`) && !d.slice(k.length + 1).includes('/'));
+      if (kids.length) return ok({ documents: kids.map((d) => ({ name: `${root}/${d}` })) });
+      return new Response('{}', { status: 404 });
+    }
+    throw new Error(`réseau inattendu ${url}`);
+  };
+  return { docs, checkouts };
+}
+
+const env = {
+  CHARGILY_SECRET_KEY: 'test_sk_abc',
+  FIREBASE_PROJECT_ID: 'caraudit365',
+  FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'sa@x', private_key: pem }),
+};
+const call = async (path, { body, token, headers = {}, raw } = {}) => {
+  const res = await worker.fetch(new Request(`https://api.test${path}`, {
+    method: body !== undefined || raw ? 'POST' : 'GET',
+    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+    body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
+  }), env);
+  return { status: res.status, data: await res.json() };
+};
+
+test('parcours complet : paiement, webhook, déblocage', async () => {
+  const w = fakeWorld();
+  const tok = await idToken(goodClaims('u1'));
+
+  assert.equal((await call('/me')).status, 401);
+  assert.equal((await call('/checkout', { body: { reports: 3 }, token: tok })).status, 400);
+
+  const co = await call('/checkout', { body: { reports: 2, method: 'cib', locale: 'ar' }, token: tok });
+  assert.equal(co.status, 200);
+  assert.equal(co.data.amount, 9000);
+  const sent = w.checkouts.get(co.data.id);
+  assert.equal(sent.metadata.uid, 'u1');
+  assert.equal(sent.webhook_endpoint, 'https://api.test/webhook');
+
+  // Pas encore payé
+  let v = await call('/verify', { body: { id: co.data.id }, token: tok });
+  assert.equal(v.data.status, 'pending');
+  assert.equal(v.data.credits, 0);
+
+  // Webhook mal signé
+  w.checkouts.get(co.data.id).status = 'paid';
+  const raw = JSON.stringify({ type: 'checkout.paid', data: { id: co.data.id } });
+  assert.equal((await call('/webhook', { raw, headers: { signature: 'bad' } })).status, 403);
+
+  // Webhook correct, puis rejoué : crédité une seule fois
+  const sig = await chargilySignature(raw, env.CHARGILY_SECRET_KEY);
+  assert.equal((await call('/webhook', { raw, headers: { signature: sig } })).status, 200);
+  assert.equal((await call('/webhook', { raw, headers: { signature: sig } })).status, 200);
+  v = await call('/verify', { body: { id: co.data.id }, token: tok });
+  assert.equal(v.data.credits, 2);
+
+  // Un autre utilisateur ne peut pas lire ce paiement
+  const other = await idToken(goodClaims('u2'));
+  assert.equal((await call('/verify', { body: { id: co.data.id }, token: other })).status, 403);
+
+  // Déblocages
+  const vin = 'VF1BB05CF26012345';
+  let u = await call('/unlock', { body: { vin }, token: tok });
+  assert.deepEqual([u.data.ok, u.data.already, u.data.credits], [true, false, 1]);
+  u = await call('/unlock', { body: { vin }, token: tok });
+  assert.deepEqual([u.data.already, u.data.credits], [true, 1]);
+  u = await call('/unlock', { body: { vin: 'WVWZZZ1JZXW000001' }, token: tok });
+  assert.equal(u.data.credits, 0);
+  assert.equal((await call('/unlock', { body: { vin: 'JN1BAAB10Z0000001' }, token: tok })).status, 402);
+  assert.equal((await call('/unlock', { body: { vin: 'abc' }, token: tok })).status, 400);
+
+  const me = await call('/me', { token: tok });
+  assert.equal(me.data.credits, 0);
+  assert.deepEqual(me.data.unlocked.sort(), [vin, 'WVWZZZ1JZXW000001'].sort());
+});
+
+test('montant trafiqué : pas de crédit', async () => {
+  const w = fakeWorld();
+  const tok = await idToken(goodClaims('u9'));
+  const co = await call('/checkout', { body: { reports: 5 }, token: tok });
+  const c = w.checkouts.get(co.data.id);
+  c.status = 'paid';
+  c.amount = 100;
+  const v = await call('/verify', { body: { id: co.data.id }, token: tok });
+  assert.equal(v.data.credits, 0);
+});

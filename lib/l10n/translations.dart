@@ -493,4 +493,8 @@ const Map<String, Tr> kTranslations = {
       Tr('تسجيل الدخول', 'Sign in', '登录'),
   'Connecté avec Google':
       Tr('متصل عبر Google', 'Signed in with Google', '已通过Google登录'),
+  'Connexion requise':
+      Tr('تسجيل الدخول مطلوب', 'Sign-in required', '需要登录'),
+  'Connecte-toi avec Google pour acheter des rapports : tes crédits seront gardés sur ton compte, même si tu changes de téléphone.':
+      Tr('سجّل الدخول عبر Google لشراء التقارير: سيتم حفظ رصيدك في حسابك حتى لو غيّرت هاتفك.', 'Sign in with Google to buy reports: your credits stay on your account, even if you change phones.', '使用Google登录后购买报告：即使更换手机，额度也会保留在你的账户中。'),
 };

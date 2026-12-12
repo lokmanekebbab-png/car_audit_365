@@ -1,6 +1,7 @@
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/ui/account/account_screen.dart';
 import 'package:caraudit/ui/check/check_screen.dart';
+import 'package:caraudit/ui/main/credits_sync.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
 import 'package:caraudit/ui/safety/fall_watcher.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +22,8 @@ class MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return FallWatcher(
+    return CreditsSync(
+        child: FallWatcher(
         child: Scaffold(
       body: IndexedStack(
         index: _index,
@@ -45,6 +47,6 @@ class MainScreenState extends State<MainScreen> {
               label: context.tr('Compte')),
         ],
       ),
-    ));
+    )));
   }
 }

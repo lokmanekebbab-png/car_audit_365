@@ -1,4 +1,6 @@
+import 'package:caraudit/api/credits/credits_api.dart';
 import 'package:caraudit/api/payment/chargily_service.dart';
+import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/account_store.dart';
@@ -53,6 +55,9 @@ Future<bool> payOfferWithChargily(
   );
   if (method == null || !context.mounted) return false;
 
+  final api = ref.read(creditsApiProvider);
+  if (api != null) return _payWithServer(context, ref, api, offer, method);
+
   final chargily = ChargilyService();
   final nav = Navigator.of(context);
   showDialog<void>(
@@ -63,11 +68,7 @@ Future<bool> payOfferWithChargily(
     final checkout = await chargily.createCheckout(
       amount: offer.totalPrice,
       method: method,
-      locale: switch (context.lang) {
-        AppLang.ar => 'ar',
-        AppLang.en || AppLang.zh => 'en',
-        AppLang.fr => 'fr',
-      },
+      locale: _locale(context),
       description: 'CarAudit365 - ${offer.reports} rapport(s)',
       metadata: {'reports': '${offer.reports}'},
     );
@@ -112,6 +113,101 @@ Future<bool> payOfferWithChargily(
           e.statusCode == null && e.message.contains('clé')
               ? context.tr('Paiement indisponible : clé Chargily non configurée.')
               : e.message);
+    }
+  }
+  return false;
+}
+
+String _locale(BuildContext context) => switch (context.lang) {
+      AppLang.ar => 'ar',
+      AppLang.en || AppLang.zh => 'en',
+      AppLang.fr => 'fr',
+    };
+
+/// Paiement via le serveur CarAudit365 : prix, vérification Chargily et
+/// crédits sont gérés côté serveur, sur le compte Google de l'utilisateur.
+Future<bool> _payWithServer(BuildContext context, WidgetRef ref,
+    CreditsApi api, ReportOffer offer, ChargilyPaymentMethod method) async {
+  if (ref.read(authServiceProvider).currentUser == null) {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.account_circle_outlined, size: 44),
+        title: Text(c.tr('Connexion requise')),
+        content: Text(c.tr(
+            'Connecte-toi avec Google pour acheter des rapports : tes crédits seront gardés sur ton compte, même si tu changes de téléphone.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(c.tr('Plus tard'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(c.tr('Continuer avec Google'))),
+        ],
+      ),
+    );
+    if (go != true || !context.mounted) return false;
+    try {
+      await ref.read(authServiceProvider).signInWithGoogle();
+      await GuestMode.set(false);
+    } on AuthException {
+      return false;
+    }
+    if (!context.mounted) return false;
+  }
+  final nav = Navigator.of(context);
+  void wait() => showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()));
+  wait();
+  try {
+    final co = await api.checkout(
+        reports: offer.reports, method: method.apiValue, locale: _locale(context));
+    nav.pop();
+    await nav.push(MaterialPageRoute(
+        builder: (_) => ChargilyCheckoutScreen(checkoutUrl: co.url)));
+    if (!context.mounted) return false;
+    wait();
+    // Le serveur relit l'état réel chez Chargily et ajoute les crédits.
+    var pay = await api.verify(co.id);
+    for (var i = 0; i < 3 && !pay.paid && pay.status != 'failed' && pay.status != 'canceled'; i++) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      pay = await api.verify(co.id);
+    }
+    nav.pop();
+    if (!context.mounted) return false;
+    if (pay.paid) {
+      await ref.read(accountProvider.notifier).addServerPurchase(
+          Invoice(
+            id: co.id,
+            date: DateTime.now(),
+            amount: co.amount,
+            reports: offer.reports,
+            method: method.apiValue,
+          ),
+          pay.credits);
+      if (!context.mounted) return true;
+      await _result(context, true,
+          context.tr('Paiement réussi ! {n} rapport(s) ajouté(s) à ton compte.', {'n': offer.reports}));
+      return true;
+    }
+    await _result(
+        context,
+        false,
+        pay.status == 'pending' || pay.status == 'processing'
+            ? context.tr("Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
+            : context.tr('Le paiement a échoué ou a été annulé.'));
+  } on CreditsApiException {
+    if (nav.canPop()) nav.pop();
+    if (context.mounted) {
+      await _result(context, false,
+          context.tr('Recherche impossible pour le moment. Réessaie plus tard.'));
+    }
+  } catch (_) {
+    if (nav.canPop()) nav.pop();
+    if (context.mounted) {
+      await _result(context, false, context.tr('Pas de connexion Internet. Réessaie.'));
     }
   }
   return false;

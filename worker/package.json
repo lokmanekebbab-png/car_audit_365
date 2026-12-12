@@ -1,0 +1,13 @@
+{
+  "name": "caraudit365-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy",
+    "bundle": "python3 bundle.py"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

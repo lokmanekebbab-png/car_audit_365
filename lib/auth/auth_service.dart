@@ -39,6 +39,9 @@ abstract class AuthService {
   Stream<AppUser?> userChanges();
   Future<AppUser> signInWithGoogle();
   Future<void> signOut();
+
+  /// Jeton d'identité Firebase pour le serveur CarAudit365 (null : déconnecté).
+  Future<String?> idToken();
 }
 
 /// Démarre Firebase. Renvoie false (sans planter) si le projet Firebase
@@ -113,6 +116,12 @@ class FirebaseAuthService implements AuthService {
       }
       throw AuthException(AuthFailure.unknown, s);
     }
+  }
+
+  @override
+  Future<String?> idToken() async {
+    if (!available) return null;
+    return FirebaseAuth.instance.currentUser?.getIdToken();
   }
 
   @override

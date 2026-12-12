@@ -1,3 +1,5 @@
+import 'package:caraudit/api/credits/credits_api.dart';
+import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/models/vehicle_catalog.dart';
@@ -33,7 +35,7 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
       _open(existing.vin);
       return;
     }
-    if (account.credits <= 0) {
+    if (account.credits <= 0 && !account.isPaid(decoded.vin)) {
       final bought = await Navigator.of(context).push<bool>(
           MaterialPageRoute(builder: (_) => const OffersScreen()));
       if (bought != true || !mounted) return;
@@ -42,8 +44,25 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
     try {
       final report =
           await ref.read(reportBuilderProvider).build(decoded.vin, decoded: decoded);
-      final ok = await ref.read(accountProvider.notifier).unlockReport(report);
+      final api = ref.read(creditsApiProvider);
+      final notifier = ref.read(accountProvider.notifier);
+      bool ok;
+      if (api != null && ref.read(authServiceProvider).currentUser != null) {
+        // Le serveur décompte le crédit (gratuit si ce VIN est déjà payé).
+        final u = await api.unlock(report.vin);
+        ok = u.ok &&
+            await notifier.unlockReport(report, serverCredits: u.credits);
+        if (!u.ok) await notifier.setServerCredits(u.credits);
+      } else {
+        ok = await notifier.unlockReport(report);
+      }
       if (ok && mounted) _open(report.vin);
+    } on CreditsApiException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context
+                .tr('Recherche impossible pour le moment. Réessaie plus tard.'))));
+      }
     } finally {
       if (mounted) setState(() => _building = false);
     }
@@ -184,7 +203,7 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
             child: SafeArea(
               child: ElevatedButton(
                 onPressed: _building ? null : () => _getReport(d),
-                child: Text(account.reportFor(d.vin) != null
+                child: Text(account.isPaid(d.vin)
                     ? context.tr('Ouvrir le rapport')
                     : account.credits > 0
                         ? context.tr('Obtenir le rapport (1 crédit)')

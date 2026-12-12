@@ -51,6 +51,9 @@ class AccountState {
 
   /// Détection de chute / choc (écran « Tout va bien ? »).
   final bool fallDetection;
+
+  /// VIN déjà payés sur le compte (serveur), même sans rapport sur ce téléphone.
+  final Set<String> serverUnlocked;
   final bool loaded;
 
   const AccountState({
@@ -60,6 +63,7 @@ class AccountState {
     this.themeMode = ThemeMode.system,
     this.lang,
     this.fallDetection = true,
+    this.serverUnlocked = const {},
     this.loaded = false,
   });
 
@@ -71,6 +75,7 @@ class AccountState {
     AppLang? lang,
     bool clearLang = false,
     bool? fallDetection,
+    Set<String>? serverUnlocked,
     bool? loaded,
   }) =>
       AccountState(
@@ -80,8 +85,11 @@ class AccountState {
         themeMode: themeMode ?? this.themeMode,
         lang: clearLang ? null : (lang ?? this.lang),
         fallDetection: fallDetection ?? this.fallDetection,
+        serverUnlocked: serverUnlocked ?? this.serverUnlocked,
         loaded: loaded ?? this.loaded,
       );
+
+  bool isPaid(String vin) => reportFor(vin) != null || serverUnlocked.contains(vin);
 
   CarReport? reportFor(String vin) {
     for (final r in reports) {
@@ -162,16 +170,38 @@ class AccountNotifier extends StateNotifier<AccountState> {
   }
 
   /// Utilise un crédit et garde le rapport. Renvoie false sans crédit.
-  Future<bool> unlockReport(CarReport report) async {
+  /// Avec [serverCredits], le serveur a déjà débloqué le VIN : on garde le
+  /// rapport et on affiche le solde renvoyé par le serveur.
+  Future<bool> unlockReport(CarReport report, {int? serverCredits}) async {
     final existing = state.reportFor(report.vin);
-    if (existing == null && state.credits <= 0) return false;
+    if (serverCredits == null && existing == null && state.credits <= 0) {
+      return false;
+    }
     final others = state.reports.where((r) => r.vin != report.vin).toList();
     state = state.copyWith(
-      credits: existing == null ? state.credits - 1 : state.credits,
+      credits: serverCredits ??
+          (existing == null ? state.credits - 1 : state.credits),
       reports: [report, ...others],
     );
     await _save();
     return true;
+  }
+
+  /// Solde et VIN déjà payés, lus sur le serveur (compte Google).
+  Future<void> setServerCredits(int credits, {List<String>? unlocked}) async {
+    state = state.copyWith(
+        credits: credits,
+        serverUnlocked: unlocked == null ? null : Set.unmodifiable(unlocked));
+    await _save();
+  }
+
+  /// Paiement confirmé par le serveur : facture locale + solde du serveur.
+  Future<void> addServerPurchase(Invoice invoice, int credits) async {
+    final invoices = state.invoices.any((i) => i.id == invoice.id)
+        ? state.invoices
+        : [invoice, ...state.invoices];
+    state = state.copyWith(credits: credits, invoices: invoices);
+    await _save();
   }
 
   Future<void> setLang(AppLang? lang) async {

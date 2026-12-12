@@ -162,6 +162,9 @@ class _StaticAuth implements AuthService {
   @override
   Future<AppUser> signInWithGoogle() async => currentUser!;
   @override
+  Future<String?> idToken() async => currentUser == null ? null : 'tok';
+
+  @override
   Future<void> signOut() async {}
 }
 

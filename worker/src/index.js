@@ -1,0 +1,275 @@
+// Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
+//
+// - POST /checkout  : crée le paiement Chargily (prix fixés ici)
+// - POST /webhook   : Chargily confirme un paiement (signature vérifiée)
+// - POST /verify    : l'app demande l'état d'un paiement (secours du webhook)
+// - POST /unlock    : utilise 1 crédit pour un VIN (gratuit si déjà débloqué)
+// - GET  /me        : crédits et VIN débloqués
+//
+// Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
+// Variable : FIREBASE_PROJECT_ID
+
+import {
+  OFFERS, chargilyBase, fieldsToObj, normalizeVin, objToFields,
+  signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
+} from './lib.js';
+
+const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
+const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
+const JWKS_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
+
+class HttpError extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+// ---------------------------------------------------------- Auth (app)
+
+let jwksCache = { at: 0, keys: null };
+async function jwks() {
+  if (jwksCache.keys && Date.now() - jwksCache.at < 3600_000) return jwksCache.keys;
+  const r = await fetch(JWKS_URL);
+  if (!r.ok) throw new HttpError(503, 'auth_unavailable');
+  jwksCache = { at: Date.now(), keys: await r.json() };
+  return jwksCache.keys;
+}
+
+async function requireUser(req, env) {
+  const m = /^Bearer (.+)$/.exec(req.headers.get('authorization') || '');
+  if (!m) throw new HttpError(401, 'login_required');
+  try {
+    return await verifyFirebaseIdToken(m[1], env.FIREBASE_PROJECT_ID, await jwks());
+  } catch {
+    throw new HttpError(401, 'invalid_token');
+  }
+}
+
+// ------------------------------------------------------------ Firestore
+
+let tokenCache = { at: 0, token: null };
+async function gToken(env) {
+  if (tokenCache.token && Date.now() - tokenCache.at < 50 * 60_000) return tokenCache.token;
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+  const assertion = await signServiceJwt(sa, 'https://www.googleapis.com/auth/datastore');
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${assertion}`,
+  });
+  if (!r.ok) throw new HttpError(503, 'firestore_auth_failed');
+  tokenCache = { at: Date.now(), token: (await r.json()).access_token };
+  return tokenCache.token;
+}
+
+function fsRoot(env) {
+  return `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
+}
+
+async function fs(env, method, path, body) {
+  const r = await fetch(`https://firestore.googleapis.com/v1/${path}`, {
+    method,
+    headers: { authorization: `Bearer ${await gToken(env)}`, 'content-type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new HttpError(503, `firestore_${r.status}`);
+  return r.json();
+}
+
+/** Exécute [fn] dans une transaction Firestore (réessaie en cas de conflit). */
+async function txn(env, fn) {
+  const root = fsRoot(env);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { transaction } = await fs(env, 'POST', `${root}:beginTransaction`, {});
+    const get = async (rel) => {
+      const d = await fs(env, 'GET', `${root}/${rel}?transaction=${encodeURIComponent(transaction)}`);
+      return d ? fieldsToObj(d.fields) : null;
+    };
+    const { writes, result } = await fn(get, root);
+    const r = await fetch(`https://firestore.googleapis.com/v1/${root}:commit`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${await gToken(env)}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ writes, transaction }),
+    });
+    if (r.ok) return result;
+    if (r.status !== 409 && r.status !== 400) throw new HttpError(503, `commit_${r.status}`);
+  }
+  throw new HttpError(503, 'busy');
+}
+
+const doc = (root, rel) => `${root}/${rel}`;
+
+function upsert(root, rel, data) {
+  return {
+    update: { name: doc(root, rel), fields: objToFields(data) },
+    updateMask: { fieldPaths: Object.keys(data) },
+  };
+}
+
+function increment(root, rel, field, n) {
+  return {
+    update: { name: doc(root, rel), fields: {} },
+    updateMask: { fieldPaths: [] },
+    updateTransforms: [{ fieldPath: field, increment: { integerValue: String(n) } }],
+  };
+}
+
+/** Ajoute les crédits d'un paiement Chargily confirmé, une seule fois. */
+async function creditPayment(env, checkout) {
+  const md = checkout.metadata || {};
+  const uid = md.uid;
+  const reports = Number(md.reports);
+  if (!uid || !OFFERS[reports] || OFFERS[reports] !== Number(checkout.amount)) {
+    return { credited: false, reason: 'bad_metadata' };
+  }
+  return txn(env, async (get, root) => {
+    const pay = await get(`payments/${checkout.id}`);
+    if (pay && pay.credited) return { writes: [], result: { credited: false, already: true } };
+    const now = new Date();
+    return {
+      writes: [
+        upsert(root, `payments/${checkout.id}`, {
+          uid, reports, amount: Number(checkout.amount),
+          method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
+        }),
+        upsert(root, `users/${uid}/invoices/${checkout.id}`, {
+          reports, amount: Number(checkout.amount), method: checkout.payment_method || null, date: now,
+        }),
+        increment(root, `users/${uid}`, 'credits', reports),
+      ],
+      result: { credited: true },
+    };
+  });
+}
+
+async function chargily(env, method, path, body) {
+  const r = await fetch(`${chargilyBase(env.CHARGILY_SECRET_KEY)}${path}`, {
+    method,
+    headers: {
+      authorization: `Bearer ${env.CHARGILY_SECRET_KEY}`,
+      'content-type': 'application/json',
+      accept: 'application/json',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw new HttpError(502, `chargily_${r.status}`);
+  return r.json();
+}
+
+async function credits(env, uid) {
+  const d = await fs(env, 'GET', `${fsRoot(env)}/users/${uid}`);
+  return d ? Number(fieldsToObj(d.fields).credits || 0) : 0;
+}
+
+// --------------------------------------------------------------- Routes
+
+async function route(req, env) {
+  const url = new URL(req.url);
+  const p = url.pathname;
+
+  if (req.method === 'GET' && p === '/') return json({ ok: true, service: 'caraudit365' });
+
+  if (req.method === 'POST' && p === '/webhook') {
+    const raw = await req.text();
+    if (!(await verifyChargilySignature(raw, req.headers.get('signature'), env.CHARGILY_SECRET_KEY))) {
+      return json({ error: 'bad_signature' }, 403);
+    }
+    const ev = JSON.parse(raw);
+    if (ev.type === 'checkout.paid' && ev.data) {
+      // On relit le paiement chez Chargily plutôt que de croire le message.
+      const c = await chargily(env, 'GET', `/checkouts/${encodeURIComponent(ev.data.id)}`);
+      if (c.status === 'paid') await creditPayment(env, c);
+    }
+    return json({ ok: true });
+  }
+
+  const user = await requireUser(req, env);
+
+  if (req.method === 'GET' && p === '/me') {
+    const d = await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/unlocked?pageSize=300`);
+    const vins = (d?.documents || []).map((x) => x.name.split('/').pop());
+    return json({ credits: await credits(env, user.uid), unlocked: vins });
+  }
+
+  const body = await req.json().catch(() => ({}));
+
+  if (req.method === 'POST' && p === '/checkout') {
+    const reports = Number(body.reports);
+    const amount = OFFERS[reports];
+    if (!amount) throw new HttpError(400, 'bad_offer');
+    const method = body.method === 'cib' ? 'cib' : 'edahabia';
+    const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
+    const c = await chargily(env, 'POST', '/checkouts', {
+      amount,
+      currency: 'dzd',
+      payment_method: method,
+      success_url: SUCCESS_URL,
+      failure_url: FAILURE_URL,
+      webhook_endpoint: `${url.origin}/webhook`,
+      locale,
+      description: `CarAudit365 - ${reports} rapport(s)`,
+      metadata: { uid: user.uid, reports: String(reports) },
+    });
+    return json({ id: c.id, checkout_url: c.checkout_url, amount });
+  }
+
+  if (req.method === 'POST' && p === '/verify') {
+    const id = String(body.id || '');
+    if (!id) throw new HttpError(400, 'bad_id');
+    const c = await chargily(env, 'GET', `/checkouts/${encodeURIComponent(id)}`);
+    if ((c.metadata || {}).uid !== user.uid) throw new HttpError(403, 'not_yours');
+    if (c.status === 'paid') await creditPayment(env, c);
+    return json({
+      status: c.status, reports: Number((c.metadata || {}).reports || 0),
+      amount: c.amount, method: c.payment_method || null,
+      credits: await credits(env, user.uid),
+    });
+  }
+
+  if (req.method === 'POST' && p === '/unlock') {
+    const vin = normalizeVin(body.vin);
+    if (!vin) throw new HttpError(400, 'bad_vin');
+    const res = await txn(env, async (get, root) => {
+      if (await get(`users/${user.uid}/unlocked/${vin}`)) {
+        return { writes: [], result: { ok: true, already: true } };
+      }
+      const u = (await get(`users/${user.uid}`)) || {};
+      if (Number(u.credits || 0) < 1) return { writes: [], result: { ok: false } };
+      return {
+        writes: [
+          {
+            update: { name: doc(root, `users/${user.uid}/unlocked/${vin}`), fields: objToFields({ at: new Date() }) },
+            currentDocument: { exists: false },
+          },
+          increment(root, `users/${user.uid}`, 'credits', -1),
+        ],
+        result: { ok: true, already: false },
+      };
+    });
+    if (!res.ok) throw new HttpError(402, 'no_credits');
+    return json({ ...res, credits: await credits(env, user.uid) });
+  }
+
+  return json({ error: 'not_found' }, 404);
+}
+
+export default {
+  async fetch(req, env) {
+    try {
+      return await route(req, env);
+    } catch (e) {
+      if (e instanceof HttpError) return json({ error: e.code }, e.status);
+      return json({ error: 'server_error' }, 500);
+    }
+  },
+};

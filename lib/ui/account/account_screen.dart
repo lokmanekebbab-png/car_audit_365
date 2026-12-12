@@ -1,3 +1,4 @@
+import 'package:caraudit/api/credits/credits_api.dart';
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
@@ -139,6 +140,10 @@ class AccountScreen extends ConsumerWidget {
             tile(null, user != null ? 'Déconnexion' : 'Quitter le mode sans compte',
                 onTap: () async {
               await ref.read(authServiceProvider).signOut();
+              if (ref.read(creditsApiProvider) != null) {
+                // Les crédits appartiennent au compte : on ne les garde pas.
+                await notifier.setServerCredits(0, unlocked: const []);
+              }
               await GuestMode.set(false);
               await const FlutterSecureStorage().delete(key: 'token');
               ref.read(authProvider.notifier).setToken('');
