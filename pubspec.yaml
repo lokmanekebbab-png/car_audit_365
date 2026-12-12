@@ -24,7 +24,10 @@ dependencies:
   coupon_uikit: ^0.2.1
   dotted_line: ^3.2.2
   intl: ^0.20.2
-  webview_flutter: ^4.10.0
+  # Versions figées : compatibles avec Gradle 8.2 / AGP 8.2 du projet.
+  # (webview_flutter_android >= 4.3 exige AGP 8.9+ et casse le build.)
+  webview_flutter: 4.10.0
+  webview_flutter_android: 4.2.0
 
 dev_dependencies:
   flutter_test:
