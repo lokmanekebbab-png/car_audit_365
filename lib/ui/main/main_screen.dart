@@ -4,12 +4,13 @@ import 'package:caraudit/ui/check/check_screen.dart';
 import 'package:caraudit/account/cloud_backup.dart';
 import 'package:caraudit/ui/main/credits_sync.dart';
 import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
+import 'package:caraudit/ui/marketplace/marketplace_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
 import 'package:caraudit/ui/safety/fall_watcher.dart';
 import 'package:caraudit/ui/widgets/carousel_transition.dart';
 import 'package:flutter/material.dart';
 
-/// Écran principal : Rapports · Vérifie une auto · Compte.
+/// Écran principal : Rapports · Vérifier · Marketplace · Carnet · Compte.
 class MainScreen extends StatefulWidget {
   final int initialTab;
   const MainScreen({super.key, this.initialTab = 1});
@@ -57,6 +58,7 @@ class MainScreenState extends State<MainScreen> {
               children: const [
                 KeepAlivePage(child: ReportsScreen()),
                 KeepAlivePage(child: CheckScreen()),
+                KeepAlivePage(child: MarketplaceScreen()),
                 KeepAlivePage(child: MaintenanceScreen()),
                 KeepAlivePage(child: AccountScreen()),
               ],
@@ -74,6 +76,11 @@ class MainScreenState extends State<MainScreen> {
                   icon: const Icon(Icons.radar),
                   selectedIcon: const Icon(Icons.radar),
                   label: context.tr('Vérifier'),
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.storefront_outlined),
+                  selectedIcon: const Icon(Icons.storefront),
+                  label: context.tr('Marketplace'),
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.menu_book_outlined),

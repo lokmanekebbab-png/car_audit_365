@@ -294,7 +294,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                       label: 'Carnet',
                       onTap: () => context
                           .findAncestorStateOfType<MainScreenState>()
-                          ?.goTo(2)),
+                          ?.goTo(3)),
                   const SizedBox(width: 10),
                   _Quick(
                       icon: Icons.shield_outlined,
