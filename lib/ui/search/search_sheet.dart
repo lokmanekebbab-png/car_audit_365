@@ -15,6 +15,7 @@ import 'package:caraudit/providers/vehicle_catalog_provider.dart';
 import 'package:caraudit/ui/car/view_car_screen.dart';
 import 'package:caraudit/ui/verify_car/verify_car_form.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -78,7 +79,10 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                         keyboardType: TextInputType.number,
                         hideLabel: true,
                         hint: '145556',
-                        formatters: [Formatters.digitsOnly],
+                        formatters: [
+                          Formatters.digitsOnly,
+                          LengthLimitingTextInputFormatter(6),
+                        ],
                         controller: ref
                             .read(searchCarProvider.notifier)
                             .plateIdentifierCtr,
@@ -123,6 +127,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                   controller:
                       ref.watch(searchCarProvider.notifier).vinNumberCtr,
                   validator: VinUtils.validate,
+                  formatters: [VinInputFormatter()],
                   trailing: const InfoButton(),
                 ),
           SPACE_HUGE,

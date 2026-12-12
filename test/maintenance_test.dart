@@ -1,3 +1,4 @@
+import 'package:caraudit/ui/widgets/dz_plate_field.dart';
 import 'package:caraudit/maintenance/deadlines.dart';
 import 'package:caraudit/ui/maintenance/car_picker.dart';
 import 'package:caraudit/l10n/l10n.dart';
@@ -13,7 +14,13 @@ MaintenanceEntry e(String id, DateTime d, int km,
         ModerationStatus s = ModerationStatus.approved,
         MaintenanceType t = MaintenanceType.oil}) =>
     MaintenanceEntry(
-        id: id, vin: 'VF1BB05CF26012345', uid: uid, type: t, date: d, mileage: km, status: s);
+        id: id,
+        vin: 'VF1BB05CF26012345',
+        uid: uid,
+        type: t,
+        date: d,
+        mileage: km,
+        status: s);
 
 void main() {
   test('validate rejects bad mileage, future date and long text', () {
@@ -21,11 +28,18 @@ void main() {
     expect(MaintenanceEntry.validate(mileage: null, date: now), isNotNull);
     expect(MaintenanceEntry.validate(mileage: -1, date: now), isNotNull);
     expect(MaintenanceEntry.validate(mileage: 3000000, date: now), isNotNull);
-    expect(MaintenanceEntry.validate(mileage: 1000, date: now.add(const Duration(days: 5))),
+    expect(
+        MaintenanceEntry.validate(
+            mileage: 1000, date: now.add(const Duration(days: 5))),
         isNotNull);
-    expect(MaintenanceEntry.validate(mileage: 1000, date: now, notes: 'x' * 1001), isNotNull);
-    expect(MaintenanceEntry.validate(mileage: 1000, date: now, garage: 'g' * 81), isNotNull);
-    expect(MaintenanceEntry.validate(mileage: 120000, date: now, notes: 'ok'), isNull);
+    expect(
+        MaintenanceEntry.validate(mileage: 1000, date: now, notes: 'x' * 1001),
+        isNotNull);
+    expect(
+        MaintenanceEntry.validate(mileage: 1000, date: now, garage: 'g' * 81),
+        isNotNull);
+    expect(MaintenanceEntry.validate(mileage: 120000, date: now, notes: 'ok'),
+        isNull);
   });
 
   test('toMap / fromMap round trip keeps fields and has no personal data', () {
@@ -42,9 +56,24 @@ void main() {
         hasInvoice: true);
     final m = x.toMap();
     expect(m.keys.toSet(), {
-      'vin', 'uid', 'type', 'date', 'mileage', 'garage', 'cost', 'notes', 'hasInvoice', 'status',
-      'parts', 'labourCost', 'durationHours', 'warrantyMonths', 'nextDueKm', 'nextDueDate',
-      'media', 'verification'
+      'vin',
+      'uid',
+      'type',
+      'date',
+      'mileage',
+      'garage',
+      'cost',
+      'notes',
+      'hasInvoice',
+      'status',
+      'parts',
+      'labourCost',
+      'durationHours',
+      'warrantyMonths',
+      'nextDueKm',
+      'nextDueDate',
+      'media',
+      'verification'
     });
     expect(m.containsKey('plate'), isFalse);
     expect(m.containsKey('owner'), isFalse);
@@ -75,7 +104,8 @@ void main() {
       e('c', DateTime(2024), 2500, uid: 'u2', s: ModerationStatus.pending),
     ]);
     expect((await repo.forVin('VF1BB05CF26012345')).map((x) => x.id), ['a']);
-    expect((await repo.forVin('VF1BB05CF26012345', uid: 'u1')).map((x) => x.id), ['b', 'a']);
+    expect((await repo.forVin('VF1BB05CF26012345', uid: 'u1')).map((x) => x.id),
+        ['b', 'a']);
     final added = await repo.add(e('', DateTime(2025), 3000, uid: 'u2'));
     expect(added.status, ModerationStatus.pending);
     expect((await repo.mine('u2')).length, 2);
@@ -92,7 +122,12 @@ void main() {
       date: DateTime(2026, 10, 15),
       mileage: 78000,
       parts: [
-        Part(name: 'Plaquettes avant', brand: 'Bosch', ref: '0986494', qty: 1, unitPrice: 6500,
+        Part(
+            name: 'Plaquettes avant',
+            brand: 'Bosch',
+            ref: '0986494',
+            qty: 1,
+            unitPrice: 6500,
             nextDueKm: 108000),
         const Part(name: 'Liquide de frein', qty: 2, unitPrice: 900),
       ],
@@ -138,18 +173,51 @@ void main() {
   test('computeStats: counts, expenses, cost per km and next due', () {
     final now = DateTime(2026, 12, 12);
     final entries = [
-      MaintenanceEntry(id: '1', vin: 'V', uid: 'u', type: MaintenanceType.oil, date: DateTime(2025, 12, 1),
-          mileage: 70000, cost: 9000, nextDueKm: 80000),
-      MaintenanceEntry(id: '2', vin: 'V', uid: 'u', type: MaintenanceType.brakes, date: DateTime(2026, 10, 15),
-          mileage: 78000, labourCost: 3000,
-          parts: const [Part(name: 'Plaquettes', unitPrice: 6500, nextDueKm: 108000)]),
-      MaintenanceEntry(id: '3', vin: 'V', uid: 'u', type: MaintenanceType.oil, date: DateTime(2026, 12, 1),
-          mileage: 80000, cost: 10000, nextDueKm: 90000, nextDueDate: DateTime(2027, 12, 1)),
-      MaintenanceEntry(id: '4', vin: 'V', uid: 'u', type: MaintenanceType.accident, date: DateTime(2026, 3, 1),
+      MaintenanceEntry(
+          id: '1',
+          vin: 'V',
+          uid: 'u',
+          type: MaintenanceType.oil,
+          date: DateTime(2025, 12, 1),
+          mileage: 70000,
+          cost: 9000,
+          nextDueKm: 80000),
+      MaintenanceEntry(
+          id: '2',
+          vin: 'V',
+          uid: 'u',
+          type: MaintenanceType.brakes,
+          date: DateTime(2026, 10, 15),
+          mileage: 78000,
+          labourCost: 3000,
+          parts: const [
+            Part(name: 'Plaquettes', unitPrice: 6500, nextDueKm: 108000)
+          ]),
+      MaintenanceEntry(
+          id: '3',
+          vin: 'V',
+          uid: 'u',
+          type: MaintenanceType.oil,
+          date: DateTime(2026, 12, 1),
+          mileage: 80000,
+          cost: 10000,
+          nextDueKm: 90000,
+          nextDueDate: DateTime(2027, 12, 1)),
+      MaintenanceEntry(
+          id: '4',
+          vin: 'V',
+          uid: 'u',
+          type: MaintenanceType.accident,
+          date: DateTime(2026, 3, 1),
           mileage: 74000),
     ];
     final exp = [
-      Expense(id: 'a', vin: 'V', kind: ExpenseKind.fuel, date: DateTime(2026, 11, 1), amount: 4000),
+      Expense(
+          id: 'a',
+          vin: 'V',
+          kind: ExpenseKind.fuel,
+          date: DateTime(2026, 11, 1),
+          amount: 4000),
     ];
     final s = computeStats(entries, exp, currentKm: 81000, today: now);
     expect(s.routine, 2);
@@ -193,12 +261,14 @@ void main() {
 
   test('chaque catégorie a son illustration et sa traduction', () {
     for (final t in MaintenanceType.values) {
-      expect(File('assets/illustrations/cat_${t.code}.svg').existsSync(), isTrue,
+      expect(
+          File('assets/illustrations/cat_${t.code}.svg').existsSync(), isTrue,
           reason: t.code);
       expect(trIn(AppLang.ar, t.label), isNot(t.label), reason: t.label);
     }
     for (final k in ExpenseKind.values) {
-      expect(File('assets/illustrations/exp_${k.name}.svg').existsSync(), isTrue);
+      expect(
+          File('assets/illustrations/exp_${k.name}.svg').existsSync(), isTrue);
     }
     final rules = File('firestore.rules').readAsStringSync();
     for (final t in MaintenanceType.values) {
@@ -207,7 +277,8 @@ void main() {
   });
 
   test('catalogue marques / modèles / moteurs', () {
-    expect(catalogMakes(), containsAll(['Dacia', 'Renault', 'Peugeot', 'Hyundai']));
+    expect(catalogMakes(),
+        containsAll(['Dacia', 'Renault', 'Peugeot', 'Hyundai']));
     expect(catalogModels('dacia'), contains('Logan'));
     final e = catalogEngines('Dacia', 'Logan');
     expect(e.map((x) => x.label), contains('1.5 dCi 90 ch'));
@@ -216,7 +287,9 @@ void main() {
     expect(catalogEngines('Inconnue', 'X'), isEmpty);
   });
 
-  test('échéances : rappels J-30, J-7, J-1, jour J à 9 h, dates futures seulement', () {
+  test(
+      'échéances : rappels J-30, J-7, J-1, jour J à 9 h, dates futures seulement',
+      () {
     final now = DateTime(2026, 12, 12, 10);
     final c = VehicleCard(
         vin: 'UU14SDAG454012345',
@@ -240,5 +313,13 @@ void main() {
     final back = VehicleCard.fromMap(c.toMap());
     expect(back.ctExpiry, c.ctExpiry);
     expect(deadlinesOf(back).first.kind, DeadlineKind.vignette);
+  });
+
+  test('plaque : 1re case de 3 à 6 chiffres', () {
+    expect(DzPlateField.split('145556-115-25'), ['145556', '115', '25']);
+    expect(DzPlateField.split('01250-115-25'), ['01250', '115', '25']);
+    expect(DzPlateField.split('14555611525'), ['145556', '115', '25']);
+    expect(DzPlateField.isComplete('145556-115-25'), isTrue);
+    expect(DzPlateField.isComplete('1234567-115-25'), isFalse);
   });
 }

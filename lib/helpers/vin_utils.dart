@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import '../models/vehicle_catalog.dart';
 
 /// Outils hors ligne pour les numéros VIN (norme ISO 3779).
@@ -239,5 +241,21 @@ class VinUtils {
       warning: warning,
       sources: {DataSource.localWmi},
     );
+  }
+}
+
+/// Saisie d'un VIN au format international (ISO 3779) : majuscules,
+/// lettres et chiffres sauf I, O et Q, 17 caractères au maximum.
+/// Les espaces, tirets et caractères interdits sont ignorés à la frappe.
+class VinInputFormatter extends TextInputFormatter {
+  static final _bad = RegExp(r'[^A-HJ-NPR-Z0-9]');
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    var t = newValue.text.toUpperCase().replaceAll(_bad, '');
+    if (t.length > 17) t = t.substring(0, 17);
+    return TextEditingValue(
+        text: t, selection: TextSelection.collapsed(offset: t.length));
   }
 }
