@@ -384,6 +384,11 @@ class _Dashboard extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 12),
+          DeadlinesCard(
+              card: card,
+              onEdit: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => VehicleFormScreen(initial: card, vin: vin)))),
+          const SizedBox(height: 12),
           Row(children: [
             tile('${stats.routine}', 'Entretiens enregistrés',
                 Icons.oil_barrel_outlined),

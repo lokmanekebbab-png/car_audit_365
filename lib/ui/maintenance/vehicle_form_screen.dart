@@ -4,6 +4,7 @@ import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/helpers/vin_utils.dart';
 import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/maintenance/deadlines.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/maintenance/media_service.dart';
@@ -48,6 +49,9 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
   late String? _gearbox = i?.gearbox;
   late String? _engine = i?.engine;
   late DateTime? _firstReg = i?.firstRegistration;
+  late DateTime? _ct = i?.ctExpiry;
+  late DateTime? _insurance = i?.insuranceExpiry;
+  late DateTime? _vignette = i?.vignetteExpiry;
   late final List<MediaItem> _photos = [...?i?.photos];
   final Map<String, PendingMedia> _pending = {};
   bool _saving = false;
@@ -203,6 +207,34 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     return n;
   }
 
+  Widget _deadlineField(String key, String label, IconData icon,
+          DateTime? value, ValueChanged<DateTime?> onChanged) =>
+      InkWell(
+        key: Key(key),
+        onTap: () async {
+          final now = DateTime.now();
+          final d = await showDatePicker(
+              context: context,
+              initialDate: value ?? now,
+              firstDate: DateTime(now.year - 2),
+              lastDate: DateTime(now.year + 10));
+          if (d != null) onChanged(d);
+        },
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: context.tr(label),
+            prefixIcon: Icon(icon, size: 20),
+            suffixIcon: value == null
+                ? const Icon(Icons.calendar_today_outlined, size: 18)
+                : IconButton(
+                    tooltip: context.tr('Effacer'),
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => onChanged(null)),
+          ),
+          child: Text(value == null ? '—' : formatDate(value)),
+        ),
+      );
+
   Future<void> _save() async {
     final uid = ref.read(authServiceProvider).currentUser?.uid;
     if (uid == null) return;
@@ -230,28 +262,31 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
         _photos.add(await media.upload(p,
             vin: vin, entryId: 'vehicle', mileage: _n(_km)));
       }
-      await ref.read(garageRepositoryProvider).saveVehicle(
-          uid,
-          VehicleCard(
-            vin: vin,
-            createdAt: i?.createdAt ?? DateTime.now(),
-            make: _t(_make),
-            model: _t(_model),
-            version: _t(_version),
-            year: _n(_year),
-            firstRegistration: _firstReg,
-            plate: _t(_plate),
-            fuel: _fuel,
-            displacement: _t(_displacement),
-            engine: _engine,
-            powerHp: _n(_power),
-            gearbox: _gearbox,
-            color: _t(_color),
-            currentKm: _n(_km),
-            owners: _n(_owners),
-            status: 'En circulation',
-            photos: _photos,
-          ));
+      final card = VehicleCard(
+        vin: vin,
+        createdAt: i?.createdAt ?? DateTime.now(),
+        make: _t(_make),
+        model: _t(_model),
+        version: _t(_version),
+        year: _n(_year),
+        firstRegistration: _firstReg,
+        plate: _t(_plate),
+        fuel: _fuel,
+        displacement: _t(_displacement),
+        engine: _engine,
+        powerHp: _n(_power),
+        gearbox: _gearbox,
+        color: _t(_color),
+        currentKm: _n(_km),
+        owners: _n(_owners),
+        status: 'En circulation',
+        photos: _photos,
+        ctExpiry: _ct,
+        insuranceExpiry: _insurance,
+        vignetteExpiry: _vignette,
+      );
+      await ref.read(garageRepositoryProvider).saveVehicle(uid, card);
+      if (mounted) await DeadlineReminders.sync(card, context.tr);
       await _shareToCatalog(uid);
       ref.invalidate(myVehiclesProvider);
       ref.invalidate(vehicleCardProvider(vin));
@@ -411,6 +446,32 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                 field(_km, 'Kilométrage actuel', suffix: 'km', number: true)),
             gap,
             field(_owners, 'Nombre de propriétaires', number: true),
+            const SizedBox(height: 18),
+            Text(context.tr('Échéances et rappels'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 4),
+            Text(
+                context.tr(
+                    'Une notification avec son te prévient 30 jours, 7 jours, 1 jour avant et le jour même, même si l’application est fermée.'),
+                style: TextStyle(color: context.muted, fontSize: 12.5)),
+            const SizedBox(height: 10),
+            _deadlineField('deadline-ct', 'Contrôle technique : expire le',
+                Icons.fact_check_outlined, _ct, (d) => setState(() => _ct = d)),
+            gap,
+            _deadlineField(
+                'deadline-insurance',
+                'Assurance : expire le',
+                Icons.shield_outlined,
+                _insurance,
+                (d) => setState(() => _insurance = d)),
+            gap,
+            _deadlineField(
+                'deadline-vignette',
+                'Vignette : expire le',
+                Icons.receipt_long_outlined,
+                _vignette,
+                (d) => setState(() => _vignette = d)),
             const SizedBox(height: 18),
             Text(context.tr('Photos du véhicule'),
                 style:

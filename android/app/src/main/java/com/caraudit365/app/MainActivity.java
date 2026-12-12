@@ -51,6 +51,7 @@ public class MainActivity extends FlutterActivity {
     private static final String SAFETY = "caraudit/safety";
     private static final String ACCEL = "caraudit/accel";
     private static final int REQ_LOCATION = 4210;
+    private static final int REQ_NOTIF = 4211;
     private static final long FRESH_MS = 2 * 60 * 1000;
     private static final long FIX_TIMEOUT_MS = 12000;
 
@@ -122,6 +123,28 @@ public class MainActivity extends FlutterActivity {
                         }
                         case "location":
                             location(result);
+                            break;
+                        case "scheduleReminder": {
+                            Number at = call.argument("at");
+                            ReminderReceiver.schedule(this, call.argument("id"),
+                                    at == null ? 0 : at.longValue(),
+                                    call.argument("title"), call.argument("body"));
+                            result.success(true);
+                            break;
+                        }
+                        case "cancelReminder":
+                            ReminderReceiver.cancel(this, call.argument("id"));
+                            result.success(true);
+                            break;
+                        case "notifPermission":
+                            ReminderReceiver.ensureChannel(this);
+                            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+                                    "android.permission.POST_NOTIFICATIONS")
+                                    != PackageManager.PERMISSION_GRANTED) {
+                                requestPermissions(new String[]{
+                                        "android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
+                            }
+                            result.success(true);
                             break;
                         default:
                             result.notImplemented();

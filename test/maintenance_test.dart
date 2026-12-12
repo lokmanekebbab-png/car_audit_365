@@ -1,3 +1,4 @@
+import 'package:caraudit/maintenance/deadlines.dart';
 import 'package:caraudit/ui/maintenance/car_picker.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
@@ -213,5 +214,31 @@ void main() {
     final d = e.firstWhere((x) => x.label == '1.5 dCi 90 ch');
     expect((d.fuel, d.displacement, d.hp), ('Diesel', '1.5', 90));
     expect(catalogEngines('Inconnue', 'X'), isEmpty);
+  });
+
+  test('échéances : rappels J-30, J-7, J-1, jour J à 9 h, dates futures seulement', () {
+    final now = DateTime(2026, 12, 12, 10);
+    final c = VehicleCard(
+        vin: 'UU14SDAG454012345',
+        createdAt: now,
+        make: 'Dacia',
+        model: 'Logan',
+        ctExpiry: DateTime(2027, 1, 20),
+        insuranceExpiry: DateTime(2026, 12, 15),
+        vignetteExpiry: DateTime(2026, 12, 12));
+    String tr(String fr, [Map<String, Object>? a]) => trIn(AppLang.fr, fr, a);
+    final p = planReminders(c, tr: tr, now: now);
+    // CT : 4 rappels ; assurance (dans 3 j) : J-1 et jour J ; vignette
+    // aujourd'hui à 9 h déjà passé → aucun.
+    expect(p.where((r) => r.id.contains('_ct_')).length, 4);
+    expect(p.where((r) => r.id.contains('_insurance_')).map((r) => r.at),
+        [DateTime(2026, 12, 14, 9), DateTime(2026, 12, 15, 9)]);
+    expect(p.where((r) => r.id.contains('_vignette_')), isEmpty);
+    expect(p.firstWhere((r) => r.id.endsWith('_insurance_0')).title,
+        "Assurance expire aujourd'hui");
+    expect(Deadline(DeadlineKind.ct, DateTime(2026, 12, 10)).daysLeft(now), -2);
+    final back = VehicleCard.fromMap(c.toMap());
+    expect(back.ctExpiry, c.ctExpiry);
+    expect(deadlinesOf(back).first.kind, DeadlineKind.vignette);
   });
 }
