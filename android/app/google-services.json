@@ -12,7 +12,20 @@
           "package_name": "com.caraudit365.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "20041720710-rgmq0vrjrsjnf76u42lef3bv0mlbf7gj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.caraudit365.app",
+            "certificate_hash": "18524eb895694c4c359fce6276e3cc58b18830e6"
+          }
+        },
+        {
+          "client_id": "20041720710-7ud82g369hga58ark3188tak7qrpiqvh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCvTJukKUky4aBIgqOXNdnGxJKLnxYkkYk"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "20041720710-7ud82g369hga58ark3188tak7qrpiqvh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
