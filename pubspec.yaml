@@ -73,6 +73,7 @@ flutter:
     - assets/partner_samples/
     - assets/nissan_accidents/
     - assets/car_icons/
+    - assets/illustrations/
 
   fonts:
     - family: Roboto

@@ -64,8 +64,10 @@ class MaintenanceScreen extends ConsumerWidget {
                   return ListView(padding: const EdgeInsets.all(16), children: [
                     Callout(
                         level: ReportLevel.unknown,
-                        title: context.tr('Carnet indisponible pour le moment.'),
-                        body: context.tr('Vérifie ta connexion puis tire vers le bas pour réessayer.')),
+                        title:
+                            context.tr('Carnet indisponible pour le moment.'),
+                        body: context.tr(
+                            'Vérifie ta connexion puis tire vers le bas pour réessayer.')),
                   ]);
                 }
                 return _Garage(entries: entries.value!, cards: cards.value!);
@@ -85,7 +87,8 @@ class _SignInPrompt extends StatelessWidget {
           const SizedBox(height: 16),
           Text(context.tr("Ton carnet d'entretien numérique"),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(
               context.tr(
@@ -109,17 +112,24 @@ class _Garage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vins = <String>{...cards.map((c) => c.vin), ...entries.map((e) => e.vin)}.toList();
+    final vins = <String>{
+      ...cards.map((c) => c.vin),
+      ...entries.map((e) => e.vin)
+    }.toList();
     if (vins.isEmpty) {
       return ListView(padding: const EdgeInsets.all(20), children: [
         const SizedBox(height: 40),
         Icon(Icons.directions_car_outlined, size: 64, color: context.muted),
         const SizedBox(height: 12),
         Text(context.tr('Aucun véhicule dans ton carnet.'),
-            textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
-        Text(context.tr('Ajoute ta voiture puis enregistre chaque intervention avec ses preuves.'),
-            textAlign: TextAlign.center, style: TextStyle(color: context.muted)),
+        Text(
+            context.tr(
+                'Ajoute ta voiture puis enregistre chaque intervention avec ses preuves.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.muted)),
       ]);
     }
     return ListView(
@@ -129,39 +139,48 @@ class _Garage extends StatelessWidget {
           Builder(builder: (context) {
             final card = cards.where((c) => c.vin == vin).firstOrNull;
             final list = entries.where((e) => e.vin == vin).toList();
-            final stats = computeStats(list, const [], currentKm: card?.currentKm);
+            final stats =
+                computeStats(list, const [], currentKm: card?.currentKm);
             return CaCard(
               child: InkWell(
                 key: Key('vehicle-$vin'),
                 onTap: () => _push(context, VehicleCarnetScreen(vin: vin)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    CircleAvatar(
-                        backgroundColor: CaTheme.yellow.withOpacity(.3),
-                        child: Icon(Icons.directions_car, color: context.cs.onSurface)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(card?.title ?? 'VIN $vin',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        Text(card?.plate ?? vin,
-                            style: TextStyle(color: context.muted, fontSize: 12.5, letterSpacing: .5)),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        CarArt(vin: vin, color: card?.color, size: 64),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(card?.title ?? 'VIN $vin',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 16)),
+                                Text(card?.plate ?? vin,
+                                    style: TextStyle(
+                                        color: context.muted,
+                                        fontSize: 12.5,
+                                        letterSpacing: .5)),
+                              ]),
+                        ),
+                        const Icon(Icons.chevron_right),
                       ]),
-                    ),
-                    const Icon(Icons.chevron_right),
-                  ]),
-                  const SizedBox(height: 10),
-                  Text(
-                      context.tr('{n} intervention(s) · dernier relevé {km}', {
-                        'n': list.length,
-                        'km': formatKm(stats.lastKm),
-                      }),
-                      style: TextStyle(color: context.muted, fontSize: 13)),
-                  if (stats.due.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    _DueLine(stats.due.first),
-                  ],
-                ]),
+                      const SizedBox(height: 10),
+                      Text(
+                          context
+                              .tr('{n} intervention(s) · dernier relevé {km}', {
+                            'n': list.length,
+                            'km': formatKm(stats.lastKm),
+                          }),
+                          style: TextStyle(color: context.muted, fontSize: 13)),
+                      if (stats.due.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        _DueLine(stats.due.first),
+                      ],
+                    ]),
               ),
             );
           }),
@@ -178,7 +197,11 @@ class _DueLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = d.overdue ? CaTheme.danger : d.soon ? CaTheme.warning : CaTheme.success;
+    final c = d.overdue
+        ? CaTheme.danger
+        : d.soon
+            ? CaTheme.warning
+            : CaTheme.success;
     return Row(children: [
       Icon(Icons.event_repeat, size: 16, color: c),
       const SizedBox(width: 6),
@@ -188,7 +211,8 @@ class _DueLine extends StatelessWidget {
               if (d.km != null) formatKm(d.km!),
               if (d.date != null) formatDate(d.date!),
             ].join(' / ')}',
-            style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 13)),
+            style:
+                TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 13)),
       ),
     ]);
   }
@@ -209,7 +233,8 @@ class VehicleCarnetScreen extends ConsumerWidget {
         .where((e) => e.vin == vin)
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
-    final expenses = ref.watch(vehicleExpensesProvider(vin)).valueOrNull ?? const [];
+    final expenses =
+        ref.watch(vehicleExpensesProvider(vin)).valueOrNull ?? const [];
     final stats = computeStats(entries, expenses, currentKm: card?.currentKm);
 
     return DefaultTabController(
@@ -221,7 +246,8 @@ class VehicleCarnetScreen extends ConsumerWidget {
             IconButton(
               tooltip: context.tr('Fiche du véhicule'),
               icon: const Icon(Icons.edit_note),
-              onPressed: () => _push(context, VehicleFormScreen(initial: card, vin: vin)),
+              onPressed: () =>
+                  _push(context, VehicleFormScreen(initial: card, vin: vin)),
             ),
           ],
           bottom: TabBar(
@@ -248,7 +274,8 @@ class VehicleCarnetScreen extends ConsumerWidget {
           _Dashboard(vin: vin, card: card, entries: entries, stats: stats),
           _Timeline(entries: entries),
           _Parts(entries: entries, stats: stats),
-          _Expenses(vin: vin, stats: stats, expenses: expenses, entries: entries),
+          _Expenses(
+              vin: vin, stats: stats, expenses: expenses, entries: entries),
         ]),
       ),
     );
@@ -260,7 +287,11 @@ class _Dashboard extends StatelessWidget {
   final VehicleCard? card;
   final List<MaintenanceEntry> entries;
   final CarnetStats stats;
-  const _Dashboard({required this.vin, required this.card, required this.entries, required this.stats});
+  const _Dashboard(
+      {required this.vin,
+      required this.card,
+      required this.entries,
+      required this.stats});
 
   @override
   Widget build(BuildContext context) {
@@ -270,7 +301,9 @@ class _Dashboard extends StatelessWidget {
             child: Column(children: [
               Icon(i, color: CaTheme.yellow),
               const SizedBox(height: 4),
-              Text(n, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              Text(n,
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w800)),
               Text(context.tr(label),
                   textAlign: TextAlign.center,
                   maxLines: 2,
@@ -278,83 +311,114 @@ class _Dashboard extends StatelessWidget {
             ]),
           ),
         );
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-      CaCard(
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(card?.title ?? 'VIN $vin',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              if (card?.plate != null)
-                Text('${context.tr('Immatriculation')} : ${card!.plate}',
-                    style: TextStyle(color: context.muted, fontSize: 13)),
-              Text('VIN $vin', style: TextStyle(color: context.muted, fontSize: 12.5)),
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          CaCard(
+            child: Column(children: [
+              Center(child: CarArt(vin: vin, color: card?.color, size: 128)),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(card?.title ?? 'VIN $vin',
+                            style: const TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        if (card?.plate != null)
+                          Text(
+                              '${context.tr('Immatriculation')} : ${card!.plate}',
+                              style: TextStyle(
+                                  color: context.muted, fontSize: 13)),
+                        Text('VIN $vin',
+                            style: TextStyle(
+                                color: context.muted, fontSize: 12.5)),
+                      ]),
+                ),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(formatKm(stats.lastKm),
+                      style: const TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.w800)),
+                  Text(context.tr('Carnet actif'),
+                      style: const TextStyle(
+                          color: CaTheme.success,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700)),
+                ]),
+              ]),
             ]),
           ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(formatKm(stats.lastKm),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            Text(context.tr('Carnet actif'),
-                style: const TextStyle(color: CaTheme.success, fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          Row(children: [
+            tile('${stats.routine}', 'Entretiens enregistrés',
+                Icons.oil_barrel_outlined),
+            const SizedBox(width: 8),
+            tile('${stats.mechanical}', 'Interventions mécaniques',
+                Icons.car_repair),
           ]),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      Row(children: [
-        tile('${stats.routine}', 'Entretiens enregistrés', Icons.oil_barrel_outlined),
-        const SizedBox(width: 8),
-        tile('${stats.mechanical}', 'Interventions mécaniques', Icons.car_repair),
-      ]),
-      const SizedBox(height: 8),
-      Row(children: [
-        tile('${stats.photos}', 'Photos enregistrées', Icons.photo_outlined),
-        const SizedBox(width: 8),
-        tile('${stats.videos}', 'Vidéos enregistrées', Icons.videocam_outlined),
-      ]),
-      const SizedBox(height: 12),
-      CaCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(context.tr('Prochain entretien'),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 8),
-          if (stats.due.isEmpty)
-            Text(
-                context.tr(
-                    "Indique la prochaine échéance (km ou date) dans tes interventions pour être prévenu."),
-                style: TextStyle(color: context.muted))
-          else
-            for (final d in stats.due.take(3))
-              Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: _DueLine(d)),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      CaCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(context.tr('Dernières interventions'),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          if (entries.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(context.tr('Aucun entretien enregistré pour le moment.'),
-                  style: TextStyle(color: context.muted)),
-            ),
-          for (final e in entries.take(3))
-            MaintenanceTile(e, onTap: () => _push(context, EntryDetailScreen(e: e))),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      CaCard(
-        child: Row(children: [
-          const Icon(Icons.account_balance_wallet_outlined, color: CaTheme.yellow),
-          const SizedBox(width: 10),
-          Expanded(
-              child: Text(context.tr('Dépenses totales'),
-                  style: const TextStyle(fontWeight: FontWeight.w700))),
-          Text(formatDa(stats.total), style: const TextStyle(fontWeight: FontWeight.w800)),
-        ]),
-      ),
-    ]);
+          Row(children: [
+            tile(
+                '${stats.photos}', 'Photos enregistrées', Icons.photo_outlined),
+            const SizedBox(width: 8),
+            tile('${stats.videos}', 'Vidéos enregistrées',
+                Icons.videocam_outlined),
+          ]),
+          const SizedBox(height: 12),
+          CaCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr('Prochain entretien'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 8),
+              if (stats.due.isEmpty)
+                Text(
+                    context.tr(
+                        "Indique la prochaine échéance (km ou date) dans tes interventions pour être prévenu."),
+                    style: TextStyle(color: context.muted))
+              else
+                for (final d in stats.due.take(3))
+                  Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: _DueLine(d)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          CaCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr('Dernières interventions'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 16)),
+              if (entries.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                      context.tr('Aucun entretien enregistré pour le moment.'),
+                      style: TextStyle(color: context.muted)),
+                ),
+              for (final e in entries.take(3))
+                MaintenanceTile(e,
+                    onTap: () => _push(context, EntryDetailScreen(e: e))),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          CaCard(
+            child: Row(children: [
+              const Icon(Icons.account_balance_wallet_outlined,
+                  color: CaTheme.yellow),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: Text(context.tr('Dépenses totales'),
+                      style: const TextStyle(fontWeight: FontWeight.w700))),
+              Text(formatDa(stats.total),
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ]);
   }
 }
 
@@ -370,35 +434,47 @@ class _Timeline extends StatelessWidget {
               style: TextStyle(color: context.muted)));
     }
     final bad = mileageInconsistencies(entries).map((e) => e.id).toSet();
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-      if (bad.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Callout(
-              level: ReportLevel.warning,
-              title: context.tr('Kilométrage incohérent dans le carnet : à vérifier.')),
-        ),
-      for (final e in entries)
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              width: 22,
-              child: Column(children: [
-                const SizedBox(height: 18),
-                Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                        color: e.type.isIncident ? CaTheme.danger : CaTheme.yellow,
-                        shape: BoxShape.circle)),
-                Expanded(child: Container(width: 2, color: context.cs.outline)),
-              ]),
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        children: [
+          if (bad.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Callout(
+                  level: ReportLevel.warning,
+                  title: context.tr(
+                      'Kilométrage incohérent dans le carnet : à vérifier.')),
             ),
-            const SizedBox(width: 8),
-            Expanded(child: MaintenanceTile(e, onTap: () => _push(context, EntryDetailScreen(e: e)))),
-          ]),
-        ),
-    ]);
+          for (final e in entries)
+            IntrinsicHeight(
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      child: Column(children: [
+                        const SizedBox(height: 18),
+                        Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                                color: e.type.isIncident
+                                    ? CaTheme.danger
+                                    : CaTheme.yellow,
+                                shape: BoxShape.circle)),
+                        Expanded(
+                            child:
+                                Container(width: 2, color: context.cs.outline)),
+                      ]),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: MaintenanceTile(e,
+                            onTap: () =>
+                                _push(context, EntryDetailScreen(e: e)))),
+                  ]),
+            ),
+        ]);
   }
 }
 
@@ -417,37 +493,53 @@ class _Parts extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.all(24),
         child: Center(
-            child: Text(context.tr('Aucune pièce enregistrée. Ajoute les pièces dans tes interventions.'),
-                textAlign: TextAlign.center, style: TextStyle(color: context.muted))),
+            child: Text(
+                context.tr(
+                    'Aucune pièce enregistrée. Ajoute les pièces dans tes interventions.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.muted))),
       );
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-      for (final (p, e) in rows)
-        Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            leading: const Icon(Icons.settings_suggest_outlined),
-            title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text([
-              '${formatDate(e.date)} · ${formatKm(e.mileage)}',
-              if (p.brand != null || p.ref != null)
-                [if (p.brand != null) p.brand!, if (p.ref != null) 'Réf. ${p.ref}'].join(' '),
-              if (p.warrantyMonths != null)
-                context.tr('Garantie {n} mois', {'n': p.warrantyMonths!}),
-            ].join('\n')),
-            isThreeLine: true,
-            trailing: p.nextDueKm == null
-                ? null
-                : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text(context.tr('Prochain'), style: TextStyle(color: context.muted, fontSize: 11)),
-                    Text(formatKm(p.nextDueKm!),
-                        style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: p.nextDueKm! <= stats.lastKm ? CaTheme.danger : null)),
-                  ]),
-          ),
-        ),
-    ]);
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        children: [
+          for (final (p, e) in rows)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: CategoryArt(e.type, size: 42),
+                title: Text(p.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text([
+                  '${formatDate(e.date)} · ${formatKm(e.mileage)}',
+                  if (p.brand != null || p.ref != null)
+                    [
+                      if (p.brand != null) p.brand!,
+                      if (p.ref != null) 'Réf. ${p.ref}'
+                    ].join(' '),
+                  if (p.warrantyMonths != null)
+                    context.tr('Garantie {n} mois', {'n': p.warrantyMonths!}),
+                ].join('\n')),
+                isThreeLine: true,
+                trailing: p.nextDueKm == null
+                    ? null
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                            Text(context.tr('Prochain'),
+                                style: TextStyle(
+                                    color: context.muted, fontSize: 11)),
+                            Text(formatKm(p.nextDueKm!),
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: p.nextDueKm! <= stats.lastKm
+                                        ? CaTheme.danger
+                                        : null)),
+                          ]),
+              ),
+            ),
+        ]);
   }
 }
 
@@ -456,112 +548,140 @@ class _Expenses extends ConsumerWidget {
   final CarnetStats stats;
   final List<Expense> expenses;
   final List<MaintenanceEntry> entries;
-  const _Expenses({required this.vin, required this.stats, required this.expenses, required this.entries});
+  const _Expenses(
+      {required this.vin,
+      required this.stats,
+      required this.expenses,
+      required this.entries});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final firstKm = entries.isEmpty ? stats.lastKm : entries.map((e) => e.mileage).reduce((a, b) => a < b ? a : b);
+    final firstKm = entries.isEmpty
+        ? stats.lastKm
+        : entries.map((e) => e.mileage).reduce((a, b) => a < b ? a : b);
     final perKm = stats.costPerKm(firstKm);
-    final cats = stats.byCategory.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final years = stats.byYear.entries.toList()..sort((a, b) => b.key.compareTo(a.key));
+    final cats = stats.byCategory.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final years = stats.byYear.entries.toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
     final max = cats.isEmpty ? 1 : cats.first.value;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-      CaCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        children: [
+          CaCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                    child: Text(context.tr('Total'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 16))),
+                Text(formatDa(stats.total),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 18)),
+              ]),
+              const SizedBox(height: 4),
+              Text(
+                  '${context.tr('Atelier')} ${formatDa(stats.totalWorkshop)} · ${context.tr('Autres')} ${formatDa(stats.totalExpenses)}',
+                  style: TextStyle(color: context.muted, fontSize: 12.5)),
+              if (perKm != null)
+                Text(
+                    context.tr("Coût d'entretien : {c} DA/km",
+                        {'c': perKm.toStringAsFixed(2)}),
+                    style: TextStyle(color: context.muted, fontSize: 12.5)),
+              const SizedBox(height: 12),
+              for (final c in cats) ...[
+                Row(children: [
+                  Expanded(
+                      child: Text(context.tr(c.key),
+                          style: const TextStyle(fontSize: 13))),
+                  Text(formatDa(c.value),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13)),
+                ]),
+                const SizedBox(height: 3),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                      value: c.value / max,
+                      minHeight: 6,
+                      color: CaTheme.yellow,
+                      backgroundColor: context.surfaceAlt),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ]),
+          ),
+          if (years.length > 1) ...[
+            const SizedBox(height: 12),
+            CaCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('Par année'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 16)),
+                    for (final y in years)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(children: [
+                          Expanded(child: Text('${y.key}')),
+                          Text(formatDa(y.value),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                  ]),
+            ),
+          ],
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(
-                child: Text(context.tr('Total'),
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-            Text(formatDa(stats.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-          ]),
-          const SizedBox(height: 4),
-          Text(
-              '${context.tr('Atelier')} ${formatDa(stats.totalWorkshop)} · ${context.tr('Autres')} ${formatDa(stats.totalExpenses)}',
-              style: TextStyle(color: context.muted, fontSize: 12.5)),
-          if (perKm != null)
-            Text(context.tr("Coût d'entretien : {c} DA/km", {'c': perKm.toStringAsFixed(2)}),
-                style: TextStyle(color: context.muted, fontSize: 12.5)),
-          const SizedBox(height: 12),
-          for (final c in cats) ...[
-            Row(children: [
-              Expanded(child: Text(context.tr(c.key), style: const TextStyle(fontSize: 13))),
-              Text(formatDa(c.value), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            ]),
-            const SizedBox(height: 3),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                  value: c.value / max, minHeight: 6, color: CaTheme.yellow, backgroundColor: context.surfaceAlt),
+                child: Text(context.tr('Autres dépenses'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 16))),
+            TextButton.icon(
+              key: const Key('expense-add'),
+              onPressed: () async {
+                final e = await showModalBottomSheet<Expense>(
+                    context: context,
+                    isScrollControlled: true,
+                    showDragHandle: true,
+                    builder: (_) => _ExpenseSheet(vin: vin));
+                final uid = ref.read(authServiceProvider).currentUser?.uid;
+                if (e == null || uid == null) return;
+                await ref.read(garageRepositoryProvider).addExpense(uid, e);
+                ref.invalidate(vehicleExpensesProvider(vin));
+              },
+              icon: const Icon(Icons.add),
+              label: Text(context.tr('Ajouter')),
             ),
-            const SizedBox(height: 8),
-          ],
-        ]),
-      ),
-      if (years.length > 1) ...[
-        const SizedBox(height: 12),
-        CaCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(context.tr('Par année'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            for (final y in years)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(children: [
-                  Expanded(child: Text('${y.key}')),
-                  Text(formatDa(y.value), style: const TextStyle(fontWeight: FontWeight.w700)),
-                ]),
-              ),
           ]),
-        ),
-      ],
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(
-            child: Text(context.tr('Autres dépenses'),
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-        TextButton.icon(
-          key: const Key('expense-add'),
-          onPressed: () async {
-            final e = await showModalBottomSheet<Expense>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => _ExpenseSheet(vin: vin));
-            final uid = ref.read(authServiceProvider).currentUser?.uid;
-            if (e == null || uid == null) return;
-            await ref.read(garageRepositoryProvider).addExpense(uid, e);
-            ref.invalidate(vehicleExpensesProvider(vin));
-          },
-          icon: const Icon(Icons.add),
-          label: Text(context.tr('Ajouter')),
-        ),
-      ]),
-      if (expenses.isEmpty)
-        Text(context.tr('Carburant, assurance, péage, lavage…'), style: TextStyle(color: context.muted)),
-      for (final x in expenses)
-        Card(
-          margin: const EdgeInsets.only(bottom: 6),
-          child: ListTile(
-            dense: true,
-            leading: Icon(switch (x.kind) {
-              ExpenseKind.fuel => Icons.local_gas_station_outlined,
-              ExpenseKind.insurance => Icons.shield_outlined,
-              ExpenseKind.toll => Icons.toll_outlined,
-              ExpenseKind.washing => Icons.local_car_wash_outlined,
-              ExpenseKind.tax => Icons.receipt_outlined,
-              ExpenseKind.other => Icons.more_horiz,
-            }),
-            title: Text(context.tr(x.kind.label)),
-            subtitle: Text([formatDate(x.date), if (x.note != null) x.note!].join(' · ')),
-            trailing: Text(formatDa(x.amount), style: const TextStyle(fontWeight: FontWeight.w700)),
-            onLongPress: () async {
-              final uid = ref.read(authServiceProvider).currentUser?.uid;
-              if (uid == null) return;
-              await ref.read(garageRepositoryProvider).deleteExpense(uid, x);
-              ref.invalidate(vehicleExpensesProvider(vin));
-            },
-          ),
-        ),
-    ]);
+          if (expenses.isEmpty)
+            Text(context.tr('Carburant, assurance, péage, lavage…'),
+                style: TextStyle(color: context.muted)),
+          for (final x in expenses)
+            Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                dense: true,
+                leading: ExpenseArt(x.kind, size: 38),
+                title: Text(context.tr(x.kind.label)),
+                subtitle: Text([formatDate(x.date), if (x.note != null) x.note!]
+                    .join(' · ')),
+                trailing: Text(formatDa(x.amount),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                onLongPress: () async {
+                  final uid = ref.read(authServiceProvider).currentUser?.uid;
+                  if (uid == null) return;
+                  await ref
+                      .read(garageRepositoryProvider)
+                      .deleteExpense(uid, x);
+                  ref.invalidate(vehicleExpensesProvider(vin));
+                },
+              ),
+            ),
+        ]);
   }
 }
 
@@ -580,67 +700,85 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(context.tr('Nouvelle dépense'),
-              textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final k in ExpenseKind.values)
-              ChoiceChip(
-                label: Text(context.tr(k.label)),
-                selected: _kind == k,
-                selectedColor: CaTheme.yellow,
-                labelStyle: TextStyle(color: _kind == k ? CaTheme.ink : null),
-                onSelected: (_) => setState(() => _kind = k),
-              ),
-          ]),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _amount,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(labelText: context.tr('Montant'), suffixText: 'DA'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: InkWell(
-                onTap: () async {
-                  final d = await showDatePicker(
-                      context: context, initialDate: _date, firstDate: DateTime(1990), lastDate: DateTime.now());
-                  if (d != null) setState(() => _date = d);
+        padding: EdgeInsets.fromLTRB(
+            16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(context.tr('Nouvelle dépense'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 17)),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final k in ExpenseKind.values)
+                  ChoiceChip(
+                    avatar: ExpenseArt(k, size: 22),
+                    label: Text(context.tr(k.label)),
+                    selected: _kind == k,
+                    selectedColor: CaTheme.yellow,
+                    labelStyle:
+                        TextStyle(color: _kind == k ? CaTheme.ink : null),
+                    onSelected: (_) => setState(() => _kind = k),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _amount,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                        labelText: context.tr('Montant'), suffixText: 'DA'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: InkWell(
+                    onTap: () async {
+                      final d = await showDatePicker(
+                          context: context,
+                          initialDate: _date,
+                          firstDate: DateTime(1990),
+                          lastDate: DateTime.now());
+                      if (d != null) setState(() => _date = d);
+                    },
+                    child: InputDecorator(
+                        decoration:
+                            InputDecoration(labelText: context.tr('Date')),
+                        child: Text(formatDate(_date))),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: _note,
+                  maxLength: 120,
+                  decoration: InputDecoration(
+                      labelText: context.tr('Note (facultatif)'),
+                      counterText: '')),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () {
+                  final a = int.tryParse(_amount.text);
+                  if (a == null || a <= 0) return;
+                  Navigator.pop(
+                      context,
+                      Expense(
+                          id: '',
+                          vin: widget.vin,
+                          kind: _kind,
+                          date: _date,
+                          amount: a,
+                          note: _note.text.trim().isEmpty
+                              ? null
+                              : _note.text.trim()));
                 },
-                child: InputDecorator(
-                    decoration: InputDecoration(labelText: context.tr('Date')), child: Text(formatDate(_date))),
+                child: Text(context.tr('Enregistrer')),
               ),
-            ),
-          ]),
-          const SizedBox(height: 10),
-          TextField(
-              controller: _note,
-              maxLength: 120,
-              decoration: InputDecoration(labelText: context.tr('Note (facultatif)'), counterText: '')),
-          const SizedBox(height: 12),
-          ElevatedButton(
-            onPressed: () {
-              final a = int.tryParse(_amount.text);
-              if (a == null || a <= 0) return;
-              Navigator.pop(
-                  context,
-                  Expense(
-                      id: '',
-                      vin: widget.vin,
-                      kind: _kind,
-                      date: _date,
-                      amount: a,
-                      note: _note.text.trim().isEmpty ? null : _note.text.trim()));
-            },
-            child: Text(context.tr('Enregistrer')),
-          ),
-        ]),
+            ]),
       );
 }
 
@@ -657,48 +795,67 @@ class EntryDetailScreen extends StatelessWidget {
         : Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 140, child: Text(context.tr(k), style: TextStyle(color: context.muted))),
-              Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w600))),
+              SizedBox(
+                  width: 140,
+                  child: Text(context.tr(k),
+                      style: TextStyle(color: context.muted))),
+              Expanded(
+                  child: Text(v,
+                      style: const TextStyle(fontWeight: FontWeight.w600))),
             ]),
           );
     return Scaffold(
       appBar: AppBar(title: Text(context.tr(e.type.label))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        Center(child: CategoryArt(e.type, size: 132)),
+        const SizedBox(height: 12),
         CaCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             VerificationBadge(e.verification),
             const SizedBox(height: 8),
             row('Date', formatDate(e.date)),
             row('Kilométrage', formatKm(e.mileage)),
             row('Garage ou mécanicien', e.garage),
-            row('Durée', e.durationHours == null ? null : '${e.durationHours} h'),
+            row('Durée',
+                e.durationHours == null ? null : '${e.durationHours} h'),
             row('Description des travaux', e.notes),
-            row("Main-d'œuvre", e.labourCost == null ? null : formatDa(e.labourCost!)),
+            row("Main-d'œuvre",
+                e.labourCost == null ? null : formatDa(e.labourCost!)),
             row('Pièces', e.partsCost == 0 ? null : formatDa(e.partsCost)),
             row('Total', e.totalCost == 0 ? null : formatDa(e.totalCost)),
-            row('Garantie travaux',
-                e.warrantyMonths == null ? null : context.tr('{n} mois', {'n': e.warrantyMonths!})),
-            row('Prochaine échéance', [
-              if (e.nextDueKm != null) formatKm(e.nextDueKm!),
-              if (e.nextDueDate != null) formatDate(e.nextDueDate!),
-            ].join(' / ').ifEmptyNull),
+            row(
+                'Garantie travaux',
+                e.warrantyMonths == null
+                    ? null
+                    : context.tr('{n} mois', {'n': e.warrantyMonths!})),
+            row(
+                'Prochaine échéance',
+                [
+                  if (e.nextDueKm != null) formatKm(e.nextDueKm!),
+                  if (e.nextDueDate != null) formatDate(e.nextDueDate!),
+                ].join(' / ').ifEmptyNull),
           ]),
         ),
         if (e.parts.isNotEmpty) ...[
           const SizedBox(height: 12),
           CaCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(context.tr('Pièces remplacées'),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 16)),
               for (final p in e.parts)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: Text('${p.qty} × ${p.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text('${p.qty} × ${p.name}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text([
                     if (p.brand != null) p.brand!,
                     if (p.ref != null) 'Réf. ${p.ref}',
-                    if (p.warrantyMonths != null) context.tr('Garantie {n} mois', {'n': p.warrantyMonths!}),
+                    if (p.warrantyMonths != null)
+                      context.tr('Garantie {n} mois', {'n': p.warrantyMonths!}),
                   ].join(' · ')),
                   trailing: p.total > 0 ? Text(formatDa(p.total)) : null,
                 ),
@@ -708,9 +865,11 @@ class EntryDetailScreen extends StatelessWidget {
         if (e.media.isNotEmpty) ...[
           const SizedBox(height: 12),
           CaCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(context.tr('Photos et vidéos'),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 16)),
               MediaGallery(e.media),
             ]),
           ),
@@ -737,46 +896,68 @@ class ReportMaintenanceSection extends ConsumerWidget {
     final async = ref.watch(vinMaintenanceProvider(vin));
     return async.when(
       loading: () => const Padding(
-          padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-      error: (_, __) =>
-          Callout(level: ReportLevel.unknown, title: context.tr('Carnet indisponible pour le moment.')),
+          padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator())),
+      error: (_, __) => Callout(
+          level: ReportLevel.unknown,
+          title: context.tr('Carnet indisponible pour le moment.')),
       data: (entries) {
-        final verified = entries.where((e) => e.status == ModerationStatus.approved).toList();
+        final verified = entries
+            .where((e) => e.status == ModerationStatus.approved)
+            .toList();
         final bad = mileageInconsistencies(verified);
         final photos = verified.fold(0, (a, e) => a + e.photoCount);
         final videos = verified.fold(0, (a, e) => a + e.videoCount);
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (verified.isEmpty)
-            Callout(
-                level: ReportLevel.unknown,
-                title: context.tr("Aucun entretien vérifié dans le carnet CarAudit365."),
-                body: context.tr("Le propriétaire peut ajouter l'historique d'entretien depuis l'onglet Carnet."))
-          else ...[
-            Callout(
-                level: bad.isEmpty ? ReportLevel.ok : ReportLevel.warning,
-                title: context.tr('{n} intervention(s) vérifiée(s)', {'n': verified.length}),
-                body: [
-                  if (photos + videos > 0)
-                    context.tr('Preuves : {p} photo(s), {v} vidéo(s).', {'p': photos, 'v': videos}),
-                  if (bad.isNotEmpty) context.tr('Kilométrage incohérent dans le carnet : à vérifier.'),
-                ].join('\n').ifEmptyNull),
-            const SizedBox(height: 8),
-            CaCard(child: Column(children: [for (final e in verified) MaintenanceTile(e)])),
-          ],
-          if (entries.any((e) => e.status != ModerationStatus.approved)) ...[
-            const SizedBox(height: 8),
-            Text(
-                context.tr('{n} de tes entretiens sont en cours de vérification.',
-                    {'n': entries.where((e) => e.status != ModerationStatus.approved).length}),
-                style: TextStyle(color: context.muted, fontSize: 12.5)),
-          ],
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _push(context, AddMaintenanceScreen(vin: vin)),
-            icon: const Icon(Icons.add),
-            label: Text(context.tr('Ajouter un entretien')),
-          ),
-        ]);
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (verified.isEmpty)
+                Callout(
+                    level: ReportLevel.unknown,
+                    title: context.tr(
+                        "Aucun entretien vérifié dans le carnet CarAudit365."),
+                    body: context.tr(
+                        "Le propriétaire peut ajouter l'historique d'entretien depuis l'onglet Carnet."))
+              else ...[
+                Callout(
+                    level: bad.isEmpty ? ReportLevel.ok : ReportLevel.warning,
+                    title: context.tr('{n} intervention(s) vérifiée(s)',
+                        {'n': verified.length}),
+                    body: [
+                      if (photos + videos > 0)
+                        context.tr('Preuves : {p} photo(s), {v} vidéo(s).',
+                            {'p': photos, 'v': videos}),
+                      if (bad.isNotEmpty)
+                        context.tr(
+                            'Kilométrage incohérent dans le carnet : à vérifier.'),
+                    ].join('\n').ifEmptyNull),
+                const SizedBox(height: 8),
+                CaCard(
+                    child: Column(children: [
+                  for (final e in verified) MaintenanceTile(e)
+                ])),
+              ],
+              if (entries
+                  .any((e) => e.status != ModerationStatus.approved)) ...[
+                const SizedBox(height: 8),
+                Text(
+                    context.tr(
+                        '{n} de tes entretiens sont en cours de vérification.',
+                        {
+                          'n': entries
+                              .where(
+                                  (e) => e.status != ModerationStatus.approved)
+                              .length
+                        }),
+                    style: TextStyle(color: context.muted, fontSize: 12.5)),
+              ],
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _push(context, AddMaintenanceScreen(vin: vin)),
+                icon: const Icon(Icons.add),
+                label: Text(context.tr('Ajouter un entretien')),
+              ),
+            ]);
       },
     );
   }

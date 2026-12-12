@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E3F3FF"/><stop offset="1" stop-color="#B9DFFA"/></linearGradient></defs>
+<rect width="200" height="200" rx="36" fill="url(#bg)"/>
+<circle cx="160" cy="40" r="46" fill="#FFFFFF" opacity=".35"/>
+<ellipse cx="100" cy="172" rx="70" ry="8" fill="#1F2430" opacity=".10"/>
+
+<rect x="34" y="60" width="116" height="84" rx="8" fill="#E9ECF2" stroke="#1F2430" stroke-width="3"/>
+<path d="M44 68 L44 136" stroke="#9AA3B2" stroke-width="4"/><path d="M54 68 L54 136" stroke="#9AA3B2" stroke-width="4"/><path d="M64 68 L64 136" stroke="#9AA3B2" stroke-width="4"/><path d="M74 68 L74 136" stroke="#9AA3B2" stroke-width="4"/><path d="M84 68 L84 136" stroke="#9AA3B2" stroke-width="4"/><path d="M94 68 L94 136" stroke="#9AA3B2" stroke-width="4"/><path d="M104 68 L104 136" stroke="#9AA3B2" stroke-width="4"/><path d="M114 68 L114 136" stroke="#9AA3B2" stroke-width="4"/><path d="M124 68 L124 136" stroke="#9AA3B2" stroke-width="4"/><path d="M134 68 L134 136" stroke="#9AA3B2" stroke-width="4"/><path d="M144 68 L144 136" stroke="#9AA3B2" stroke-width="4"/>
+<path d="M156 52 Q170 74 156 92 Q142 74 156 52 Z" fill="#3BA3E0" stroke="#1F2430" stroke-width="3"/>
+<path d="M170 100 Q180 116 170 128 Q160 116 170 100 Z" fill="#3BA3E0" stroke="#1F2430" stroke-width="3"/>
+<rect x="84" y="44" width="16" height="18" rx="4" fill="#FFD428" stroke="#1F2430" stroke-width="3"/>
+
+</svg>

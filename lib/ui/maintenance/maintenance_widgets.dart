@@ -6,6 +6,7 @@ import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 IconData maintenanceIcon(MaintenanceType t) => switch (t) {
@@ -31,6 +32,70 @@ IconData maintenanceIcon(MaintenanceType t) => switch (t) {
       MaintenanceType.other => Icons.more_horiz,
     };
 
+/// Illustration (faite maison) d'une catégorie d'intervention.
+class CategoryArt extends StatelessWidget {
+  final MaintenanceType type;
+  final double size;
+  const CategoryArt(this.type, {super.key, this.size = 44});
+
+  @override
+  Widget build(BuildContext context) =>
+      SvgPicture.asset('assets/illustrations/cat_${type.code}.svg',
+          width: size, height: size, semanticsLabel: type.label);
+}
+
+/// Illustration d'une dépense (carburant, assurance…).
+class ExpenseArt extends StatelessWidget {
+  final ExpenseKind kind;
+  final double size;
+  const ExpenseArt(this.kind, {super.key, this.size = 40});
+
+  @override
+  Widget build(BuildContext context) =>
+      SvgPicture.asset('assets/illustrations/exp_${kind.name}.svg',
+          width: size, height: size, semanticsLabel: kind.label);
+}
+
+/// Illustrations de voitures (pas forcément le modèle exact).
+const kCarArts = [
+  'car_citadine',
+  'car_berline',
+  'car_suv',
+  'car_pickup',
+  'car_utilitaire',
+  'car_coupe',
+  'car_gris',
+  'car_bleu',
+];
+
+/// Choisit une voiture : d'abord selon la couleur déclarée, sinon au hasard
+/// (mais toujours la même pour un VIN donné).
+String carArtFor(String vin, {String? color}) {
+  final c = (color ?? '').toLowerCase();
+  if (c.contains('gris') || c.contains('argent')) return 'car_gris';
+  if (c.contains('bleu')) return 'car_bleu';
+  if (c.contains('rouge')) return 'car_citadine';
+  if (c.contains('noir')) return 'car_berline';
+  if (c.contains('jaune')) return 'car_coupe';
+  if (c.contains('blanc')) return 'car_suv';
+  if (c.contains('vert')) return 'car_pickup';
+  final h = vin.codeUnits.fold<int>(7, (a, b) => (a * 31 + b) & 0x7fffffff);
+  return kCarArts[h % kCarArts.length];
+}
+
+class CarArt extends StatelessWidget {
+  final String vin;
+  final String? color;
+  final double size;
+  const CarArt({super.key, required this.vin, this.color, this.size = 64});
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+      'assets/illustrations/${carArtFor(vin, color: color)}.svg',
+      width: size,
+      height: size);
+}
+
 /// Badge « Déclaré par le propriétaire » / « Vérifié par un professionnel ».
 class VerificationBadge extends StatelessWidget {
   final Verification v;
@@ -46,7 +111,8 @@ class VerificationBadge extends StatelessWidget {
       Flexible(
         child: Text(context.tr(v.label),
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11.5, color: c, fontWeight: FontWeight.w600)),
+            style: TextStyle(
+                fontSize: 11.5, color: c, fontWeight: FontWeight.w600)),
       ),
     ]);
   }
@@ -57,7 +123,8 @@ class MaintenanceTile extends StatelessWidget {
   final bool showVin;
   final VoidCallback? onDelete;
   final VoidCallback? onTap;
-  const MaintenanceTile(this.e, {super.key, this.showVin = false, this.onDelete, this.onTap});
+  const MaintenanceTile(this.e,
+      {super.key, this.showVin = false, this.onDelete, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -71,58 +138,69 @@ class MaintenanceTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: CaTheme.yellow.withOpacity(.3),
-            child: Icon(maintenanceIcon(e.type), color: context.cs.onSurface, size: 20),
-          ),
+          CategoryArt(e.type, size: 46),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
                   child: Text(context.tr(e.type.label),
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                      color: color.withOpacity(.15), borderRadius: BorderRadius.circular(20)),
+                      color: color.withOpacity(.15),
+                      borderRadius: BorderRadius.circular(20)),
                   child: Text(context.tr(label),
-                      style: TextStyle(fontSize: 11.5, color: color, fontWeight: FontWeight.w700)),
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          color: color,
+                          fontWeight: FontWeight.w700)),
                 ),
               ]),
               const SizedBox(height: 2),
               Text('${formatDate(e.date)} · ${formatKm(e.mileage)}',
                   style: TextStyle(color: context.muted, fontSize: 13)),
               if (showVin)
-                Text('VIN ${e.vin}', style: TextStyle(color: context.muted, fontSize: 12.5)),
+                Text('VIN ${e.vin}',
+                    style: TextStyle(color: context.muted, fontSize: 12.5)),
               if ((e.garage ?? '').isNotEmpty || e.totalCost > 0)
                 Text(
                     [
                       if ((e.garage ?? '').isNotEmpty) e.garage!,
-                      if (e.totalCost > 0) '\u2066${formatDa(e.totalCost)}\u2069',
+                      if (e.totalCost > 0)
+                        '\u2066${formatDa(e.totalCost)}\u2069',
                     ].join(' · '),
                     style: const TextStyle(fontSize: 13)),
               if ((e.notes ?? '').isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(e.notes!,
-                      maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13)),
                 ),
               const SizedBox(height: 4),
-              Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                VerificationBadge(e.verification),
-                if (e.parts.isNotEmpty)
-                  _Meta(Icons.settings_suggest_outlined,
-                      context.tr('{n} pièce(s)', {'n': e.parts.length})),
-                if (e.photoCount > 0)
-                  _Meta(Icons.photo_outlined, '${e.photoCount}'),
-                if (e.videoCount > 0)
-                  _Meta(Icons.videocam_outlined, '${e.videoCount}'),
-                if (e.hasInvoice)
-                  _Meta(Icons.receipt_long, context.tr('Justificatif joint (privé)')),
-              ]),
+              Wrap(
+                  spacing: 10,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    VerificationBadge(e.verification),
+                    if (e.parts.isNotEmpty)
+                      _Meta(Icons.settings_suggest_outlined,
+                          context.tr('{n} pièce(s)', {'n': e.parts.length})),
+                    if (e.photoCount > 0)
+                      _Meta(Icons.photo_outlined, '${e.photoCount}'),
+                    if (e.videoCount > 0)
+                      _Meta(Icons.videocam_outlined, '${e.videoCount}'),
+                    if (e.hasInvoice)
+                      _Meta(Icons.receipt_long,
+                          context.tr('Justificatif joint (privé)')),
+                  ]),
             ]),
           ),
           if (onDelete != null)
@@ -142,7 +220,8 @@ class _Meta extends StatelessWidget {
   const _Meta(this.icon, this.text);
 
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 14, color: context.muted),
         const SizedBox(width: 3),
         Text(text, style: TextStyle(color: context.muted, fontSize: 12)),
@@ -162,7 +241,10 @@ class SourceBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(context.tr(live ? 'Direct' : 'Importé'),
-            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w700)),
       );
 }
 
@@ -177,13 +259,17 @@ class MediaThumb extends ConsumerWidget {
     final child = m.video
         ? Container(
             color: const Color(0xFF1F2937),
-            child: const Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 36)))
+            child: const Center(
+                child: Icon(Icons.play_circle_fill,
+                    color: Colors.white, size: 36)))
         : ref.watch(mediaBytesProvider(m.key)).when(
-              data: (b) => Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true),
+              data: (b) =>
+                  Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true),
               loading: () => Container(color: context.surfaceAlt),
               error: (_, __) => Container(
                   color: context.surfaceAlt,
-                  child: Icon(Icons.broken_image_outlined, color: context.muted)),
+                  child:
+                      Icon(Icons.broken_image_outlined, color: context.muted)),
             );
     return GestureDetector(
       onTap: () => Navigator.of(context)
@@ -244,8 +330,8 @@ class MediaViewerScreen extends ConsumerWidget {
       await SafetyService().openMedia(bytes, name, mime);
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.tr('Média indisponible pour le moment.'))));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.tr('Média indisponible pour le moment.'))));
       }
     }
   }
@@ -257,8 +343,11 @@ class MediaViewerScreen extends ConsumerWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
                 width: 130,
-                child: Text(context.tr(k), style: TextStyle(color: context.muted))),
-            Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w600))),
+                child: Text(context.tr(k),
+                    style: TextStyle(color: context.muted))),
+            Expanded(
+                child: Text(v,
+                    style: const TextStyle(fontWeight: FontWeight.w600))),
           ]),
         );
     return Scaffold(
@@ -273,19 +362,25 @@ class MediaViewerScreen extends ConsumerWidget {
                     color: const Color(0xFF111827),
                     child: InkWell(
                       onTap: () => _openVideo(context, ref),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const Icon(Icons.play_circle_fill, color: Colors.white, size: 64),
-                        const SizedBox(height: 8),
-                        Text(context.tr('Lire la vidéo'),
-                            style: const TextStyle(color: Colors.white)),
-                      ]),
+                      child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.play_circle_fill,
+                                color: Colors.white, size: 64),
+                            const SizedBox(height: 8),
+                            Text(context.tr('Lire la vidéo'),
+                                style: const TextStyle(color: Colors.white)),
+                          ]),
                     ),
                   )
                 : ref.watch(mediaBytesProvider(m.key)).when(
-                      data: (b) => InteractiveViewer(child: Image.memory(b, fit: BoxFit.contain)),
-                      loading: () => const Center(child: CircularProgressIndicator()),
-                      error: (_, __) =>
-                          Center(child: Text(context.tr('Média indisponible pour le moment.'))),
+                      data: (b) => InteractiveViewer(
+                          child: Image.memory(b, fit: BoxFit.contain)),
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (_, __) => Center(
+                          child: Text(context
+                              .tr('Média indisponible pour le moment.'))),
                     ),
           ),
         ),
@@ -306,7 +401,8 @@ class MediaViewerScreen extends ConsumerWidget {
         row('Date et heure', formatDateTime(m.capturedAt)),
         if (m.mileage != null) row('Kilométrage', formatKm(m.mileage!)),
         if (m.lat != null && m.lng != null)
-          row('Position GPS', '${m.lat!.toStringAsFixed(5)}, ${m.lng!.toStringAsFixed(5)}'),
+          row('Position GPS',
+              '${m.lat!.toStringAsFixed(5)}, ${m.lng!.toStringAsFixed(5)}'),
         if ((m.note ?? '').isNotEmpty) row('Commentaire', m.note!),
         row('Taille', '${(m.size / 1024 / 1024).toStringAsFixed(2)} Mo'),
         row('Empreinte SHA-256', m.sha256),

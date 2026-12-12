@@ -18,8 +18,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 final _digits = [FilteringTextInputFormatter.digitsOnly];
-int? _num(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'\D'), ''));
-String? _txt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+int? _num(TextEditingController c) =>
+    int.tryParse(c.text.replaceAll(RegExp(r'\D'), ''));
+String? _txt(TextEditingController c) =>
+    c.text.trim().isEmpty ? null : c.text.trim();
 
 /// Nouvelle intervention : travaux, pièces, coûts, échéance et preuves
 /// (photos/vidéos avant, pendant, après).
@@ -57,19 +59,32 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
 
   @override
   void dispose() {
-    for (final c in [_vin, _km, _garage, _labour, _duration, _warranty, _nextKm, _notes]) {
+    for (final c in [
+      _vin,
+      _km,
+      _garage,
+      _labour,
+      _duration,
+      _warranty,
+      _nextKm,
+      _notes
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  int get _total => _parts.fold(0, (a, p) => a + p.total) + (_num(_labour) ?? 0);
+  int get _total =>
+      _parts.fold(0, (a, p) => a + p.total) + (_num(_labour) ?? 0);
 
-  Future<DateTime?> _pick(DateTime initial, {bool future = false}) => showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: future ? DateTime.now() : DateTime(1980),
-      lastDate: future ? DateTime.now().add(const Duration(days: 3650)) : DateTime.now());
+  Future<DateTime?> _pick(DateTime initial, {bool future = false}) =>
+      showDatePicker(
+          context: context,
+          initialDate: initial,
+          firstDate: future ? DateTime.now() : DateTime(1980),
+          lastDate: future
+              ? DateTime.now().add(const Duration(days: 3650))
+              : DateTime.now());
 
   // ------------------------------------------------------------ Médias
   Future<void> _addMedia({required bool video, required bool live}) async {
@@ -77,8 +92,10 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
     final picker = ImagePicker();
     final source = live ? ImageSource.camera : ImageSource.gallery;
     final XFile? x = video
-        ? await picker.pickVideo(source: source, maxDuration: const Duration(seconds: 60))
-        : await picker.pickImage(source: source, maxWidth: 2000, imageQuality: 80);
+        ? await picker.pickVideo(
+            source: source, maxDuration: const Duration(seconds: 60))
+        : await picker.pickImage(
+            source: source, maxWidth: 2000, imageQuality: 80);
     if (x == null) return;
     final file = File(x.path);
     final size = await file.length();
@@ -179,7 +196,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
             parts: _parts.length,
             media: _media.length);
     if (err != null) return setState(() => _error = err);
-    if (!_certified) return setState(() => _error = 'Coche la case de confirmation.');
+    if (!_certified)
+      return setState(() => _error = 'Coche la case de confirmation.');
     final vin = VinUtils.normalize(_vin.text);
     setState(() {
       _saving = true;
@@ -190,8 +208,10 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
     try {
       final id = ref.read(garageRepositoryProvider).newEntryId(vin);
       for (var i = 0; i < _media.length; i++) {
-        setState(() => _progress = context.tr('Envoi des médias {i}/{n}…', {'i': i + 1, 'n': _media.length}));
-        uploaded.add(await media.upload(_media[i], vin: vin, entryId: id, mileage: km));
+        setState(() => _progress = context
+            .tr('Envoi des médias {i}/{n}…', {'i': i + 1, 'n': _media.length}));
+        uploaded.add(
+            await media.upload(_media[i], vin: vin, entryId: id, mileage: km));
       }
       setState(() => _progress = context.tr('Enregistrement…'));
       await ref.read(maintenanceRepositoryProvider).add(MaintenanceEntry(
@@ -215,7 +235,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
       ref.invalidate(vinMaintenanceProvider(vin));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.tr('Merci ! Ton entretien sera visible après vérification.'))));
+          content: Text(context
+              .tr('Merci ! Ton entretien sera visible après vérification.'))));
       Navigator.of(context).pop(true);
     } on MediaException catch (e) {
       for (final m in uploaded) {
@@ -229,7 +250,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
             _ => 'Envoi des médias impossible. Vérifie ta connexion.',
           });
     } catch (_) {
-      setState(() => _error = 'Enregistrement impossible. Vérifie ta connexion.');
+      setState(
+          () => _error = 'Enregistrement impossible. Vérifie ta connexion.');
     } finally {
       if (mounted) {
         setState(() {
@@ -244,7 +266,9 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
   Widget build(BuildContext context) {
     Widget title(String t) => Padding(
           padding: const EdgeInsets.only(top: 20, bottom: 8),
-          child: Text(context.tr(t), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          child: Text(context.tr(t),
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         );
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Ajouter un entretien'))),
@@ -271,17 +295,53 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
             ),
           ),
           title("Type d'intervention"),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final t in MaintenanceType.values)
-              ChoiceChip(
-                avatar: Icon(maintenanceIcon(t), size: 18),
-                label: Text(context.tr(t.label)),
-                selected: _type == t,
-                selectedColor: CaTheme.yellow,
-                labelStyle: TextStyle(color: _type == t ? CaTheme.ink : null),
-                onSelected: (_) => setState(() => _type = t),
-              ),
-          ]),
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: .78,
+            children: [
+              for (final t in MaintenanceType.values)
+                InkWell(
+                  key: ValueKey('mnt-type-${t.code}'),
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => setState(() => _type = t),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color:
+                              _type == t ? CaTheme.yellow : Colors.transparent,
+                          width: 2.5),
+                    ),
+                    child: Column(children: [
+                      Expanded(child: CategoryArt(t, size: 64)),
+                      const SizedBox(height: 4),
+                      Builder(builder: (context) {
+                        final label = Text(context.tr(t.label),
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11,
+                                height: 1.1,
+                                fontWeight: _type == t
+                                    ? FontWeight.w800
+                                    : FontWeight.w500));
+                        // Un seul mot long (ex. Refroidissement) : réduit plutôt que coupé.
+                        return context.tr(t.label).contains(' ')
+                            ? label
+                            : FittedBox(fit: BoxFit.scaleDown, child: label);
+                      }),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
           title('Intervention'),
           Row(children: [
             Expanded(
@@ -303,7 +363,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
                 controller: _km,
                 keyboardType: TextInputType.number,
                 inputFormatters: _digits,
-                decoration: InputDecoration(labelText: context.tr('Kilométrage'), suffixText: 'km'),
+                decoration: InputDecoration(
+                    labelText: context.tr('Kilométrage'), suffixText: 'km'),
               ),
             ),
           ]),
@@ -313,7 +374,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
             controller: _notes,
             maxLines: 3,
             maxLength: MaintenanceEntry.maxNotes,
-            decoration: InputDecoration(labelText: context.tr('Description des travaux')),
+            decoration: InputDecoration(
+                labelText: context.tr('Description des travaux')),
           ),
           Row(children: [
             Expanded(
@@ -322,7 +384,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
                 controller: _garage,
                 maxLength: MaintenanceEntry.maxGarage,
                 decoration: InputDecoration(
-                    labelText: context.tr('Garage ou mécanicien'), counterText: ''),
+                    labelText: context.tr('Garage ou mécanicien'),
+                    counterText: ''),
               ),
             ),
             const SizedBox(width: 12),
@@ -330,8 +393,10 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
               flex: 2,
               child: TextField(
                 controller: _duration,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: context.tr('Durée'), suffixText: 'h'),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                    labelText: context.tr('Durée'), suffixText: 'h'),
               ),
             ),
           ]),
@@ -346,7 +411,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
                 subtitle: Text([
                   if (_parts[i].brand != null) _parts[i].brand!,
                   if (_parts[i].ref != null) 'Réf. ${_parts[i].ref}',
-                  if (_parts[i].nextDueKm != null) '→ ${formatKm(_parts[i].nextDueKm!)}',
+                  if (_parts[i].nextDueKm != null)
+                    '→ ${formatKm(_parts[i].nextDueKm!)}',
                 ].join(' · ')),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (_parts[i].total > 0) Text(formatDa(_parts[i].total)),
@@ -371,8 +437,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
                 keyboardType: TextInputType.number,
                 inputFormatters: _digits,
                 onChanged: (_) => setState(() {}),
-                decoration:
-                    InputDecoration(labelText: context.tr("Main-d'œuvre"), suffixText: 'DA'),
+                decoration: InputDecoration(
+                    labelText: context.tr("Main-d'œuvre"), suffixText: 'DA'),
               ),
             ),
             const SizedBox(width: 12),
@@ -382,7 +448,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
                 keyboardType: TextInputType.number,
                 inputFormatters: _digits,
                 decoration: InputDecoration(
-                    labelText: context.tr('Garantie travaux'), suffixText: context.tr('mois')),
+                    labelText: context.tr('Garantie travaux'),
+                    suffixText: context.tr('mois')),
               ),
             ),
           ]),
@@ -396,14 +463,17 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
                 controller: _nextKm,
                 keyboardType: TextInputType.number,
                 inputFormatters: _digits,
-                decoration: InputDecoration(labelText: context.tr('À'), suffixText: 'km'),
+                decoration: InputDecoration(
+                    labelText: context.tr('À'), suffixText: 'km'),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: InkWell(
                 onTap: () async {
-                  final d = await _pick(_nextDate ?? DateTime.now().add(const Duration(days: 365)),
+                  final d = await _pick(
+                      _nextDate ??
+                          DateTime.now().add(const Duration(days: 365)),
                       future: true);
                   if (d != null) setState(() => _nextDate = d);
                 },
@@ -443,13 +513,15 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
             value: _gps,
             onChanged: (v) => setState(() => _gps = v),
             title: Text(context.tr('Ajouter la position GPS')),
-            subtitle: Text(context.tr('Seulement pour les prises en direct, si tu l’autorises.')),
+            subtitle: Text(context
+                .tr('Seulement pour les prises en direct, si tu l’autorises.')),
           ),
-          for (final m in _media.where((m) => m.phase == _phase)) _PendingTile(
-            m: m,
-            onRemove: () => setState(() => _media.remove(m)),
-            onChanged: () => setState(() {}),
-          ),
+          for (final m in _media.where((m) => m.phase == _phase))
+            _PendingTile(
+              m: m,
+              onRemove: () => setState(() => _media.remove(m)),
+              onChanged: () => setState(() {}),
+            ),
           OutlinedButton.icon(
             key: const Key('mnt-add-media'),
             onPressed: _mediaMenu,
@@ -481,7 +553,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(context.tr(_error!), style: const TextStyle(color: CaTheme.danger)),
+            Text(context.tr(_error!),
+                style: const TextStyle(color: CaTheme.danger)),
           ],
           const SizedBox(height: 12),
           ElevatedButton(
@@ -490,7 +563,9 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
             child: _saving
                 ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const SizedBox(
-                        width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.5)),
                     const SizedBox(width: 10),
                     Flexible(child: Text(_progress ?? '')),
                   ])
@@ -512,7 +587,8 @@ class _PendingTile extends StatelessWidget {
   final PendingMedia m;
   final VoidCallback onRemove;
   final VoidCallback onChanged;
-  const _PendingTile({required this.m, required this.onRemove, required this.onChanged});
+  const _PendingTile(
+      {required this.m, required this.onRemove, required this.onChanged});
 
   @override
   Widget build(BuildContext context) => Card(
@@ -529,38 +605,44 @@ class _PendingTile extends StatelessWidget {
                   m.video
                       ? Container(
                           color: const Color(0xFF1F2937),
-                          child: const Icon(Icons.play_circle_fill, color: Colors.white))
-                      : Image.file(m.file, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(color: context.surfaceAlt)),
+                          child: const Icon(Icons.play_circle_fill,
+                              color: Colors.white))
+                      : Image.file(m.file,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              Container(color: context.surfaceAlt)),
                   Positioned(left: 3, top: 3, child: SourceBadge(m.live)),
                 ]),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                DropdownButton<String>(
-                  isExpanded: true,
-                  isDense: true,
-                  value: m.category,
-                  underline: const SizedBox.shrink(),
-                  items: [
-                    for (final c in kMediaCategories)
-                      DropdownMenuItem(value: c, child: Text(context.tr(c))),
-                  ],
-                  onChanged: (c) {
-                    if (c == null) return;
-                    m.category = c;
-                    onChanged();
-                  },
-                ),
-                Text(
-                    [
-                      formatDateTime(m.capturedAt),
-                      if (m.lat != null) 'GPS',
-                    ].join(' · '),
-                    style: TextStyle(color: context.muted, fontSize: 12)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DropdownButton<String>(
+                      isExpanded: true,
+                      isDense: true,
+                      value: m.category,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (final c in kMediaCategories)
+                          DropdownMenuItem(
+                              value: c, child: Text(context.tr(c))),
+                      ],
+                      onChanged: (c) {
+                        if (c == null) return;
+                        m.category = c;
+                        onChanged();
+                      },
+                    ),
+                    Text(
+                        [
+                          formatDateTime(m.capturedAt),
+                          if (m.lat != null) 'GPS',
+                        ].join(' · '),
+                        style: TextStyle(color: context.muted, fontSize: 12)),
+                  ]),
             ),
             IconButton(onPressed: onRemove, icon: const Icon(Icons.close)),
           ]),
@@ -582,34 +664,42 @@ class _PartSheetState extends State<_PartSheet> {
   late final _ref = TextEditingController(text: widget.initial?.ref);
   late final _brand = TextEditingController(text: widget.initial?.brand);
   late final _qty = TextEditingController(text: '${widget.initial?.qty ?? 1}');
-  late final _price = TextEditingController(text: widget.initial?.unitPrice?.toString());
-  late final _warranty = TextEditingController(text: widget.initial?.warrantyMonths?.toString());
-  late final _nextKm = TextEditingController(text: widget.initial?.nextDueKm?.toString());
+  late final _price =
+      TextEditingController(text: widget.initial?.unitPrice?.toString());
+  late final _warranty =
+      TextEditingController(text: widget.initial?.warrantyMonths?.toString());
+  late final _nextKm =
+      TextEditingController(text: widget.initial?.nextDueKm?.toString());
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(
+            16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(context.tr('Pièce remplacée'),
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
             const SizedBox(height: 12),
             TextField(
                 controller: _name,
                 maxLength: 80,
                 decoration: InputDecoration(
-                    labelText: context.tr('Pièce (ex. filtre à huile)'), counterText: '')),
+                    labelText: context.tr('Pièce (ex. filtre à huile)'),
+                    counterText: '')),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(
                   child: TextField(
                       controller: _brand,
-                      decoration: InputDecoration(labelText: context.tr('Marque')))),
+                      decoration:
+                          InputDecoration(labelText: context.tr('Marque')))),
               const SizedBox(width: 10),
               Expanded(
                   child: TextField(
                       controller: _ref,
-                      decoration: InputDecoration(labelText: context.tr('Référence (OEM)')))),
+                      decoration: InputDecoration(
+                          labelText: context.tr('Référence (OEM)')))),
             ]),
             const SizedBox(height: 10),
             Row(children: [
@@ -618,7 +708,8 @@ class _PartSheetState extends State<_PartSheet> {
                       controller: _qty,
                       keyboardType: TextInputType.number,
                       inputFormatters: _digits,
-                      decoration: InputDecoration(labelText: context.tr('Quantité')))),
+                      decoration:
+                          InputDecoration(labelText: context.tr('Quantité')))),
               const SizedBox(width: 10),
               Expanded(
                   flex: 2,
@@ -627,7 +718,8 @@ class _PartSheetState extends State<_PartSheet> {
                       keyboardType: TextInputType.number,
                       inputFormatters: _digits,
                       decoration: InputDecoration(
-                          labelText: context.tr('Prix unitaire'), suffixText: 'DA'))),
+                          labelText: context.tr('Prix unitaire'),
+                          suffixText: 'DA'))),
             ]),
             const SizedBox(height: 10),
             Row(children: [
@@ -637,7 +729,8 @@ class _PartSheetState extends State<_PartSheet> {
                       keyboardType: TextInputType.number,
                       inputFormatters: _digits,
                       decoration: InputDecoration(
-                          labelText: context.tr('Garantie'), suffixText: context.tr('mois')))),
+                          labelText: context.tr('Garantie'),
+                          suffixText: context.tr('mois')))),
               const SizedBox(width: 10),
               Expanded(
                   child: TextField(
@@ -645,7 +738,8 @@ class _PartSheetState extends State<_PartSheet> {
                       keyboardType: TextInputType.number,
                       inputFormatters: _digits,
                       decoration: InputDecoration(
-                          labelText: context.tr('À remplacer à'), suffixText: 'km'))),
+                          labelText: context.tr('À remplacer à'),
+                          suffixText: 'km'))),
             ]),
             const SizedBox(height: 14),
             ElevatedButton(

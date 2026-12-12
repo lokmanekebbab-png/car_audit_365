@@ -52,24 +52,30 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
   static const _gearboxes = ['Manuelle', 'Automatique'];
   static const _views = ['Face avant', 'Arrière', 'Profil'];
 
-  String? _t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
-  int? _n(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'\D'), ''));
+  String? _t(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : c.text.trim();
+  int? _n(TextEditingController c) =>
+      int.tryParse(c.text.replaceAll(RegExp(r'\D'), ''));
 
   Future<void> _fromVin() async {
     if (VinUtils.validate(_vin.text) != null) {
-      return setState(() => _error = 'Numéro VIN invalide : 17 caractères, lettres et chiffres.');
+      return setState(() =>
+          _error = 'Numéro VIN invalide : 17 caractères, lettres et chiffres.');
     }
     try {
-      final d = await ref.read(vinPreviewProvider(VinUtils.normalize(_vin.text)).future);
+      final d = await ref
+          .read(vinPreviewProvider(VinUtils.normalize(_vin.text)).future);
       setState(() {
         _error = null;
         if (_make.text.isEmpty) _make.text = d.make ?? '';
         if (_model.text.isEmpty) _model.text = d.model ?? '';
-        if (_year.text.isEmpty && d.modelYear != null) _year.text = '${d.modelYear}';
+        if (_year.text.isEmpty && d.modelYear != null)
+          _year.text = '${d.modelYear}';
         if (_displacement.text.isEmpty && d.displacementL != null) {
           _displacement.text = d.displacementL!.toStringAsFixed(1);
         }
-        if (_power.text.isEmpty && d.horsepower != null) _power.text = '${d.horsepower}';
+        if (_power.text.isEmpty && d.horsepower != null)
+          _power.text = '${d.horsepower}';
       });
     } catch (_) {
       setState(() => _error = 'Décodage du VIN impossible pour le moment.');
@@ -77,7 +83,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
   }
 
   Future<void> _photo(String view) async {
-    final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 2000, imageQuality: 80);
+    final x = await ImagePicker().pickImage(
+        source: ImageSource.camera, maxWidth: 2000, imageQuality: 80);
     if (x == null) return;
     setState(() => _pending[view] = PendingMedia(
         file: File(x.path),
@@ -93,7 +100,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     final uid = ref.read(authServiceProvider).currentUser?.uid;
     if (uid == null) return;
     if (VinUtils.validate(_vin.text) != null) {
-      return setState(() => _error = 'Numéro VIN invalide : 17 caractères, lettres et chiffres.');
+      return setState(() =>
+          _error = 'Numéro VIN invalide : 17 caractères, lettres et chiffres.');
     }
     final vin = VinUtils.normalize(_vin.text);
     setState(() {
@@ -104,7 +112,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       final media = ref.read(mediaServiceProvider);
       for (final MapEntry(key: view, value: p) in _pending.entries) {
         _photos.removeWhere((m) => m.note == view);
-        _photos.add(await media.upload(p, vin: vin, entryId: 'vehicle', mileage: _n(_km)));
+        _photos.add(await media.upload(p,
+            vin: vin, entryId: 'vehicle', mileage: _n(_km)));
       }
       await ref.read(garageRepositoryProvider).saveVehicle(
           uid,
@@ -131,9 +140,11 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       ref.invalidate(vehicleCardProvider(vin));
       if (mounted) Navigator.of(context).pop(true);
     } on MediaException {
-      setState(() => _error = 'Envoi des médias impossible. Vérifie ta connexion.');
+      setState(
+          () => _error = 'Envoi des médias impossible. Vérifie ta connexion.');
     } catch (_) {
-      setState(() => _error = 'Enregistrement impossible. Vérifie ta connexion.');
+      setState(
+          () => _error = 'Enregistrement impossible. Vérifie ta connexion.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -150,133 +161,162 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
           keyboardType: number ? TextInputType.number : TextInputType.text,
           inputFormatters: number ? digits : null,
           textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(labelText: context.tr(label), suffixText: suffix),
+          decoration:
+              InputDecoration(labelText: context.tr(label), suffixText: suffix),
         );
-    Widget pair(Widget a, Widget b) =>
-        Row(children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)]);
+    Widget pair(Widget a, Widget b) => Row(children: [
+          Expanded(child: a),
+          const SizedBox(width: 12),
+          Expanded(child: b)
+        ]);
     const gap = SizedBox(height: 12);
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Fiche du véhicule'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        TextField(
-          key: const Key('veh-vin'),
-          controller: _vin,
-          enabled: i == null && widget.vin == null,
-          textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(
-            labelText: 'VIN',
-            suffixIcon: i == null && widget.vin == null
-                ? IconButton(
-                    tooltip: context.tr('Scanner le code VIN'),
-                    icon: const Icon(Icons.document_scanner_outlined),
-                    onPressed: () async {
-                      final v = await scanVinWithCamera(context);
-                      if (v != null) setState(() => _vin.text = v);
-                    })
-                : null,
-          ),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: _fromVin,
-            icon: const Icon(Icons.auto_fix_high, size: 18),
-            label: Text(context.tr('Remplir depuis le VIN')),
-          ),
-        ),
-        pair(field(_make, 'Marque', key: const Key('veh-make')), field(_model, 'Modèle')),
-        gap,
-        pair(field(_version, 'Version'), field(_year, 'Année', number: true)),
-        gap,
-        InkWell(
-          onTap: () async {
-            final d = await showDatePicker(
-                context: context,
-                initialDate: _firstReg ?? DateTime.now(),
-                firstDate: DateTime(1960),
-                lastDate: DateTime.now());
-            if (d != null) setState(() => _firstReg = d);
-          },
-          child: InputDecorator(
-            decoration: InputDecoration(labelText: context.tr('Date de mise en circulation')),
-            child: Text(_firstReg == null ? '—' : formatDate(_firstReg!)),
-          ),
-        ),
-        gap,
-        TextField(
-          controller: _plate,
-          textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(
-            labelText: context.tr('Immatriculation'),
-            helperText: context.tr('Privée : jamais partagée ni publiée.'),
-            prefixIcon: const Icon(Icons.lock_outline, size: 18),
-          ),
-        ),
-        gap,
-        pair(
-          DropdownButtonFormField<String>(
-            value: _fuel,
-            decoration: InputDecoration(labelText: context.tr('Motorisation')),
-            items: [for (final f in _fuels) DropdownMenuItem(value: f, child: Text(context.tr(f)))],
-            onChanged: (v) => setState(() => _fuel = v),
-          ),
-          DropdownButtonFormField<String>(
-            value: _gearbox,
-            decoration: InputDecoration(labelText: context.tr('Boîte de vitesses')),
-            items: [for (final g in _gearboxes) DropdownMenuItem(value: g, child: Text(context.tr(g)))],
-            onChanged: (v) => setState(() => _gearbox = v),
-          ),
-        ),
-        gap,
-        pair(field(_displacement, 'Cylindrée', suffix: 'L'), field(_power, 'Puissance', suffix: 'ch', number: true)),
-        gap,
-        pair(field(_color, 'Couleur'), field(_km, 'Kilométrage actuel', suffix: 'km', number: true)),
-        gap,
-        field(_owners, 'Nombre de propriétaires', number: true),
-        const SizedBox(height: 18),
-        Text(context.tr('Photos du véhicule'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const SizedBox(height: 8),
-        Row(children: [
-          for (final v in _views) ...[
-            Expanded(
-              child: Column(children: [
-                AspectRatio(
-                  aspectRatio: 1,
-                  child: InkWell(
-                    onTap: () => _photo(v),
-                    borderRadius: BorderRadius.circular(12),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: _pending[v] != null
-                          ? Image.file(_pending[v]!.file, fit: BoxFit.cover)
-                          : _photos.where((m) => m.note == v).isNotEmpty
-                              ? MediaThumb(_photos.firstWhere((m) => m.note == v), size: 200)
-                              : Container(
-                                  color: context.surfaceAlt,
-                                  child: Icon(Icons.add_a_photo_outlined, color: context.muted)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(context.tr(v), style: TextStyle(color: context.muted, fontSize: 12)),
-              ]),
+      body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            TextField(
+              key: const Key('veh-vin'),
+              controller: _vin,
+              enabled: i == null && widget.vin == null,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: 'VIN',
+                suffixIcon: i == null && widget.vin == null
+                    ? IconButton(
+                        tooltip: context.tr('Scanner le code VIN'),
+                        icon: const Icon(Icons.document_scanner_outlined),
+                        onPressed: () async {
+                          final v = await scanVinWithCamera(context);
+                          if (v != null) setState(() => _vin.text = v);
+                        })
+                    : null,
+              ),
             ),
-            if (v != _views.last) const SizedBox(width: 8),
-          ],
-        ]),
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(context.tr(_error!), style: const TextStyle(color: CaTheme.danger)),
-        ],
-        const SizedBox(height: 18),
-        ElevatedButton(
-          key: const Key('veh-save'),
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-              : Text(context.tr('Enregistrer')),
-        ),
-      ]),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _fromVin,
+                icon: const Icon(Icons.auto_fix_high, size: 18),
+                label: Text(context.tr('Remplir depuis le VIN')),
+              ),
+            ),
+            pair(field(_make, 'Marque', key: const Key('veh-make')),
+                field(_model, 'Modèle')),
+            gap,
+            pair(field(_version, 'Version'),
+                field(_year, 'Année', number: true)),
+            gap,
+            InkWell(
+              onTap: () async {
+                final d = await showDatePicker(
+                    context: context,
+                    initialDate: _firstReg ?? DateTime.now(),
+                    firstDate: DateTime(1960),
+                    lastDate: DateTime.now());
+                if (d != null) setState(() => _firstReg = d);
+              },
+              child: InputDecorator(
+                decoration: InputDecoration(
+                    labelText: context.tr('Date de mise en circulation')),
+                child: Text(_firstReg == null ? '—' : formatDate(_firstReg!)),
+              ),
+            ),
+            gap,
+            TextField(
+              controller: _plate,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: context.tr('Immatriculation'),
+                helperText: context.tr('Privée : jamais partagée ni publiée.'),
+                prefixIcon: const Icon(Icons.lock_outline, size: 18),
+              ),
+            ),
+            gap,
+            pair(
+              DropdownButtonFormField<String>(
+                value: _fuel,
+                decoration:
+                    InputDecoration(labelText: context.tr('Motorisation')),
+                items: [
+                  for (final f in _fuels)
+                    DropdownMenuItem(value: f, child: Text(context.tr(f)))
+                ],
+                onChanged: (v) => setState(() => _fuel = v),
+              ),
+              DropdownButtonFormField<String>(
+                value: _gearbox,
+                decoration:
+                    InputDecoration(labelText: context.tr('Boîte de vitesses')),
+                items: [
+                  for (final g in _gearboxes)
+                    DropdownMenuItem(value: g, child: Text(context.tr(g)))
+                ],
+                onChanged: (v) => setState(() => _gearbox = v),
+              ),
+            ),
+            gap,
+            pair(field(_displacement, 'Cylindrée', suffix: 'L'),
+                field(_power, 'Puissance', suffix: 'ch', number: true)),
+            gap,
+            pair(field(_color, 'Couleur'),
+                field(_km, 'Kilométrage actuel', suffix: 'km', number: true)),
+            gap,
+            field(_owners, 'Nombre de propriétaires', number: true),
+            const SizedBox(height: 18),
+            Text(context.tr('Photos du véhicule'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 8),
+            Row(children: [
+              for (final v in _views) ...[
+                Expanded(
+                  child: Column(children: [
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: InkWell(
+                        onTap: () => _photo(v),
+                        borderRadius: BorderRadius.circular(12),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: _pending[v] != null
+                              ? Image.file(_pending[v]!.file, fit: BoxFit.cover)
+                              : _photos.where((m) => m.note == v).isNotEmpty
+                                  ? MediaThumb(
+                                      _photos.firstWhere((m) => m.note == v),
+                                      size: 200)
+                                  : Container(
+                                      color: context.surfaceAlt,
+                                      child: Icon(Icons.add_a_photo_outlined,
+                                          color: context.muted)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(context.tr(v),
+                        style: TextStyle(color: context.muted, fontSize: 12)),
+                  ]),
+                ),
+                if (v != _views.last) const SizedBox(width: 8),
+              ],
+            ]),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(context.tr(_error!),
+                  style: const TextStyle(color: CaTheme.danger)),
+            ],
+            const SizedBox(height: 18),
+            ElevatedButton(
+              key: const Key('veh-save'),
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5))
+                  : Text(context.tr('Enregistrer')),
+            ),
+          ]),
     );
   }
 }
