@@ -1,3 +1,4 @@
+import 'brand_aliases.dart';
 import 'dz_plate.dart';
 import 'vin_utils.dart';
 
@@ -11,12 +12,18 @@ class CarteGriseData {
   final String? vin;
   final String? plate; // « 01750-108-25 »
   final int? firstYear;
-  final String? fuel; // Essence / Diesel / GPL
+  final String? fuel; // Essence / Diesel / GPL / Électrique / Hybride
+  final String? make; // nom du catalogue (ex. « Nissan » pour « نيسان »)
 
-  const CarteGriseData({this.vin, this.plate, this.firstYear, this.fuel});
+  const CarteGriseData(
+      {this.vin, this.plate, this.firstYear, this.fuel, this.make});
 
   bool get isEmpty =>
-      vin == null && plate == null && firstYear == null && fuel == null;
+      vin == null &&
+      plate == null &&
+      firstYear == null &&
+      fuel == null &&
+      make == null;
 
   /// 1er janvier de l'année de première mise en circulation (01-01-AAAA).
   DateTime? get firstRegistration =>
@@ -28,8 +35,90 @@ final _plateRe =
     RegExp(r'(?<!\d)(\d{3,6})\s*[-–.\s]\s*(\d{3})\s*[-–.\s]\s*(\d{2})(?!\d)');
 final _dateRe = RegExp(r'\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{4}');
 
-/// Analyse le texte OCR (lignes dans n'importe quel ordre).
-CarteGriseData parseCarteGrise(String text, {DateTime? now}) {
+/// Arabe sans voyelles ni tatouil, alif/ya/ta marbouta unifiés.
+String normalizeArabic(String s) => s
+    .replaceAll(RegExp('[\u064B-\u065F\u0670\u0640]'), '')
+    .replaceAll(RegExp('[أإآٱ]'), 'ا')
+    .replaceAll('ى', 'ي')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ڤ', 'ف')
+    .replaceAll('پ', 'ب')
+    .replaceAll('ـ', '');
+
+String _key(String s) => normalizeArabic(s)
+    .toUpperCase()
+    .replaceAll('Š', 'S')
+    .replaceAll('Ë', 'E')
+    .replaceAll(RegExp(r'[^A-Z0-9\u0621-\u064A]'), '');
+
+/// Marque du catalogue trouvée dans le texte (arabe ou latin), ou null.
+/// Correspondance sur des mots entiers (ou 2–3 mots collés) pour ne pas
+/// confondre une marque avec un morceau d'un autre mot.
+String? findMake(String text) {
+  final words = text
+      .split(RegExp(r'[\s/:;,.()\[\]«»"-]+'))
+      .map(_key)
+      .where((w) => w.isNotEmpty)
+      .toList();
+  final grams = <String>{};
+  for (var i = 0; i < words.length; i++) {
+    grams.add(words[i]);
+    if (i + 1 < words.length) grams.add(words[i] + words[i + 1]);
+    if (i + 2 < words.length) grams.add(words[i] + words[i + 1] + words[i + 2]);
+  }
+  String? best;
+  var bestLen = 0;
+  kMakeAliases.forEach((make, aliases) {
+    for (final a in [make, ...aliases]) {
+      final k = _key(a);
+      // Les alias latins très courts (« MG », « MAN », « RAM ») ne comptent
+      // que s'ils sont seuls sur leur mot ; « GAZ »/« غاز » = énergie, pas
+      // la marque russe.
+      if (k.length < 2 || k == 'GAZ' || k == 'غاز') continue;
+      if (grams.contains(k) && k.length > bestLen) {
+        best = make;
+        bestLen = k.length;
+      }
+    }
+  });
+  return best;
+}
+
+/// Énergie lue en français ou en arabe (بنزين, ديزل, غاز…).
+String? findFuel(String text) {
+  final up = text.toUpperCase();
+  final ar = normalizeArabic(text);
+  final gpl = up.contains('GPL') ||
+      up.contains('SIRGHAZ') ||
+      ar.contains('سيرغاز') ||
+      ar.contains('غ.ب.م') ||
+      ar.contains('غبم') ||
+      ar.contains('غاز البترول') ||
+      RegExp(r'(^|[\s/])غاز($|[\s/])').hasMatch(ar);
+  if (gpl) return 'GPL';
+  if (up.contains('HYBRID') || ar.contains('هجين')) return 'Hybride';
+  if (up.contains('ELECTRI') || ar.contains('كهرب')) return 'Électrique';
+  if (up.contains('DIESEL') ||
+      up.contains('GASOIL') ||
+      up.contains('GAZOIL') ||
+      ar.contains('ديزل') ||
+      ar.contains('ديازال') ||
+      ar.contains('مازوت') ||
+      ar.contains('غازوال') ||
+      ar.contains('غازويل')) {
+    return 'Diesel';
+  }
+  if (up.contains('ESSENCE') || ar.contains('بنزين') || ar.contains('بنزبن')) {
+    return 'Essence';
+  }
+  return null;
+}
+
+/// Analyse le texte OCR (lignes dans n'importe quel ordre). [arabic] : texte
+/// lu par l'OCR arabe (marque et énergie ne sont écrites qu'en arabe sur la
+/// carte grise algérienne).
+CarteGriseData parseCarteGrise(String text,
+    {String arabic = '', DateTime? now}) {
   final year = (now ?? DateTime.now()).year;
   final lines = text
       .split(RegExp(r'[\r\n]+'))
@@ -135,19 +224,16 @@ CarteGriseData parseCarteGrise(String text, {DateTime? now}) {
     firstYear = py;
   }
 
-  // ---------------------------------------------------------------- Énergie
-  final up = text.toUpperCase();
-  String? fuel;
-  if (up.contains('GPL') || text.contains('سيرغاز')) {
-    fuel = 'GPL';
-  } else if (up.contains('DIESEL') ||
-      up.contains('GASOIL') ||
-      text.contains('مازوت')) {
-    fuel = 'Diesel';
-  } else if (up.contains('ESSENCE') || text.contains('بنزين')) {
-    fuel = 'Essence';
+  // ------------------------------------------------------- Marque, énergie
+  final fuel = findFuel('$text\n$arabic');
+  var make = findMake('$arabic\n$text');
+  if (make == null && vin != null) {
+    // Repli : constructeur d'après le préfixe du VIN (WMI), s'il existe
+    // tel quel dans le catalogue.
+    final w = VinUtils.manufacturerFromWmi(vin);
+    if (w != null) make = findMake(w);
   }
 
   return CarteGriseData(
-      vin: vin, plate: plate, firstYear: firstYear, fuel: fuel);
+      vin: vin, plate: plate, firstYear: firstYear, fuel: fuel, make: make);
 }

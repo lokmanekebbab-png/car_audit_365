@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/rear_camera.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/car_report.dart';
@@ -218,13 +219,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
   Future<void> _capture(bool video) async {
     if (_media.length >= _maxMedia) return;
     try {
-      final picker = ImagePicker();
-      final f = video
-          ? await picker.pickVideo(
-              source: ImageSource.camera,
-              maxDuration: const Duration(minutes: 1))
-          : await picker.pickImage(
-              source: ImageSource.camera, imageQuality: 80, maxWidth: 1920);
+      final f = await RearCamera.pick(
+          source: ImageSource.camera,
+          video: video,
+          maxDuration: const Duration(minutes: 1),
+          imageQuality: 80,
+          maxWidth: 1920);
       if (f != null && mounted) {
         setState(() => _media.add(SceneMedia(f.path, video)));
       }

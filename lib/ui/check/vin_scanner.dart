@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:caraudit/helpers/carte_grise_ocr.dart';
+import 'package:caraudit/helpers/rear_camera.dart';
 import 'package:caraudit/helpers/vin_ocr.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_tesseract_ocr/flutter_tesseract_ocr.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -11,8 +13,8 @@ import 'package:image_picker/image_picker.dart';
 /// la reconnaissance de texte ML Kit, sur le téléphone, sans Internet.
 /// Renvoie le VIN choisi, ou null.
 Future<String?> scanVinWithCamera(BuildContext context) async {
-  final photo = await ImagePicker()
-      .pickImage(source: ImageSource.camera, maxWidth: 2400, imageQuality: 92);
+  final photo = await RearCamera.pick(
+      source: ImageSource.camera, maxWidth: 2400, imageQuality: 92);
   if (photo == null || !context.mounted) return null;
 
   final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
@@ -91,8 +93,8 @@ Future<CarteGriseData?> scanCarteGrise(BuildContext context) async {
     ),
   );
   if (source == null || !context.mounted) return null;
-  final photo = await ImagePicker()
-      .pickImage(source: source, maxWidth: 2400, imageQuality: 92);
+  final photo =
+      await RearCamera.pick(source: source, maxWidth: 2400, imageQuality: 92);
   if (photo == null || !context.mounted) return null;
 
   final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
@@ -100,7 +102,14 @@ Future<CarteGriseData?> scanCarteGrise(BuildContext context) async {
   try {
     final text =
         await recognizer.processImage(InputImage.fromFilePath(photo.path));
-    data = parseCarteGrise(text.text);
+    var arabic = '';
+    try {
+      // Marque et énergie ne sont écrites qu'en arabe (ex. نيسان, بنزين).
+      arabic = await FlutterTesseractOcr.extractText(photo.path,
+          language: 'ara', args: {'psm': '11'});
+    } catch (_) {}
+    data = parseCarteGrise(text.text, arabic: arabic);
+    arabic = '';
   } catch (_) {
   } finally {
     recognizer.close();
@@ -154,6 +163,7 @@ Future<CarteGriseData?> scanCarteGrise(BuildContext context) async {
                 reg == null
                     ? null
                     : '${two(reg.day)}-${two(reg.month)}-${reg.year}'),
+            row('Marque', data.make),
             if (data.fuel != null) row('Carburant', c.tr(data.fuel!)),
             const SizedBox(height: 8),
             Text(

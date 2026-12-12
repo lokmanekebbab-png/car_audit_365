@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:caraudit/helpers/rear_camera.dart';
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/helpers/vin_utils.dart';
@@ -84,6 +85,11 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
         _firstReg = d.firstRegistration;
       }
       if (d.fuel != null && _fuels.contains(d.fuel)) _fuel = d.fuel;
+      if (d.make != null && d.make != _t(_make)) {
+        _make.text = d.make!;
+        _model.clear();
+        _engine = null;
+      }
     });
     if (d.vin != null &&
         !(i == null && widget.vin == null) &&
@@ -187,8 +193,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       ),
     );
     if (src == null) return;
-    final x = await ImagePicker()
-        .pickImage(source: src, maxWidth: 2000, imageQuality: 80);
+    final x =
+        await RearCamera.pick(source: src, maxWidth: 2000, imageQuality: 80);
     if (x == null) return;
     setState(() => _pending[view] = PendingMedia(
         file: File(x.path),

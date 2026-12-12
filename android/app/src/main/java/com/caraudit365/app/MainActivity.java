@@ -58,6 +58,12 @@ public class MainActivity extends FlutterActivity {
     private static final long FIX_TIMEOUT_MS = 12000;
 
     private MethodChannel.Result pendingLocation;
+    private MethodChannel.Result pendingCapture;
+    private File captureFile;
+    private static final int REQ_CAPTURE = 4212;
+    private static final int REQ_CAPTURE_PERM = 4213;
+    private boolean captureVideo;
+    private int captureMaxSeconds;
     private MethodChannel.Result pendingSos;
     private MethodChannel safetyChannel;
     private boolean resumed;
@@ -208,6 +214,13 @@ public class MainActivity extends FlutterActivity {
                             ReminderReceiver.cancel(this, call.argument("id"));
                             result.success(true);
                             break;
+                        case "captureRear": {
+                            Boolean video = call.argument("video");
+                            Number max = call.argument("maxSeconds");
+                            captureRear(video != null && video,
+                                    max == null ? 60 : max.intValue(), result);
+                            break;
+                        }
                         case "notifPermission":
                             ReminderReceiver.ensureChannel(this);
                             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
@@ -403,9 +416,87 @@ public class MainActivity extends FlutterActivity {
                 Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
     }
 
+    /**
+     * Ouvre l'appareil photo du téléphone directement sur la caméra ARRIÈRE
+     * (extras reconnus par Samsung, Xiaomi, Oppo, Huawei, Pixel…). La photo
+     * ou la vidéo est écrite dans le cache de l'app ; on renvoie son chemin.
+     */
+    private void captureRear(boolean video, int maxSeconds, MethodChannel.Result result) {
+        if (pendingCapture != null) {
+            pendingCapture.success(null);
+            pendingCapture = null;
+        }
+        // CAMERA est déclarée (SOS) : Android exige alors l'autorisation
+        // avant d'ouvrir l'appareil photo, même par intention.
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingCapture = result;
+            captureVideo = video;
+            captureMaxSeconds = maxSeconds;
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAPTURE_PERM);
+            return;
+        }
+        launchCapture(video, maxSeconds, result);
+    }
+
+    private void launchCapture(boolean video, int maxSeconds, MethodChannel.Result result) {
+        try {
+            File dir = new File(getCacheDir(), "media");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            captureFile = new File(dir, "capture_" + System.currentTimeMillis() + (video ? ".mp4" : ".jpg"));
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".incident", captureFile);
+            Intent i = new Intent(video ? android.provider.MediaStore.ACTION_VIDEO_CAPTURE
+                    : android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // Caméra arrière.
+            i.putExtra("android.intent.extras.CAMERA_FACING", 0);
+            i.putExtra("android.intent.extras.LENS_FACING_BACK", 1);
+            i.putExtra("android.intent.extra.USE_FRONT_CAMERA", false);
+            i.putExtra("camerafacing", "rear");
+            i.putExtra("default_camera", "0");
+            if (video) {
+                i.putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, maxSeconds);
+            }
+            pendingCapture = result;
+            startActivityForResult(i, REQ_CAPTURE);
+        } catch (Exception e) {
+            pendingCapture = null;
+            result.error("camera", String.valueOf(e), null);
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int code, int resultCode, Intent data) {
+        super.onActivityResult(code, resultCode, data);
+        if (code != REQ_CAPTURE || pendingCapture == null) return;
+        MethodChannel.Result r = pendingCapture;
+        pendingCapture = null;
+        File f = captureFile;
+        captureFile = null;
+        if (resultCode == RESULT_OK && f != null && f.exists() && f.length() > 0) {
+            r.success(f.getAbsolutePath());
+        } else {
+            if (f != null) //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            r.success(null);
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] grants) {
         super.onRequestPermissionsResult(code, perms, grants);
+        if (code == REQ_CAPTURE_PERM && pendingCapture != null) {
+            MethodChannel.Result r = pendingCapture;
+            pendingCapture = null;
+            if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                launchCapture(captureVideo, captureMaxSeconds, r);
+            } else {
+                r.error("denied", "camera permission denied", null);
+            }
+            return;
+        }
         if (code == REQ_SOS && pendingSos != null) {
             MethodChannel.Result r = pendingSos;
             pendingSos = null;

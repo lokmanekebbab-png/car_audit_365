@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:caraudit/helpers/rear_camera.dart';
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/helpers/vin_utils.dart';
@@ -89,13 +90,9 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
   // ------------------------------------------------------------ Médias
   Future<void> _addMedia({required bool video, required bool live}) async {
     if (_media.length >= MaintenanceEntry.maxMedia) return;
-    final picker = ImagePicker();
     final source = live ? ImageSource.camera : ImageSource.gallery;
-    final XFile? x = video
-        ? await picker.pickVideo(
-            source: source, maxDuration: const Duration(seconds: 60))
-        : await picker.pickImage(
-            source: source, maxWidth: 2000, imageQuality: 80);
+    final XFile? x = await RearCamera.pick(
+        source: source, video: video, maxWidth: 2000, imageQuality: 80);
     if (x == null) return;
     final file = File(x.path);
     final size = await file.length();

@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/brand_aliases.dart';
 import 'package:caraudit/helpers/carte_grise_ocr.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,5 +57,31 @@ void main() {
   test('carte grise : texte sans rapport → rien', () {
     expect(
         parseCarteGrise('BONJOUR\nIMMATRICULATION', now: now).isEmpty, isTrue);
+  });
+
+  test('carte grise : marque et énergie lues en arabe', () {
+    final d =
+        parseCarteGrise(_card, arabic: 'الصنف\nنيسان\nالطاقة\nبنزين', now: now);
+    expect(d.make, 'Nissan');
+    expect(d.fuel, 'Essence');
+    expect(findMake('رونو'), 'Renault');
+    expect(findMake('هيونداي'), 'Hyundai');
+    expect(findMake('مرسيدس بنز'), 'Mercedes-Benz');
+    expect(findMake('فولكس فاغن'), 'Volkswagen');
+    expect(findMake('بيجو'), 'Peugeot');
+    expect(findMake('سيتروان'), 'Citroën');
+    expect(findMake('PEUGEOT'), 'Peugeot');
+    expect(findMake('شيفروليه'), 'Chevrolet');
+    expect(findMake('غاز'), isNull); // énergie, pas la marque GAZ
+    expect(findFuel('ديزل'), 'Diesel');
+    expect(findFuel('مازوت'), 'Diesel');
+    expect(findFuel('بنزين / غاز'), 'GPL');
+    expect(findFuel('بنزين'), 'Essence');
+  });
+
+  test('chaque marque du catalogue est reconnue par son nom', () {
+    for (final m in kMakeAliases.keys.where((m) => m != 'GAZ')) {
+      expect(findMake(m), m, reason: m);
+    }
   });
 }

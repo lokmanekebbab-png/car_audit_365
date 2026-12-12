@@ -37,6 +37,9 @@ dependencies:
   printing: 5.14.2
   # Lecture du VIN par la caméra (sur le téléphone, sans Internet)
   google_mlkit_text_recognition: 0.14.0
+  # OCR arabe sur le téléphone (marque, énergie de la carte grise) : ML Kit
+  # ne lit pas l'arabe.
+  flutter_tesseract_ocr: 0.4.32
   # Firebase (connexion Google, Firestore). Versions figées : leurs fichiers
   # Gradle restent compatibles avec AGP 8.2 / Gradle 8.2 du projet.
   firebase_core: 3.13.1
@@ -75,6 +78,8 @@ flutter:
     - assets/nissan_accidents/
     - assets/car_icons/
     - assets/illustrations/
+    - assets/tessdata/
+    - assets/tessdata_config.json
 
   fonts:
     - family: SpaceGrotesk
