@@ -1343,4 +1343,11 @@ const Map<String, Tr> kTranslations = {
       "كلمة مرورك يديرها Google Firebase: لا يراها CarAudit365 أبدًا.",
       "Your password is handled by Google Firebase: CarAudit365 never sees it.",
       "你的密码由Google Firebase管理：CarAudit365永远看不到。"),
+  // Suppression du compte
+  "Supprimer mon compte": Tr("حذف حسابي", "Delete my account", "删除我的账户"),
+  "Supprimer ton compte ?": Tr("حذف حسابك؟", "Delete your account?", "删除你的账户？"),
+  "Ton compte et toutes ses données seront supprimés définitivement : crédits restants, rapports achetés, factures, carnet d’entretien (véhicules, dépenses, photos, vidéos), contact d’urgence et réglages sauvegardés. Les crédits ne sont pas remboursés. Cette action est irréversible.": Tr("سيتم حذف حسابك وكل بياناته نهائيًا: الرصيد المتبقي، التقارير المشتراة، الفواتير، دفتر الصيانة (المركبات، المصاريف، الصور، الفيديوهات)، جهة اتصال الطوارئ والإعدادات المحفوظة. لا يتم استرجاع الرصيد. لا يمكن التراجع عن هذا الإجراء.", "Your account and all its data will be permanently deleted: remaining credits, purchased reports, invoices, maintenance log (vehicles, expenses, photos, videos), emergency contact and saved settings. Credits are not refunded. This cannot be undone.", "你的账户及其所有数据将被永久删除：剩余点数、已购报告、发票、保养记录（车辆、费用、照片、视频）、紧急联系人和已保存的设置。点数不予退还。此操作不可撤销。"),
+  "Supprimer définitivement": Tr("حذف نهائي", "Delete permanently", "永久删除"),
+  "Suppression impossible pour le moment. Vérifie ta connexion et réessaie.": Tr("تعذر الحذف حاليًا. تحقق من اتصالك وأعد المحاولة.", "Could not delete right now. Check your connection and try again.", "暂时无法删除。请检查网络后重试。"),
+  "Ton compte a été supprimé.": Tr("تم حذف حسابك.", "Your account has been deleted.", "你的账户已删除。"),
 };

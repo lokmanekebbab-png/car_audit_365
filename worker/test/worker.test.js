@@ -431,3 +431,102 @@ test('carnet : 3e véhicule payé 500 DA, +1 an, échéance cumulée', async () 
   await call('/verify', { body: { id: co2.data.id }, token: tok });
   assert.equal(w.docs.get('users/g1/vehicleSubs/WVWZZZ1JZXW000001'), undefined);
 });
+
+// ------------------------------------------- suppression du compte, pages
+test('suppression du compte : données privées, médias, compte Auth', async () => {
+  const root = 'projects/caraudit365/databases/(default)/documents';
+  const docs = new Map([
+    ['users/u1', { name: 'X' }],
+    ['users/u1/garage/VF1EXEMPLE0000000', { plate: 'p' }],
+    ['users/u1/expenses/e1', { amount: 1 }],
+    ['users/u1/private/emergency', { phone: '+213555000000' }],
+    ['users/u1/reports/VF1EXEMPLE0000000', { json: '{}' }],
+    ['vehicles/VF1EXEMPLE0000000/maintenance/a', { uid: 'u1', status: 'approved' }],
+    ['vehicles/VF1EXEMPLE0000000/maintenance/b', { uid: 'u1', status: 'pending' }],
+    ['vehicles/VF1EXEMPLE0000000/maintenance/b/files/invoice', { uid: 'u1' }],
+    ['vehicles/VF1EXEMPLE0000000/maintenance/c', { uid: 'u2', status: 'pending' }],
+    ['catalog/k1', { uid: 'u1', key: 'c/renault/clio/k1.jpg' }],
+    ['users/u2', { name: 'Y' }],
+  ]);
+  const rel = (n) => n.slice(root.length + 1);
+  let authDeleted = null;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    const ok = (d) => new Response(JSON.stringify(d), { status: 200 });
+    if (u.href.startsWith('https://www.googleapis.com/service_accounts')) return ok({ keys: [jwk] });
+    if (u.href === 'https://oauth2.googleapis.com/token') return ok({ access_token: 'tok' });
+    if (u.host === 'identitytoolkit.googleapis.com') {
+      authDeleted = JSON.parse(init.body).localId;
+      return ok({});
+    }
+    const path = decodeURIComponent(u.pathname.replace('/v1/', ''));
+    const children = (k) => [...docs.keys()].filter((d) => d.startsWith(`${k}/`));
+    if (path.endsWith(':listCollectionIds')) {
+      const k = rel(path.replace(':listCollectionIds', ''));
+      const ids = new Set(children(k).map((d) => d.slice(k.length + 1).split('/')[0]));
+      return ok({ collectionIds: [...ids] });
+    }
+    if (path.endsWith(':runQuery')) {
+      const parent = path.replace(':runQuery', '');
+      const k = parent === root ? '' : rel(parent);
+      const q = JSON.parse(init.body).structuredQuery;
+      const coll = q.from[0].collectionId;
+      const uid = q.where.fieldFilter.value.stringValue;
+      const pre = k ? `${k}/${coll}/` : `${coll}/`;
+      const hits = [...docs.entries()].filter(([d, v]) =>
+        d.startsWith(pre) && !d.slice(pre.length).includes('/') && v.uid === uid);
+      return ok(hits.map(([d, v]) => ({ document: { name: `${root}/${d}`, fields: objToFields(v) } })));
+    }
+    if (path.endsWith(':commit')) {
+      for (const w of JSON.parse(init.body).writes) {
+        if (w.delete) docs.delete(rel(w.delete));
+        else docs.set(rel(w.update.name), { ...docs.get(rel(w.update.name)), ...fieldsToObj(w.update.fields) });
+      }
+      return ok({});
+    }
+    const k = rel(path);
+    const kids = children(k).filter((d) => !d.slice(k.length + 1).includes('/'));
+    if (kids.length) return ok({ documents: kids.map((d) => ({ name: `${root}/${d}` })) });
+    return new Response('{}', { status: 404 });
+  };
+  const files = new Map([
+    ['m/u1/VF1EXEMPLE0000000/b/aaaa-1.jpg', 1], ['m/u2/VF1EXEMPLE0000000/c/bbbb-1.jpg', 1],
+    ['c/renault/clio/k1.jpg', 1],
+  ]);
+  const bucket = {
+    async list({ prefix }) { return { objects: [...files.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })), truncated: false }; },
+    async delete(k) { for (const x of [].concat(k)) files.delete(x); },
+    async get() { return null; },
+  };
+  const tok = await idToken(goodClaims('u1'));
+  const res = await worker.fetch(new Request('https://api.test/account', {
+    method: 'DELETE', headers: { authorization: `Bearer ${tok}` },
+  }), { ...env, MEDIA: bucket });
+  assert.equal(res.status, 200);
+  assert.equal(authDeleted, 'u1');
+  assert.deepEqual([...docs.keys()].sort(), [
+    'users/u2',
+    'vehicles/VF1EXEMPLE0000000/maintenance/a',
+    'vehicles/VF1EXEMPLE0000000/maintenance/c',
+  ]);
+  assert.equal(docs.get('vehicles/VF1EXEMPLE0000000/maintenance/a').uid, 'compte-supprime');
+  assert.deepEqual([...files.keys()], ['m/u2/VF1EXEMPLE0000000/c/bbbb-1.jpg']);
+
+  const anon = await worker.fetch(new Request('https://api.test/account', { method: 'DELETE' }), env);
+  assert.equal(anon.status, 401);
+});
+
+test('pages web : confidentialité en 4 langues, suppression du compte', async () => {
+  for (const lang of ['fr', 'ar', 'en', 'zh']) {
+    const r = await worker.fetch(new Request(`https://api.test/legal/privacy?lang=${lang}`), env);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /text\/html/);
+    const html = await r.text();
+    assert.match(html, new RegExp(`lang="${lang}"`));
+    assert.match(html, /dpo@caraudit365\.com/);
+  }
+  const d = await worker.fetch(new Request('https://api.test/account/delete'), env);
+  assert.match(await d.text(), /Supprimer mon compte/);
+  const t = await worker.fetch(new Request('https://api.test/legal/terms?lang=xx'), env);
+  assert.match(await t.text(), /lang="fr"/);
+});

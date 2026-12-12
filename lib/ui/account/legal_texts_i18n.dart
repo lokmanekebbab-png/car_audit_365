@@ -29,11 +29,11 @@ const legalPrivacyEn =
   ),
   (
     '5. Data collected',
-    '• Account data: email address or phone number, password (stored in encrypted form).\n• Search data: VINs and registration numbers entered or scanned, reports purchased.\n• Photos taken with the camera to read the VIN: the analysis is done on the phone and the photo is not sent to our servers.\n• Payment data: amount, chosen offer, transaction ID and status. CIB or Edahabia card details are entered directly with Chargily Pay; CarAudit365 never has access to them.\n• GPS location: only when you open a reporting screen (theft, accident, wanted vehicle, fall) and after your permission.\n• Accelerometer data: analysed on the phone for fall detection, never recorded or transmitted.\n• Messages sent to customer service.\n• Technical data: device model, Android and app version, language, error logs.'
+    "• Account data: name or nickname, email address, Google profile photo if any, and sign-in method (Google or email). Passwords are handled by Google Firebase Authentication: CarAudit365 never has access to them.\n• Search data: VINs and registration numbers entered or scanned, purchased reports.\n• Maintenance log (if you use it): vehicle record (VIN, make, model, engine, registration number, mileage, expiry dates of the roadworthiness test, insurance and road tax), work entries, expenses, invoices, photos and videos you add, with their date, mileage, digital fingerprint and, if you allow it, GPS position. Your identity and the registration number are never published.\n• Shared contributions (if you choose): entries published in a VIN's history after approval, without your name, and vehicle photos blurred on the phone (plate masked) for the model database.\n• Registration certificate: when you scan it, it is read on the phone. Only the VIN, registration number, year of first registration, make and fuel are used. Name, address and date of birth are never read or stored, and the photo is deleted.\n• Photos taken to read the VIN: analysed on the phone, never sent to our servers.\n• Emergency contact (if you enable it): name and phone number of the person you choose, and your options (automatic SMS, photos, monitoring while the app is closed). If a crash is detected and you do not respond, an SMS with your GPS position and a private link to photos from the front and rear cameras is sent from your phone to that contact only.\n• Account backup: your settings, purchased reports, invoices and emergency contact are stored in your account so you can recover them on another phone.\n• Payment data: amount, chosen offer, transaction ID and status. CIB or Edahabia card details are entered directly with Chargily Pay; CarAudit365 never has access to them.\n• GPS position: only for a report, for the emergency contact alert and for maintenance log photos, after your permission.\n• Accelerometer data: analysed on the phone for crash detection, never stored or transmitted.\n• Messages sent to customer support.\n• Technical data: device model, Android and app version, language, error logs."
   ),
   (
     '6. Purposes',
-    'Your data is used to:\n• create and manage your account;\n• produce and provide vehicle reports;\n• process your payments and issue your invoices;\n• prepare the reports you decide to send to the authorities or to your relatives;\n• answer your requests;\n• prevent fraud and secure the service;\n• comply with our legal, accounting and tax obligations;\n• improve the application (anonymous statistics).'
+    "Your data is used to:\n• create and manage your account, and back up your data so you can recover it on another phone;\n• produce and provide vehicle reports;\n• keep your maintenance log and remind you of deadlines;\n• enrich vehicle histories with the contributions you choose to share;\n• process payments and issue invoices;\n• alert your emergency contact after a crash, and prepare the reports you decide to send to the authorities or your relatives;\n• answer your requests;\n• prevent fraud and secure the service;\n• comply with our legal, accounting and tax obligations;\n• improve the app (anonymous statistics)."
   ),
   (
     '7. Legal bases',
@@ -41,15 +41,15 @@ const legalPrivacyEn =
   ),
   (
     '8. Recipients of the data',
-    '• Authorised CarAudit365 staff, within the limits of their duties.\n• Chargily Pay, for payment processing.\n• Vehicle data providers (international VIN decoding, mileage, theft and recall databases): only the VIN is sent to them, never your identity.\n• Our technical service providers (hosting, maintenance), bound by confidentiality.\n• Administrative and judicial authorities, upon legal request.\nA report (SMS or share) is only sent to the recipients you choose yourself. CarAudit365 does not send any data to the Police or the Gendarmerie without your action.'
+    "• Authorised CarAudit365 staff, within the limits of their duties.\n• Google (Firebase Authentication and Cloud Firestore): sign-in and hosting of your account, maintenance log and backups.\n• Cloudflare: app server and storage of maintenance log and alert photos and videos.\n• Chargily Pay, for payment processing.\n• Vehicle data providers (international VIN decoding, mileage, theft and recall databases): only the VIN is sent to them, never your identity.\n• Your emergency contact, only during an alert: SMS with your position and a private link to the photos.\n• Administrative and judicial authorities, upon lawful request.\nA report (SMS or share) is only sent to recipients you choose yourself. CarAudit365 does not send any data to the Police or Gendarmerie without your action. We do not sell your data or use it for advertising."
   ),
   (
     '9. Transfers outside Algeria',
-    'Some vehicle data providers are located abroad. The VIN, which cannot identify you on its own, may therefore be sent to them. No transfer of your identity data outside Algeria is made without the safeguards and authorisations provided for by Law No. 18-07.'
+    "Your account, maintenance log and backups are hosted by Google Firebase in the European Union (Belgium). The app server and photos and videos are hosted by Cloudflare. Some vehicle data providers are located abroad; only the VIN, which cannot identify you on its own, is sent to them. These transfers are made in accordance with the conditions of Law No. 18-07, with providers bound to confidentiality and data security."
   ),
   (
     '10. Retention periods',
-    '• Account: for as long as you use it, then deleted within 3 years after the last activity.\n• Purchased reports: stored on your phone until you uninstall the application.\n• Invoices and accounting data: 10 years, as required by law.\n• Messages to customer service: 3 years.\n• GPS location: not kept by CarAudit365; it stays in the message you send.\n• Fraud prevention data: 5 years maximum.'
+    "• Account and backup (settings, purchased reports, invoices, emergency contact): until the account is deleted, or 3 years after the last activity.\n• Maintenance log, photos and videos: until you delete them or delete your account.\n• Crash alert photos: 7 days, then deleted automatically (or as soon as you say you are fine).\n• Approved contributions in a VIN's history and blurred photos in the model database: kept with no link to your identity.\n• Invoices and accounting data: 10 years, as required by law.\n• Customer support messages: 3 years.\n• Fraud prevention data: 5 years maximum."
   ),
   (
     '11. Security',
@@ -65,7 +65,7 @@ const legalPrivacyEn =
   ),
   (
     '14. Your rights',
-    'Under Law No. 18-07, you have the right to information, access, rectification, objection and deletion of your data. You can exercise these rights by writing to dpo@caraudit365.com, stating your request and attaching any information that allows us to identify you. We reply within the legal time limits.\nYou may also refer the matter to the National Authority for the Protection of Personal Data (ANPDP).'
+    "Under Law No. 18-07, you have the right to information, access, rectification, objection and deletion of your data. You can exercise these rights by writing to dpo@caraudit365.com, stating your request and enclosing anything that allows us to identify you. We answer within the legal time limits.\nYou can delete your account and its data at any time in the app (Account > Delete my account) or by following the instructions at https://caraudit365-api.lokmanekebbab.workers.dev/account/delete.\nYou may also contact the National Authority for the Protection of Personal Data (ANPDP)."
   ),
   (
     '15. Changes',
@@ -205,11 +205,11 @@ const legalPrivacyAr = LegalDoc('سياسة الخصوصية', 'آخر تحدي�
   ),
   (
     '5. المعطيات المجمعة',
-    '• معطيات الحساب: البريد الإلكتروني أو رقم الهاتف، كلمة المرور (محفوظة بشكل مشفر).\n• معطيات البحث: أرقام VIN وأرقام التسجيل المدخلة أو الممسوحة، والتقارير المشتراة.\n• الصور الملتقطة بالكاميرا لقراءة رقم VIN: يتم التحليل على الهاتف ولا تُرسل الصورة إلى خوادمنا.\n• معطيات الدفع: المبلغ، العرض المختار، معرّف المعاملة وحالتها. تُدخل بيانات بطاقة CIB أو الذهبية مباشرة لدى Chargily Pay، ولا تطّلع عليها CarAudit365 أبدًا.\n• الموقع الجغرافي (GPS): فقط عند فتح شاشة تبليغ (سرقة، حادث، مركبة مبحوث عنها، سقوط) وبعد موافقتك.\n• معطيات مقياس التسارع: تُحلَّل على الهاتف لكشف السقوط، ولا تُسجَّل ولا تُرسل أبدًا.\n• الرسائل المرسلة إلى خدمة الزبائن.\n• المعطيات التقنية: طراز الجهاز، إصدار أندرويد والتطبيق، اللغة، سجلات الأخطاء.'
+    "• معطيات الحساب: الاسم أو اللقب، البريد الإلكتروني، صورة الملف الشخصي في Google إن وجدت، وطريقة تسجيل الدخول (Google أو البريد الإلكتروني). كلمة المرور يديرها Google Firebase Authentication ولا يطّلع عليها CarAudit365 أبدًا.\n• معطيات البحث: أرقام الهيكل (VIN) وأرقام التسجيل المدخلة أو الممسوحة، والتقارير المشتراة.\n• دفتر الصيانة (إن استعملته): بطاقة المركبة (رقم الهيكل، العلامة، الطراز، المحرك، رقم التسجيل، عدد الكيلومترات، تواريخ انتهاء المراقبة التقنية والتأمين والقسيمة)، التدخلات، المصاريف، الفواتير، الصور والفيديوهات التي تضيفها مع تاريخها وعدد الكيلومترات وبصمتها الرقمية، وموقعها GPS إن سمحت بذلك. لا تُنشر هويتك ولا رقم التسجيل أبدًا.\n• المساهمات المشتركة (إن اخترت ذلك): تدخلات تُنشر في سجل رقم الهيكل بعد الاعتماد ودون اسمك، وصور مركبات مموّهة على الهاتف (اللوحة مخفية) لقاعدة الطرازات.\n• البطاقة الرمادية: عند مسحها تتم القراءة على الهاتف. لا يؤخذ إلا رقم الهيكل ورقم التسجيل وسنة أول سير والعلامة ونوع الوقود. لا يُقرأ الاسم ولا العنوان ولا تاريخ الميلاد ولا يُحفظ، وتُحذف الصورة.\n• الصور الملتقطة لقراءة رقم الهيكل: تُحلَّل على الهاتف ولا تُرسل إلى خوادمنا.\n• جهة اتصال الطوارئ (إن فعّلتها): اسم ورقم هاتف الشخص الذي تختاره، وخياراتك (رسالة تلقائية، صور، مراقبة والتطبيق مغلق). عند رصد صدمة دون رد منك، تُرسل من هاتفك إلى هذه الجهة وحدها رسالة قصيرة تتضمن موقعك GPS ورابطًا خاصًا لصور الكاميرتين الأمامية والخلفية.\n• نسخ الحساب الاحتياطي: تُحفظ إعداداتك وتقاريرك المشتراة وفواتيرك وجهة اتصال الطوارئ في حسابك لاسترجاعها على هاتف آخر.\n• معطيات الدفع: المبلغ، العرض المختار، معرّف المعاملة وحالتها. تُدخل بيانات بطاقة CIB أو الذهبية مباشرة لدى Chargily Pay ولا يطّلع عليها CarAudit365 أبدًا.\n• الموقع GPS: فقط عند التبليغ، ولتنبيه جهة اتصال الطوارئ، ولصور دفتر الصيانة، وبعد إذنك.\n• معطيات مقياس التسارع: تُحلَّل على الهاتف لرصد الصدمات، ولا تُحفظ ولا تُرسل أبدًا.\n• الرسائل المرسلة إلى خدمة العملاء.\n• المعطيات التقنية: طراز الجهاز، إصدار أندرويد والتطبيق، اللغة، سجلات الأخطاء."
   ),
   (
     '6. الأغراض',
-    'تُستعمل معطياتك من أجل:\n• إنشاء حسابك وتسييره؛\n• إعداد تقارير المركبات وتقديمها لك؛\n• معالجة مدفوعاتك وإصدار فواتيرك؛\n• تحضير التبليغات التي تقرر إرسالها إلى السلطات أو إلى أقاربك؛\n• الرد على طلباتك؛\n• الوقاية من الاحتيال وتأمين الخدمة؛\n• احترام التزاماتنا القانونية والمحاسبية والجبائية؛\n• تحسين التطبيق (إحصائيات مجهولة الهوية).'
+    "تُستعمل معطياتك من أجل:\n• إنشاء حسابك وتسييره، وحفظ معطياتك احتياطيًا لاسترجاعها على هاتف آخر؛\n• إعداد تقارير المركبات وتقديمها لك؛\n• مسك دفتر الصيانة وتذكيرك بالمواعيد؛\n• إثراء سجل المركبات بالمساهمات التي تختار مشاركتها؛\n• معالجة مدفوعاتك وإصدار فواتيرك؛\n• تنبيه جهة اتصال الطوارئ بعد صدمة، وتحضير التبليغات التي تقرر إرسالها إلى السلطات أو إلى أقاربك؛\n• الرد على طلباتك؛\n• الوقاية من الاحتيال وتأمين الخدمة؛\n• احترام التزاماتنا القانونية والمحاسبية والجبائية؛\n• تحسين التطبيق (إحصائيات مجهولة الهوية)."
   ),
   (
     '7. أسس المعالجة',
@@ -217,15 +217,15 @@ const legalPrivacyAr = LegalDoc('سياسة الخصوصية', 'آخر تحدي�
   ),
   (
     '8. المستفيدون من المعطيات',
-    '• المستخدمون المؤهلون لدى CarAudit365، في حدود مهامهم.\n• Chargily Pay، لمعالجة المدفوعات.\n• مزودو معطيات المركبات (قواعد دولية لفك رموز VIN والمسافة المقطوعة والسرقة والاستدعاءات): يُرسل إليهم رقم VIN فقط، وليس هويتك أبدًا.\n• مزودو خدماتنا التقنية (الاستضافة، الصيانة)، الملزمون بالسرية.\n• السلطات الإدارية والقضائية، بناءً على طلب قانوني.\nلا يُرسل التبليغ (رسالة قصيرة أو مشاركة) إلا إلى المستلمين الذين تختارهم بنفسك. لا ترسل CarAudit365 أي معطيات إلى الشرطة أو الدرك دون تدخل منك.'
+    "• مستخدمو CarAudit365 المؤهلون، في حدود مهامهم.\n• Google (Firebase Authentication وCloud Firestore): تسجيل الدخول واستضافة حسابك ودفتر الصيانة والنسخ الاحتياطية.\n• Cloudflare: خادم التطبيق وتخزين صور وفيديوهات دفتر الصيانة والتنبيهات.\n• Chargily Pay لمعالجة المدفوعات.\n• مزودو معطيات المركبات (قواعد دولية لفك رقم الهيكل والكيلومترات والسرقة والاستدعاءات): يُرسل إليهم رقم الهيكل فقط، ولا تُرسل هويتك أبدًا.\n• جهة اتصال الطوارئ، أثناء التنبيه فقط: رسالة قصيرة بموقعك ورابط خاص للصور.\n• السلطات الإدارية والقضائية، بناءً على طلب قانوني.\nلا يُرسل أي تبليغ (رسالة أو مشاركة) إلا إلى من تختارهم بنفسك. لا يرسل CarAudit365 أي معطيات إلى الشرطة أو الدرك دون تدخلك. لا نبيع معطياتك ولا نستعملها للإشهار."
   ),
   (
     '9. النقل خارج الجزائر',
-    'يقع بعض مزودي معطيات المركبات خارج الجزائر. لذلك قد يُرسل إليهم رقم VIN، الذي لا يسمح وحده بتحديد هويتك. لا يتم أي نقل لمعطيات هويتك خارج الجزائر دون الضمانات والتراخيص المنصوص عليها في القانون رقم 18-07.'
+    "يُستضاف حسابك ودفتر الصيانة والنسخ الاحتياطية لدى Google Firebase في الاتحاد الأوروبي (بلجيكا). ويُستضاف خادم التطبيق والصور والفيديوهات لدى Cloudflare. يقع بعض مزودي معطيات المركبات خارج الجزائر، ولا يُرسل إليهم إلا رقم الهيكل الذي لا يسمح وحده بالتعرف عليك. تتم عمليات النقل هذه وفق الشروط المنصوص عليها في القانون رقم 18-07، مع مزودين ملزمين بالسرية وأمن المعطيات."
   ),
   (
     '10. مدة الاحتفاظ',
-    '• الحساب: طوال مدة الاستعمال، ثم يُحذف خلال 3 سنوات بعد آخر نشاط.\n• التقارير المشتراة: محفوظة على هاتفك ما لم تحذف التطبيق.\n• الفواتير والمعطيات المحاسبية: 10 سنوات وفقًا للقانون.\n• الرسائل إلى خدمة الزبائن: 3 سنوات.\n• الموقع الجغرافي: لا تحتفظ به CarAudit365، ويبقى في الرسالة التي ترسلها.\n• معطيات مكافحة الاحتيال: 5 سنوات كحد أقصى.'
+    "• الحساب والنسخ الاحتياطية (الإعدادات، التقارير المشتراة، الفواتير، جهة اتصال الطوارئ): إلى غاية حذف الحساب، أو 3 سنوات بعد آخر نشاط.\n• دفتر الصيانة والصور والفيديوهات: إلى أن تحذفها أو تحذف حسابك.\n• صور تنبيه الصدمة: 7 أيام ثم تُحذف تلقائيًا (أو فور إشارتك إلى أنك بخير).\n• المساهمات المعتمدة في سجل رقم الهيكل والصور المموّهة في قاعدة الطرازات: يُحتفظ بها دون أي صلة بهويتك.\n• الفواتير والمعطيات المحاسبية: 10 سنوات وفقًا للقانون.\n• رسائل خدمة العملاء: 3 سنوات.\n• معطيات مكافحة الاحتيال: 5 سنوات كحد أقصى."
   ),
   (
     '11. الأمن',
@@ -241,7 +241,7 @@ const legalPrivacyAr = LegalDoc('سياسة الخصوصية', 'آخر تحدي�
   ),
   (
     '14. حقوقك',
-    'وفقًا للقانون رقم 18-07، لك الحق في الإعلام والولوج والتصحيح والاعتراض وحذف معطياتك. يمكنك ممارسة هذه الحقوق بالكتابة إلى dpo@caraudit365.com، مع توضيح طلبك وإرفاق ما يسمح بالتعرف عليك. نرد في الآجال القانونية.\nكما يمكنك إخطار السلطة الوطنية لحماية المعطيات ذات الطابع الشخصي (ANPDP).'
+    "وفقًا للقانون رقم 18-07، لك الحق في الإعلام والولوج والتصحيح والاعتراض وحذف معطياتك. يمكنك ممارسة هذه الحقوق بمراسلة dpo@caraudit365.com مع توضيح طلبك وإرفاق ما يسمح بالتعرف عليك. نرد في الآجال القانونية.\nيمكنك حذف حسابك ومعطياته في أي وقت من التطبيق (الحساب > حذف حسابي) أو باتباع التعليمات في الصفحة https://caraudit365-api.lokmanekebbab.workers.dev/account/delete.\nيمكنك أيضًا إخطار السلطة الوطنية لحماية المعطيات ذات الطابع الشخصي (ANPDP)."
   ),
   (
     '15. التعديلات',
@@ -374,11 +374,11 @@ const legalPrivacyZh = LegalDoc('隐私政策', '最后更新：2026年12月12�
   ('4. 数据保护官', '如对您的个人数据有任何疑问，请通过 dpo@caraudit365.com 联系我们的数据保护官（DPO）。'),
   (
     '5. 收集的数据',
-    '• 账户数据：电子邮箱或电话号码、密码（以加密形式存储）。\n• 搜索数据：输入或扫描的 VIN 和车牌号、已购买的报告。\n• 用相机拍摄以读取 VIN 的照片：分析在手机上完成，照片不会发送到我们的服务器。\n• 支付数据：金额、所选套餐、交易编号和状态。CIB 或 Edahabia 银行卡信息直接在 Chargily Pay 输入，CarAudit365 从不接触这些信息。\n• GPS 位置：仅在您打开报警页面（被盗、事故、通缉车辆、跌倒）并获得您的授权后。\n• 加速度计数据：在手机上分析用于跌倒检测，从不记录或传输。\n• 发送给客服的消息。\n• 技术数据：设备型号、Android 和应用版本、语言、错误日志。'
+    "• 账户数据：姓名或昵称、电子邮件地址、Google 头像（如有）以及登录方式（Google 或电子邮件）。密码由 Google Firebase Authentication 管理，CarAudit365 无法访问。\n• 搜索数据：输入或扫描的车辆识别码（VIN）和车牌号、已购买的报告。\n• 保养记录（如您使用）：车辆档案（VIN、品牌、型号、发动机、车牌号、里程、车检、保险和车辆税到期日）、维修记录、费用、发票，以及您添加的照片和视频及其日期、里程、数字指纹和（经您允许的）GPS 位置。您的身份和车牌号绝不会公开。\n• 共享贡献（如您选择）：经审核后发布在 VIN 历史中的记录（不含您的姓名），以及在手机上模糊处理（遮盖车牌）后用于车型库的车辆照片。\n• 行驶证：扫描时在手机上识别，仅提取 VIN、车牌号、首次上牌年份、品牌和燃料类型。姓名、地址和出生日期绝不会被读取或保存，照片会被删除。\n• 为读取 VIN 拍摄的照片：在手机上分析，不会发送到我们的服务器。\n• 紧急联系人（如您启用）：您指定的联系人姓名和电话号码，以及您的选择（自动短信、照片、应用关闭时监测）。如检测到撞击且您未回应，将从您的手机向该联系人发送一条包含您 GPS 位置和前后摄像头照片私密链接的短信。\n• 账户备份：您的设置、已购报告、发票和紧急联系人保存在您的账户中，以便在其他手机上恢复。\n• 支付数据：金额、所选套餐、交易编号和状态。CIB 或 Edahabia 卡信息直接在 Chargily Pay 输入，CarAudit365 无法访问。\n• GPS 位置：仅在举报、向紧急联系人发出警报以及保养记录照片时使用，并须经您许可。\n• 加速度传感器数据：在手机上用于撞击检测，从不保存或传输。\n• 发送给客服的消息。\n• 技术数据：设备型号、Android 和应用版本、语言、错误日志。"
   ),
   (
     '6. 目的',
-    '您的数据用于：\n• 创建和管理您的账户；\n• 生成并向您提供车辆报告；\n• 处理您的付款并开具发票；\n• 准备您决定发送给当局或亲属的报警信息；\n• 回复您的请求；\n• 防范欺诈并保障服务安全；\n• 履行我们的法律、会计和税务义务；\n• 改进应用程序（匿名统计）。'
+    "您的数据用于：\n• 创建和管理您的账户，并备份您的数据以便在其他手机上恢复；\n• 生成并向您提供车辆报告；\n• 维护您的保养记录并提醒到期事项；\n• 以您选择共享的贡献丰富车辆历史；\n• 处理付款并开具发票；\n• 撞击后通知您的紧急联系人，并准备您决定发送给当局或亲友的举报；\n• 回复您的请求；\n• 防止欺诈并保障服务安全；\n• 履行我们的法律、会计和税务义务；\n• 改进应用（匿名统计）。"
   ),
   (
     '7. 处理依据',
@@ -386,15 +386,15 @@ const legalPrivacyZh = LegalDoc('隐私政策', '最后更新：2026年12月12�
   ),
   (
     '8. 数据接收方',
-    '• CarAudit365 的授权人员，仅限其职责范围内。\n• Chargily Pay，用于处理付款。\n• 车辆数据提供商（国际 VIN 解码、里程、被盗和召回数据库）：只向其发送 VIN，从不发送您的身份信息。\n• 负有保密义务的技术服务商（托管、维护）。\n• 依法提出要求的行政和司法机关。\n报警信息（短信或分享）只发送给您自己选择的接收人。未经您操作，CarAudit365 不会向警察或宪兵发送任何数据。'
+    "• CarAudit365 授权员工，在其职责范围内。\n• Google（Firebase Authentication 和 Cloud Firestore）：登录及托管您的账户、保养记录和备份。\n• Cloudflare：应用服务器以及保养记录和警报照片、视频的存储。\n• Chargily Pay，用于处理付款。\n• 车辆数据提供商（国际 VIN 解码、里程、盗窃和召回数据库）：仅向其发送 VIN，绝不发送您的身份。\n• 您的紧急联系人，仅在警报时：包含您位置和照片私密链接的短信。\n• 依法提出要求的行政和司法机关。\n举报（短信或分享）只会发送给您亲自选择的接收者。未经您的操作，CarAudit365 不会向警察或宪兵发送任何数据。我们不出售您的数据，也不将其用于广告。"
   ),
   (
     '9. 向阿尔及利亚境外传输',
-    '部分车辆数据提供商位于境外，因此 VIN（其本身无法识别您的身份）可能会被发送给它们。未经第18-07号法律规定的保障和授权，您的身份数据不会被传输到阿尔及利亚境外。'
+    "您的账户、保养记录和备份由 Google Firebase 托管于欧盟（比利时）。应用服务器以及照片和视频由 Cloudflare 托管。部分车辆数据提供商位于境外，仅向其发送无法单独识别您身份的 VIN。上述传输遵守第 18-07 号法律规定的条件，服务商均负有保密和数据安全义务。"
   ),
   (
     '10. 保存期限',
-    '• 账户：在使用期间保存，最后一次活动后3年内删除。\n• 已购报告：保存在您的手机上，直到您卸载应用。\n• 发票和会计数据：依法保存10年。\n• 客服消息：3年。\n• GPS 位置：CarAudit365 不保存，仅保留在您发送的消息中。\n• 反欺诈数据：最长5年。'
+    "• 账户和备份（设置、已购报告、发票、紧急联系人）：直至账户删除，或最后一次活动后 3 年。\n• 保养记录、照片和视频：直至您删除它们或删除账户。\n• 撞击警报照片：7 天后自动删除（或在您确认安全后立即删除）。\n• 已审核的 VIN 历史贡献和车型库中的模糊照片：保留，但与您的身份无任何关联。\n• 发票和会计数据：依法保存 10 年。\n• 客服消息：3 年。\n• 反欺诈数据：最长 5 年。"
   ),
   (
     '11. 安全',
@@ -407,7 +407,7 @@ const legalPrivacyZh = LegalDoc('隐私政策', '最后更新：2026年12月12�
   ('13. 未成年人', 'CarAudit365 面向18岁及以上人士。我们不会有意收集未成年人的数据。'),
   (
     '14. 您的权利',
-    '根据第18-07号法律，您享有知情、访问、更正、反对和删除您数据的权利。您可写信至 dpo@caraudit365.com 行使这些权利，请说明您的请求并附上可识别您身份的信息。我们将在法定期限内答复。\n您也可以向国家个人数据保护局（ANPDP）提出申诉。'
+    "根据第 18-07 号法律，您享有知情、访问、更正、反对和删除数据的权利。您可发送邮件至 dpo@caraudit365.com 行使这些权利，请说明您的请求并附上可识别您身份的信息。我们将在法定期限内答复。\n您可随时在应用中（账户 > 删除我的账户）或按照 https://caraudit365-api.lokmanekebbab.workers.dev/account/delete 页面的说明删除您的账户及其数据。\n您也可以向国家个人数据保护局（ANPDP）提出申诉。"
   ),
   ('15. 修改', '我们可能根据应用或法律的变化修改本政策。现行版本及其更新日期始终可在应用中查阅。如有重大变更，我们会通知您。'),
   ('16. 生效', '本政策自在应用中发布之日起生效。'),

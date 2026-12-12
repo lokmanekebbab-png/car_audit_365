@@ -167,6 +167,17 @@ class AccountNotifier extends StateNotifier<AccountState> {
     await _save();
   }
 
+  /// Compte supprimé : efface crédits, rapports et factures du téléphone
+  /// (les réglages d'affichage restent).
+  Future<void> wipeAccountData() async {
+    state = state.copyWith(
+        credits: 0,
+        reports: const [],
+        invoices: const [],
+        serverUnlocked: const {});
+    await _save();
+  }
+
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     List<T> list<T>(String key, T Function(Map<String, dynamic>) f) {

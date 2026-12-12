@@ -57,4 +57,21 @@ void main() {
         throwsA(isA<CreditsApiException>().having((e) => e.code, 'code', 'login_required')));
     expect(calls, 0);
   });
+
+  test('suppression du compte : DELETE /account avec le jeton', () async {
+    late http.Request seen;
+    final c = MockClient((r) async {
+      seen = r;
+      return http.Response(jsonEncode({'ok': true}), 200);
+    });
+    await api(c).deleteAccount();
+    expect(seen.method, 'DELETE');
+    expect(seen.url.path, '/account');
+    expect(seen.headers['authorization'], 'Bearer tok');
+
+    final fail = MockClient((r) async =>
+        http.Response(jsonEncode({'error': 'auth_delete_403'}), 503));
+    await expectLater(api(fail).deleteAccount(),
+        throwsA(isA<CreditsApiException>()));
+  });
 }

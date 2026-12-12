@@ -1,0 +1,92 @@
+# Compile l'AAB signé pour Google Play (gratuit, serveurs GitHub).
+# Lancement manuel uniquement : onglet « Actions » > « Build Play Store »
+# > « Run workflow ». Résultat : CarAudit365-playstore-aab dans « Artifacts ».
+#
+# Secrets nécessaires (Settings > Secrets and variables > Actions) :
+#   PLAY_UPLOAD_KEYSTORE_BASE64  fichier .jks de la clé d'importation, en base64
+#   PLAY_UPLOAD_STORE_PASSWORD   mot de passe du fichier .jks
+#   PLAY_UPLOAD_KEY_ALIAS        alias de la clé (ex. upload)
+#   PLAY_UPLOAD_KEY_PASSWORD     mot de passe de la clé
+# La clé n'est jamais écrite dans le dépôt ni dans les journaux.
+
+name: Build Play Store
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version affichée (ex. 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+
+      - name: Clé de publication
+        env:
+          KEYSTORE_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Secrets PLAY_UPLOAD_* manquants : voir l'en-tête de ce fichier."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+          keytool -list -keystore android/app/upload-keystore.jks -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" -v | grep -E "SHA1|SHA256" || {
+            echo "::error::Clé ou mot de passe incorrect."; exit 1; }
+
+      - run: flutter pub get
+
+      - name: Tests
+        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart test/vehicle_history_test.dart test/chargily_service_test.dart test/report_test.dart test/vin_scan_plate_test.dart test/safety_test.dart test/legal_test.dart test/auth_test.dart test/credits_api_test.dart test/maintenance_test.dart test/catalog_test.dart test/carte_grise_test.dart test/cloud_backup_test.dart
+
+      # versionCode = 1000 + numéro du run : toujours croissant, comme
+      # l'exige Google Play.
+      - name: Build AAB
+        run: >
+          flutter build appbundle --release
+          --build-name=${{ inputs.version_name }}
+          --build-number=$((1000 + ${{ github.run_number }}))
+          --dart-define=API_NINJAS_KEY=${{ secrets.API_NINJAS_KEY }}
+          --dart-define=CARAPI_DEV_KEY=${{ secrets.CARAPI_DEV_KEY }}
+          --dart-define=AUTO_DEV_KEY=${{ secrets.AUTO_DEV_KEY }}
+          --dart-define=CARSXE_KEY=${{ secrets.CARSXE_KEY }}
+          --dart-define=SINOAUTO_KEY=${{ secrets.SINOAUTO_KEY }}
+          --dart-define=VEHICLEAPI_KEY=${{ secrets.VEHICLEAPI_KEY }}
+          --dart-define=CARDOG_KEY=${{ secrets.CARDOG_KEY }}
+          --dart-define=REGCHECK_USERNAME=${{ secrets.REGCHECK_USERNAME }}
+          --dart-define=REGCHECK_API_KEY=${{ secrets.REGCHECK_API_KEY }}
+
+      - name: Nettoyage de la clé
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarAudit365-playstore-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30

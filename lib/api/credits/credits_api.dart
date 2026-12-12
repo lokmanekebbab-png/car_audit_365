@@ -59,7 +59,7 @@ class CreditsApi {
       : _http = client ?? http.Client();
 
   Future<Map<String, dynamic>> _call(String path,
-      {Map<String, Object?>? body}) async {
+      {Map<String, Object?>? body, bool delete = false}) async {
     final t = await token();
     if (t == null) throw const CreditsApiException('login_required', 401);
     final uri = Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}$path');
@@ -67,9 +67,11 @@ class CreditsApi {
       'authorization': 'Bearer $t',
       'content-type': 'application/json',
     };
-    final res = body == null
-        ? await _http.get(uri, headers: headers)
-        : await _http.post(uri, headers: headers, body: jsonEncode(body));
+    final res = delete
+        ? await _http.delete(uri, headers: headers)
+        : body == null
+            ? await _http.get(uri, headers: headers)
+            : await _http.post(uri, headers: headers, body: jsonEncode(body));
     Map<String, dynamic> data;
     try {
       data = Map<String, dynamic>.from(jsonDecode(res.body) as Map);
@@ -81,6 +83,12 @@ class CreditsApi {
           data['error']?.toString() ?? 'server_error', res.statusCode);
     }
     return data;
+  }
+
+  /// Supprime le compte et toutes ses données sur le serveur
+  /// (exigence Google Play). Irréversible.
+  Future<void> deleteAccount() async {
+    await _call('/account', delete: true);
   }
 
   Future<({int credits, List<String> unlocked})> me() async {

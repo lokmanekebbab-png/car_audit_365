@@ -15,6 +15,9 @@
 // - DELETE /sos/{id} : « je vais bien », supprime l'alerte (auteur)
 // - POST /sos/key    : clé d'envoi pour l'alerte appli fermée (sans jeton Google)
 // - DELETE /sos/key  : révoque cette clé
+// - DELETE /account  : supprime le compte et ses données (exigé par Google Play)
+// - GET /legal/privacy|terms|cookies?lang=fr|ar|en|zh : pages juridiques
+// - GET /account/delete : comment supprimer son compte (page web pour Google Play)
 //
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
@@ -27,6 +30,7 @@ import {
   OFFERS, GARAGE_PRICE, extendGarageExpiry, chargilyBase, fieldsToObj, normalizeVin, objToFields,
   signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
 } from './lib.js';
+import { LEGAL } from './legal.js';
 
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
@@ -70,19 +74,21 @@ async function requireUser(req, env) {
 
 // ------------------------------------------------------------ Firestore
 
-let tokenCache = { at: 0, token: null };
-async function gToken(env) {
-  if (tokenCache.token && Date.now() - tokenCache.at < 50 * 60_000) return tokenCache.token;
+const tokenCache = {};
+async function gToken(env, scope = 'https://www.googleapis.com/auth/datastore') {
+  const c = tokenCache[scope];
+  if (c && Date.now() - c.at < 50 * 60_000) return c.token;
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
-  const assertion = await signServiceJwt(sa, 'https://www.googleapis.com/auth/datastore');
+  const assertion = await signServiceJwt(sa, scope);
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${assertion}`,
   });
   if (!r.ok) throw new HttpError(503, 'firestore_auth_failed');
-  tokenCache = { at: Date.now(), token: (await r.json()).access_token };
-  return tokenCache.token;
+  const token = (await r.json()).access_token;
+  tokenCache[scope] = { at: Date.now(), token };
+  return token;
 }
 
 function fsRoot(env) {
@@ -472,11 +478,199 @@ async function sosPublic(req, env, p) {
   return new Response(o.body, { headers: { 'content-type': 'image/jpeg', ...privateHeaders } });
 }
 
+
+// ------------------------------------------------- Suppression du compte
+
+/** Tous les documents sous [parent] (sous-collections comprises). */
+async function listTree(env, parent) {
+  const out = [];
+  const ids = await fs(env, 'POST', `${parent}:listCollectionIds`, { pageSize: 100 });
+  for (const id of ids?.collectionIds || []) {
+    let token = '';
+    do {
+      const q = `${parent}/${id}?pageSize=300&showMissing=true&mask.fieldPaths=__name__` +
+        (token ? `&pageToken=${encodeURIComponent(token)}` : '');
+      const d = await fs(env, 'GET', q);
+      for (const x of d?.documents || []) {
+        out.push(...(await listTree(env, x.name)));
+        out.push(x.name);
+      }
+      token = d?.nextPageToken || '';
+    } while (token);
+  }
+  return out;
+}
+
+async function commitWrites(env, writes) {
+  for (let i = 0; i < writes.length; i += 400) {
+    await fs(env, 'POST', `${fsRoot(env)}:commit`, { writes: writes.slice(i, i + 400) });
+  }
+}
+
+/** Documents d'une collection où uid == [uid] (index simple automatique). */
+async function byUid(env, parent, collection, uid) {
+  const d = await fs(env, 'POST', `${parent}:runQuery`, {
+    structuredQuery: {
+      from: [{ collectionId: collection }],
+      where: { fieldFilter: { field: { fieldPath: 'uid' }, op: 'EQUAL', value: { stringValue: uid } } },
+      limit: 500,
+    },
+  });
+  return (d || []).filter((x) => x.document).map((x) => x.document);
+}
+
+async function r2DeletePrefix(env, prefix) {
+  if (!env.MEDIA) return;
+  let cursor;
+  do {
+    const l = await env.MEDIA.list({ prefix, cursor });
+    if (l.objects.length) await env.MEDIA.delete(l.objects.map((o) => o.key));
+    cursor = l.truncated ? l.cursor : undefined;
+  } while (cursor);
+}
+
+/**
+ * Supprime le compte : données privées (users/{uid} et sous-collections),
+ * photos et vidéos du carnet, photos de la base partagée, alertes SOS,
+ * interventions non validées, puis le compte Firebase Auth.
+ * Les interventions déjà validées restent dans l'historique du VIN, sans
+ * lien avec la personne (uid remplacé). Les paiements restent archivés
+ * (obligation comptable), rattachés à un compte qui n'existe plus.
+ */
+async function deleteAccount(env, uid) {
+  const root = fsRoot(env);
+  const user = `${root}/users/${uid}`;
+
+  // Véhicules du carnet : pour retrouver les interventions publiées.
+  const garage = await fs(env, 'GET', `${user}/garage?pageSize=300&mask.fieldPaths=__name__`);
+  const vins = (garage?.documents || []).map((x) => x.name.split('/').pop());
+  const writes = [];
+  for (const vin of vins) {
+    for (const e of await byUid(env, `${root}/vehicles/${vin}`, 'maintenance', uid)) {
+      const status = e.fields?.status?.stringValue;
+      if (status === 'approved') {
+        writes.push({
+          update: { name: e.name, fields: { uid: { stringValue: 'compte-supprime' } } },
+          updateMask: { fieldPaths: ['uid'] },
+        });
+      } else {
+        for (const f of await listTree(env, e.name)) writes.push({ delete: f });
+        writes.push({ delete: e.name });
+      }
+    }
+  }
+  for (const c of await byUid(env, root, 'catalog', uid)) {
+    const key = c.fields?.key?.stringValue;
+    if (key && env.MEDIA) await env.MEDIA.delete(key);
+    writes.push({ delete: c.name });
+  }
+  for (const name of await listTree(env, user)) writes.push({ delete: name });
+  writes.push({ delete: user });
+  await commitWrites(env, writes);
+
+  await r2DeletePrefix(env, `m/${uid}/`);
+  if (env.MEDIA) {
+    await sosKeyRevoke(env, { uid });
+    const l = await env.MEDIA.list({ prefix: `sosu/${uid}/`, limit: 1000 });
+    for (const o of l.objects || []) {
+      const m = /\/\d+-([A-Za-z0-9_-]{22})$/.exec(o.key);
+      if (m) await sosDelete(env, m[1]);
+      await env.MEDIA.delete(o.key);
+    }
+  }
+
+  const r = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/accounts:delete`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await gToken(env, 'https://www.googleapis.com/auth/cloud-platform')}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ localId: uid }),
+    });
+  if (!r.ok && r.status !== 404) throw new HttpError(503, `auth_delete_${r.status}`);
+}
+
+// ---------------------------------------------------------- Pages web
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function htmlPage(lang, title, body) {
+  const dir = lang === 'ar' ? 'rtl' : 'ltr';
+  const langs = ['fr', 'ar', 'en', 'zh'].map((l) => `<a href="?lang=${l}">${l.toUpperCase()}</a>`).join(' · ');
+  return new Response(`<!DOCTYPE html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} – CarAudit365</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px;color:#111;background:#f5f5f2}
+h1{font-size:26px}h2{font-size:19px;margin-top:28px}p{white-space:pre-line}.m{color:#666;font-size:14px}
+header{display:flex;justify-content:space-between;align-items:center}b.y{color:#d9a800}</style></head>
+<body><header><strong><b class="y">CAR</b>AUDIT365</strong><nav class="m">${langs}</nav></header>${body}</body></html>`,
+  { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+}
+
+function legalPage(kind, lang) {
+  const d = LEGAL[`${kind}_${lang}`];
+  if (!d) return null;
+  const sections = d.sections.map(([h, t]) => `<h2>${esc(h)}</h2><p>${esc(t)}</p>`).join('');
+  return htmlPage(lang, d.title, `<h1>${esc(d.title)}</h1><p class="m">${esc(d.updated)}</p>` +
+    (d.notice ? `<p class="m">${esc(d.notice)}</p>` : '') + sections);
+}
+
+const DELETE_PAGE = {
+  fr: ['Supprimer votre compte CarAudit365',
+    `Dans l'application : Compte > Supprimer mon compte, puis confirmez. La suppression est immédiate.
+
+Sont supprimés : votre compte (Google ou e-mail), vos réglages, vos rapports achetés et crédits restants, vos factures enregistrées dans l'application, votre carnet d'entretien (véhicules, dépenses, photos, vidéos, rappels), votre contact d'urgence et vos alertes, vos photos de la base partagée et vos interventions non validées.
+
+Sont conservés : les interventions déjà validées dans l'historique d'un VIN, sans aucun lien avec vous ; les données de paiement exigées par la loi (obligations comptables et fiscales), pendant la durée légale.
+
+Vous ne pouvez plus ouvrir l'application ? Écrivez à dpo@caraudit365.com depuis l'adresse de votre compte en demandant la suppression : elle est faite sous 30 jours.`],
+  ar: ['حذف حسابك في CarAudit365',
+    `في التطبيق: الحساب > حذف حسابي، ثم أكّد. يتم الحذف فورًا.
+
+يُحذف: حسابك (Google أو البريد الإلكتروني)، إعداداتك، التقارير المشتراة والرصيد المتبقي، الفواتير المحفوظة في التطبيق، دفتر الصيانة (المركبات، المصاريف، الصور، الفيديوهات، التذكيرات)، جهة اتصال الطوارئ والتنبيهات، صورك في القاعدة المشتركة والتدخلات غير المعتمدة.
+
+يُحتفظ بـ: التدخلات المعتمدة في سجل رقم الهيكل دون أي صلة بك؛ بيانات الدفع التي يفرضها القانون طوال المدة القانونية.
+
+لا يمكنك فتح التطبيق؟ راسل dpo@caraudit365.com من عنوان حسابك طالبًا الحذف، ويتم خلال 30 يومًا.`],
+  en: ['Delete your CarAudit365 account',
+    `In the app: Account > Delete my account, then confirm. Deletion is immediate.
+
+Deleted: your account (Google or email), your settings, purchased reports and remaining credits, invoices stored in the app, your maintenance log (vehicles, expenses, photos, videos, reminders), your emergency contact and alerts, your photos in the shared database and your unapproved entries.
+
+Kept: entries already approved in a VIN's history, with no link to you; payment records required by law (accounting and tax obligations), for the legal period.
+
+Can't open the app? Email dpo@caraudit365.com from your account address asking for deletion: it is done within 30 days.`],
+  zh: ['删除您的 CarAudit365 账户',
+    `在应用中：账户 > 删除我的账户，然后确认。立即删除。
+
+删除内容：您的账户（Google 或电子邮件）、设置、已购买的报告和剩余点数、应用中保存的发票、保养记录（车辆、费用、照片、视频、提醒）、紧急联系人和警报、您在共享库中的照片以及未审核的记录。
+
+保留内容：已审核并进入车辆识别码历史的记录（与您无任何关联）；法律要求的付款记录（会计和税务义务），保留法定期限。
+
+无法打开应用？请用账户邮箱发送邮件至 dpo@caraudit365.com 申请删除，我们将在 30 天内完成。`],
+};
+
+function webPage(p, url) {
+  const q = url.searchParams.get('lang');
+  const lang = ['fr', 'ar', 'en', 'zh'].includes(q) ? q : 'fr';
+  const m = /^\/legal\/(privacy|terms|cookies)\/?$/.exec(p);
+  if (m) return legalPage(m[1], lang);
+  if (p === '/account/delete' || p === '/account/delete/') {
+    const [t, b] = DELETE_PAGE[lang];
+    return htmlPage(lang, t, `<h1>${esc(t)}</h1><p>${esc(b)}</p>`);
+  }
+  return null;
+}
+
 async function route(req, env) {
   const url = new URL(req.url);
   const p = url.pathname;
 
   if (req.method === 'GET' && p === '/') return json({ ok: true, service: 'caraudit365' });
+  if (req.method === 'GET') {
+    const page = webPage(p, url);
+    if (page) return page;
+  }
 
   if (p.startsWith('/s/')) {
     const r = await sosPublic(req, env, p);
@@ -511,6 +705,11 @@ async function route(req, env) {
     const d = await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/unlocked?pageSize=300`);
     const vins = (d?.documents || []).map((x) => x.name.split('/').pop());
     return json({ credits: await credits(env, user.uid), unlocked: vins });
+  }
+
+  if (req.method === 'DELETE' && p === '/account') {
+    await deleteAccount(env, user.uid);
+    return json({ ok: true });
   }
 
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);

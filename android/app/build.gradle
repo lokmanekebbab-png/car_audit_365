@@ -45,7 +45,8 @@ android {
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         // Firebase Auth exige Android 6.0 (API 23) minimum.
         minSdkVersion 23
-        targetSdkVersion flutter.targetSdkVersion
+        // Google Play exige Android 16 (API 36) depuis le 31 août 2026.
+        targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }
@@ -70,8 +71,9 @@ android {
 
     buildTypes {
         release {
-            // Clé de publication si key.properties existe (poste du développeur),
-            // sinon clé de test CarAudit365 (compilation GitHub).
+            // Clé de publication si key.properties existe (créé par le
+            // workflow « Build Play Store » à partir des secrets GitHub),
+            // sinon clé de test CarAudit365 (APK de test).
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.caraudit
         }
         debug {

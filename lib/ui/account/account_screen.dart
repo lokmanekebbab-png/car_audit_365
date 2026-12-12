@@ -54,10 +54,12 @@ class AccountScreen extends ConsumerWidget {
 
     Widget tile(IconData? icon, String title,
             {Widget? trailing,
+            Key? key,
             VoidCallback? onTap,
             Color? color,
             String? subtitle}) =>
         ListTile(
+          key: key,
           leading: icon == null
               ? null
               : Icon(icon, color: color ?? context.muted, size: 22),
@@ -189,6 +191,11 @@ class AccountScreen extends ConsumerWidget {
                   MaterialPageRoute(builder: (_) => const LoginScreen()),
                   (_) => false);
             }),
+            if (user != null && ref.read(creditsApiProvider) != null)
+              tile(Icons.delete_forever_outlined, 'Supprimer mon compte',
+                  key: const Key('delete-account'),
+                  color: CaTheme.danger,
+                  onTap: () => deleteAccountFlow(context, ref)),
           ]),
           const SizedBox(height: 10),
           const Center(child: CaLogoTitle(height: 26)),
@@ -524,4 +531,58 @@ class _ProfileCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Suppression définitive du compte (exigée par Google Play) : serveur
+/// (Firestore, photos, compte Google/e-mail) puis données du téléphone.
+Future<void> deleteAccountFlow(BuildContext context, WidgetRef ref) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      icon: const Icon(Icons.warning_amber_rounded,
+          color: CaTheme.danger, size: 40),
+      title: Text(c.tr('Supprimer ton compte ?')),
+      content: Text(c.tr(
+          'Ton compte et toutes ses données seront supprimés définitivement : crédits restants, rapports achetés, factures, carnet d’entretien (véhicules, dépenses, photos, vidéos), contact d’urgence et réglages sauvegardés. Les crédits ne sont pas remboursés. Cette action est irréversible.')),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(c.tr('Annuler'))),
+        FilledButton(
+            key: const Key('delete-account-confirm'),
+            style: FilledButton.styleFrom(backgroundColor: CaTheme.danger),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(c.tr('Supprimer définitivement'))),
+      ],
+    ),
+  );
+  if (yes != true || !context.mounted) return;
+  final api = ref.read(creditsApiProvider);
+  if (api == null) return;
+  showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()));
+  try {
+    await api.deleteAccount().timeout(const Duration(seconds: 60));
+  } catch (_) {
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.tr(
+            'Suppression impossible pour le moment. Vérifie ta connexion et réessaie.'))));
+    return;
+  }
+  await ref.read(accountProvider.notifier).wipeAccountData();
+  await ref.read(emergencyContactProvider.notifier).clear();
+  await const SosNative().configure(null);
+  await ref.read(authServiceProvider).signOut();
+  await GuestMode.set(false);
+  await const FlutterSecureStorage().delete(key: 'token');
+  ref.read(authProvider.notifier).setToken('');
+  if (!context.mounted) return;
+  Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+  ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.tr('Ton compte a été supprimé.'))));
 }

@@ -86,18 +86,11 @@ const privacyPolicy = LegalDoc('Politique de confidentialité', _updated, [
   ),
   (
     '5. Données collectées',
-    "• Données de compte : adresse électronique ou numéro de téléphone, mot de passe (stocké sous forme chiffrée).\n"
-        "• Données de recherche : numéros VIN et immatriculations saisis ou scannés, rapports achetés.\n"
-        "• Photos prises avec la caméra pour lire le VIN : l'analyse se fait sur le téléphone, la photo n'est pas envoyée à nos serveurs.\n"
-        "• Données de paiement : montant, offre choisie, identifiant et statut de la transaction. Les données de carte CIB ou Edahabia sont saisies directement chez Chargily Pay ; CarAudit365 n'y a jamais accès.\n"
-        "• Position GPS : uniquement lorsque vous ouvrez un écran de signalement (vol, accident, véhicule recherché, chute) et après votre autorisation.\n"
-        "• Données de l'accéléromètre : analysées sur le téléphone pour la détection de chute, jamais enregistrées ni transmises.\n"
-        "• Messages envoyés au service client.\n"
-        "• Données techniques : modèle de l'appareil, version d'Android et de l'application, langue, journaux d'erreurs."
+    "• Données de compte : nom ou pseudo, adresse électronique, photo de profil Google le cas échéant et mode de connexion (Google ou e-mail). Le mot de passe est géré par Google Firebase Authentication : CarAudit365 n'y a jamais accès.\n• Données de recherche : numéros VIN et immatriculations saisis ou scannés, rapports achetés.\n• Carnet d'entretien (si vous l'utilisez) : fiche du véhicule (VIN, marque, modèle, motorisation, immatriculation, kilométrage, dates d'échéance du contrôle technique, de l'assurance et de la vignette), interventions, dépenses, factures, photos et vidéos que vous ajoutez, avec leur date, leur kilométrage, leur empreinte numérique et, si vous l'autorisez, leur position GPS. Votre identité et l'immatriculation ne sont jamais publiées.\n• Contributions partagées (si vous le choisissez) : interventions publiées dans l'historique d'un VIN après validation, sans votre nom, et photos de véhicule floutées sur le téléphone (plaque masquée) pour la base des modèles.\n• Carte grise : lorsque vous la scannez, la lecture se fait sur le téléphone. Seuls le VIN, l'immatriculation, l'année de première mise en circulation, la marque et l'énergie sont repris. Le nom, l'adresse et la date de naissance ne sont jamais lus ni enregistrés, et la photo est supprimée.\n• Photos prises avec la caméra pour lire le VIN : l'analyse se fait sur le téléphone, la photo n'est pas envoyée à nos serveurs.\n• Contact d'urgence (si vous l'activez) : nom et numéro de téléphone de la personne que vous désignez, et vos choix (SMS automatique, photos, surveillance application fermée). Si un choc est détecté et que vous ne répondez pas, un SMS contenant votre position GPS et un lien privé vers les photos des caméras avant et arrière est envoyé depuis votre téléphone à ce seul contact.\n• Sauvegarde du compte : vos réglages, rapports achetés, factures et contact d'urgence sont enregistrés sur votre compte pour être retrouvés sur un autre téléphone.\n• Données de paiement : montant, offre choisie, identifiant et statut de la transaction. Les données de carte CIB ou Edahabia sont saisies directement chez Chargily Pay ; CarAudit365 n'y a jamais accès.\n• Position GPS : uniquement pour un signalement, pour l'alerte au contact d'urgence et pour les photos du carnet, après votre autorisation.\n• Données de l'accéléromètre : analysées sur le téléphone pour la détection de choc, jamais enregistrées ni transmises.\n• Messages envoyés au service client.\n• Données techniques : modèle de l'appareil, version d'Android et de l'application, langue, journaux d'erreurs."
   ),
   (
     '6. Finalités',
-    "Vos données servent à :\n• créer et gérer votre compte ;\n• établir et vous fournir les rapports de véhicules ;\n• traiter vos paiements et émettre vos factures ;\n• préparer les signalements que vous décidez d'envoyer aux autorités ou à vos proches ;\n• répondre à vos demandes ;\n• prévenir la fraude et sécuriser le service ;\n• respecter nos obligations légales, comptables et fiscales ;\n• améliorer l'application (statistiques anonymes)."
+    "Vos données servent à :\n• créer et gérer votre compte, et sauvegarder vos données pour les retrouver sur un autre téléphone ;\n• établir et vous fournir les rapports de véhicules ;\n• tenir votre carnet d'entretien et vous rappeler les échéances ;\n• enrichir l'historique des véhicules avec les contributions que vous choisissez de partager ;\n• traiter vos paiements et émettre vos factures ;\n• alerter votre contact d'urgence après un choc, et préparer les signalements que vous décidez d'envoyer aux autorités ou à vos proches ;\n• répondre à vos demandes ;\n• prévenir la fraude et sécuriser le service ;\n• respecter nos obligations légales, comptables et fiscales ;\n• améliorer l'application (statistiques anonymes)."
   ),
   (
     '7. Fondements du traitement',
@@ -105,20 +98,15 @@ const privacyPolicy = LegalDoc('Politique de confidentialité', _updated, [
   ),
   (
     '8. Destinataires des données',
-    "• Le personnel habilité de CarAudit365, dans la limite de ses fonctions.\n"
-        "• Chargily Pay, pour le traitement des paiements.\n"
-        "• Les fournisseurs de données sur les véhicules (bases internationales de décodage VIN, de kilométrage, de vol et de rappels) : seul le numéro VIN leur est transmis, jamais votre identité.\n"
-        "• Nos prestataires techniques (hébergement, maintenance), tenus à la confidentialité.\n"
-        "• Les autorités administratives et judiciaires, sur réquisition légale.\n"
-        "Un signalement (SMS ou partage) n'est envoyé qu'aux destinataires que vous choisissez vous-même. CarAudit365 ne transmet aucune donnée à la Police ou à la Gendarmerie sans votre action."
+    "• Le personnel habilité de CarAudit365, dans la limite de ses fonctions.\n• Google (Firebase Authentication et Cloud Firestore) : connexion et hébergement de votre compte, de votre carnet et de vos sauvegardes.\n• Cloudflare : serveur de l'application et stockage des photos et vidéos du carnet et des alertes.\n• Chargily Pay, pour le traitement des paiements.\n• Les fournisseurs de données sur les véhicules (bases internationales de décodage VIN, de kilométrage, de vol et de rappels) : seul le numéro VIN leur est transmis, jamais votre identité.\n• Votre contact d'urgence, uniquement lors d'une alerte : SMS avec votre position et lien privé vers les photos.\n• Les autorités administratives et judiciaires, sur réquisition légale.\nUn signalement (SMS ou partage) n'est envoyé qu'aux destinataires que vous choisissez vous-même. CarAudit365 ne transmet aucune donnée à la Police ou à la Gendarmerie sans votre action. Nous ne vendons pas vos données et ne les utilisons pas pour de la publicité."
   ),
   (
     "9. Transferts hors d'Algérie",
-    "Certains fournisseurs de données sur les véhicules sont situés à l'étranger. Le numéro VIN, qui ne permet pas à lui seul de vous identifier, peut donc leur être transmis. Aucun transfert de vos données d'identité n'est effectué hors d'Algérie sans les garanties et autorisations prévues par la loi n° 18-07."
+    "Votre compte, votre carnet et vos sauvegardes sont hébergés par Google Firebase dans l'Union européenne (Belgique). Le serveur de l'application et les photos et vidéos sont hébergés par Cloudflare. Certains fournisseurs de données sur les véhicules sont situés à l'étranger ; seul le numéro VIN, qui ne permet pas à lui seul de vous identifier, leur est transmis. Ces transferts sont effectués dans le respect des conditions prévues par la loi n° 18-07, avec des prestataires tenus à la confidentialité et à la sécurité des données."
   ),
   (
     '10. Durées de conservation',
-    "• Compte : pendant toute la durée d'utilisation, puis supprimé dans un délai de 3 ans après la dernière activité.\n• Rapports achetés : enregistrés sur votre téléphone tant que vous ne désinstallez pas l'application.\n• Factures et données comptables : 10 ans, conformément à la loi.\n• Messages au service client : 3 ans.\n• Position GPS : non conservée par CarAudit365, elle reste dans le message que vous envoyez.\n• Données de lutte contre la fraude : 5 ans maximum."
+    "• Compte et sauvegarde (réglages, rapports achetés, factures, contact d'urgence) : jusqu'à la suppression du compte, ou 3 ans après la dernière activité.\n• Carnet d'entretien, photos et vidéos : jusqu'à ce que vous les supprimiez ou que vous supprimiez votre compte.\n• Photos d'une alerte de choc : 7 jours, puis supprimées automatiquement (ou dès que vous indiquez que tout va bien).\n• Contributions validées dans l'historique d'un VIN et photos floutées de la base des modèles : conservées sans lien avec votre identité.\n• Factures et données comptables : 10 ans, conformément à la loi.\n• Messages au service client : 3 ans.\n• Données de lutte contre la fraude : 5 ans maximum."
   ),
   (
     '11. Sécurité',
@@ -134,7 +122,7 @@ const privacyPolicy = LegalDoc('Politique de confidentialité', _updated, [
   ),
   (
     '14. Vos droits',
-    "Conformément à la loi n° 18-07, vous disposez d'un droit d'information, d'accès, de rectification, d'opposition et de suppression de vos données. Vous pouvez exercer ces droits en écrivant à ${CompanyInfo.dpo}, en précisant votre demande et en joignant tout élément permettant de vous identifier. Nous répondons dans les délais légaux.\nVous pouvez également saisir l'Autorité nationale de protection des données à caractère personnel (ANPDP)."
+    "Conformément à la loi n° 18-07, vous disposez d'un droit d'information, d'accès, de rectification, d'opposition et de suppression de vos données. Vous pouvez exercer ces droits en écrivant à dpo@caraudit365.com, en précisant votre demande et en joignant tout élément permettant de vous identifier. Nous répondons dans les délais légaux.\nVous pouvez supprimer votre compte et ses données à tout moment dans l'application (Compte > Supprimer mon compte) ou en suivant les indications de la page https://caraudit365-api.lokmanekebbab.workers.dev/account/delete.\nVous pouvez également saisir l'Autorité nationale de protection des données à caractère personnel (ANPDP)."
   ),
   (
     '15. Modifications',
