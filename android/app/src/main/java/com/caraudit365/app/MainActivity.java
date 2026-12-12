@@ -1,4 +1,4 @@
-package com.nextitstep.caraudit;
+package com.caraudit365.app;
 
 import android.Manifest;
 import android.content.ActivityNotFoundException;
