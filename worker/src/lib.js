@@ -203,6 +203,55 @@ export async function sha256Hex(buf) {
   return toHex(await crypto.subtle.digest('SHA-256', buf));
 }
 
+// ------------------------------------------- Connexion par SMS (numéro)
+
+/** Numéro mobile algérien → E.164 (« +2135XXXXXXXX »), sinon null.
+ *  Accepte 05/06/07…, 2135…, +2135…, 002135…, espaces et tirets.
+ *  Seule l'Algérie est acceptée : pas de SMS facturés vers l'étranger. */
+export function normalizeDzMobile(input) {
+  let d = String(input || '').replace(/[\s.\-()]/g, '');
+  if (d.startsWith('+')) d = d.slice(1);
+  else if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('213')) d = d.slice(3);
+  if (d.startsWith('0')) d = d.slice(1);
+  return /^[567]\d{8}$/.test(d) ? `+213${d}` : null;
+}
+
+export const OTP_TTL_MS = 5 * 60 * 1000;
+export const OTP_MAX_TRIES = 5;
+export const OTP_RESEND_MS = 60 * 1000;
+export const OTP_PER_HOUR = 5;
+
+/** Code à 6 chiffres, tiré au hasard de façon sûre. */
+export function newOtp() {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
+  return String(n).padStart(6, '0');
+}
+
+/** Identifiant Firebase stable pour un numéro (le numéro n'y figure pas). */
+export async function phoneUid(phone) {
+  return `ph_${(await sha256Hex(enc.encode(`caraudit365:${phone}`))).slice(0, 26)}`;
+}
+
+/** Jeton personnalisé Firebase (signInWithCustomToken), signé par le compte
+ *  de service : fonctionne sur le plan gratuit Spark. */
+export async function signCustomToken(sa, uid, claims = {}, now = Math.floor(Date.now() / 1000)) {
+  const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const body = b64url(JSON.stringify({
+    iss: sa.client_email,
+    sub: sa.client_email,
+    aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+    iat: now,
+    exp: now + 3600,
+    uid,
+    claims,
+  }));
+  const key = await crypto.subtle.importKey(
+    'pkcs8', pemToDer(sa.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(`${header}.${body}`));
+  return `${header}.${body}.${b64url(sig)}`;
+}
+
 // ------------------------------------------------------- Alerte SOS
 // Après un choc sans réponse : photos avant/arrière + position, visibles par
 // le contact d'urgence via un lien privé, supprimées après 7 jours (loi 18-07).

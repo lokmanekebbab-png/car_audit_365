@@ -24,7 +24,9 @@ import {
   MEDIA_LIMITS, MEDIA_TYPES, buildMediaKey, mediaKind, parseMediaKey, sha256Hex, validEntryId,
   buildCatalogKey, parseCatalogKey, validSlug,
   SOS_TTL_MS, SOS_PHOTO_MAX, SOS_PER_HOUR, newSosId, newSosKey, validSosId, isJpeg, sosPage,
-  OFFERS, GARAGE_PRICE, extendGarageExpiry, chargilyBase, fieldsToObj, normalizeVin, objToFields,
+  OFFERS, GARAGE_PRICE, extendGarageExpiry, chargilyBase,
+  normalizeDzMobile, newOtp, phoneUid, signCustomToken, OTP_TTL_MS, OTP_MAX_TRIES, OTP_RESEND_MS,
+  OTP_PER_HOUR, sha256Hex as _sha256Hex, enc as _enc, fieldsToObj, normalizeVin, objToFields,
   signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
 } from './lib.js';
 
@@ -472,6 +474,91 @@ async function sosPublic(req, env, p) {
   return new Response(o.body, { headers: { 'content-type': 'image/jpeg', ...privateHeaders } });
 }
 
+// ------------------------------------------- Connexion par SMS (numéro)
+// Secrets Cloudflare : TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, et TWILIO_FROM
+// (numéro Twilio ou nom d'expéditeur, ex. « CarAudit »).
+
+const otpHash = async (phone, code, salt) =>
+  _sha256Hex(_enc.encode(`${salt}:${phone}:${code}`));
+
+async function sendSms(env, to, body) {
+  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM) {
+    throw new HttpError(503, 'sms_not_configured');
+  }
+  const r = await fetch(
+    `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(env.TWILIO_ACCOUNT_SID)}/Messages.json`, {
+      method: 'POST',
+      headers: {
+        authorization: `Basic ${btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`)}`,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ To: to, From: env.TWILIO_FROM, Body: body }).toString(),
+    });
+  if (!r.ok) throw new HttpError(502, `sms_${r.status}`);
+}
+
+async function phoneStart(req, env, body) {
+  const phone = normalizeDzMobile(body.phone);
+  if (!phone) throw new HttpError(400, 'bad_phone');
+  const id = (await _sha256Hex(_enc.encode(phone))).slice(0, 40);
+  const ipId = (await _sha256Hex(_enc.encode(`ip:${req.headers.get('cf-connecting-ip') || '?'}`))).slice(0, 40);
+  const now = Date.now();
+  const code = newOtp();
+  const salt = crypto.randomUUID();
+  const hash = await otpHash(phone, code, salt);
+  const res = await txn(env, async (get, root) => {
+    const cur = (await get(`otp/${id}`)) || {};
+    const ip = (await get(`otpIp/${ipId}`)) || {};
+    if (cur.sentAt && now - Number(cur.sentAt) < OTP_RESEND_MS) return { writes: [], result: 'wait' };
+    const fresh = (x) => x.hourStart && now - Number(x.hourStart) < 3600000;
+    const n = fresh(cur) ? Number(cur.hourCount || 0) : 0;
+    const ni = fresh(ip) ? Number(ip.hourCount || 0) : 0;
+    if (n >= OTP_PER_HOUR || ni >= OTP_PER_HOUR * 4) return { writes: [], result: 'limit' };
+    return {
+      writes: [
+        upsert(root, `otp/${id}`, {
+          hash, salt, sentAt: now, expiresAt: now + OTP_TTL_MS, tries: 0,
+          hourStart: fresh(cur) ? Number(cur.hourStart) : now, hourCount: n + 1,
+        }),
+        upsert(root, `otpIp/${ipId}`, { hourStart: fresh(ip) ? Number(ip.hourStart) : now, hourCount: ni + 1 }),
+      ],
+      result: 'ok',
+    };
+  });
+  if (res === 'wait') throw new HttpError(429, 'wait');
+  if (res === 'limit') throw new HttpError(429, 'too_many');
+  await sendSms(env, phone, `CarAudit365 : ton code de connexion est ${code}. Il expire dans 5 minutes. Ne le donne à personne.`);
+  return json({ ok: true, phone, resendIn: OTP_RESEND_MS / 1000 });
+}
+
+async function phoneVerify(env, body) {
+  const phone = normalizeDzMobile(body.phone);
+  const code = String(body.code || '').replace(/\D/g, '');
+  if (!phone || code.length !== 6) throw new HttpError(400, 'bad_code');
+  const id = (await _sha256Hex(_enc.encode(phone))).slice(0, 40);
+  const now = Date.now();
+  const ok = await txn(env, async (get, root) => {
+    const cur = await get(`otp/${id}`);
+    if (!cur || !cur.hash || now > Number(cur.expiresAt) || Number(cur.tries) >= OTP_MAX_TRIES) {
+      return { writes: [], result: 'expired' };
+    }
+    const good = (await otpHash(phone, code, cur.salt)) === cur.hash;
+    return {
+      // Bon code : il ne resservira pas. Mauvais : un essai de moins.
+      writes: [upsert(root, `otp/${id}`, good
+        ? { hash: '', expiresAt: 0, tries: Number(cur.tries) }
+        : { tries: Number(cur.tries || 0) + 1 })],
+      result: good ? 'ok' : 'bad',
+    };
+  });
+  if (ok === 'expired') throw new HttpError(410, 'expired');
+  if (ok === 'bad') throw new HttpError(401, 'bad_code');
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+  const uid = await phoneUid(phone);
+  const token = await signCustomToken(sa, uid, { phone });
+  return json({ token, uid });
+}
+
 async function route(req, env) {
   const url = new URL(req.url);
   const p = url.pathname;
@@ -503,6 +590,11 @@ async function route(req, env) {
     const keyed = await sosKeyUser(req, env);
     if (req.method === 'POST' && p === '/sos') return sosCreate(req, env, keyed, url);
     if (req.method === 'DELETE') return sosDeleteRoute(env, keyed, p);
+  }
+
+  if (req.method === 'POST' && (p === '/phone/start' || p === '/phone/verify')) {
+    const b = await req.json().catch(() => ({}));
+    return p === '/phone/start' ? phoneStart(req, env, b) : phoneVerify(env, b);
   }
 
   const user = await requireUser(req, env);
