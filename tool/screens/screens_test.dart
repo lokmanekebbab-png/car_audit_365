@@ -31,6 +31,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
+import 'package:caraudit/ui/splash_screen.dart';
 import 'package:caraudit/ui/maintenance/add_maintenance_screen.dart';
 import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,6 +53,10 @@ Future<void> _loadFonts() async {
     await l.load();
   }
 
+  await fam('ReadexPro', [
+    for (final w in ['Light', 'Regular', 'Medium', 'SemiBold', 'Bold'])
+      'assets/fonts/ReadexPro-$w.ttf'
+  ]);
   await fam('Roboto',
       ['assets/fonts/Roboto-Regular.ttf', 'assets/fonts/Roboto-Bold.ttf']);
   final mi = '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}'
@@ -274,6 +279,18 @@ void main() {
   testWidgets('40 assurance bas', (t) => shot(t, '40_assurance_auto_suite', const InsuranceScreen(), scroll: 900));
   testWidgets('41 carnet arabe', (t) => shot(t, '41_carnet_arabe', const MaintenanceScreen(), user: luka, lang: AppLang.ar));
   testWidgets('42 carnet invite', (t) => shot(t, '42_carnet_sans_compte', const MaintenanceScreen()));
+  Future<void> splash(WidgetTester t, String name, double at) async {
+    SplashScreen.debugFreezeAt = at;
+    await shot(t, name, const SplashScreen(), mode: ThemeMode.dark);
+    SplashScreen.debugFreezeAt = null;
+  }
+  testWidgets('43 demarrage a', (t) => splash(t, '43_demarrage_0s3', .3));
+  testWidgets('44 demarrage b', (t) => splash(t, '44_demarrage_1s4', 1.4));
+  testWidgets('45 demarrage c', (t) => splash(t, '45_demarrage_fin', 2.9));
+  testWidgets('46 accueil sombre', (t) => shot(t, '46_accueil_sombre', const MainScreen(), mode: ThemeMode.dark, user: luka, account: withReports));
+  testWidgets('47 rapport sombre', (t) => shot(t, '47_rapport_sombre', ReportScreen(report: sampleReport()), mode: ThemeMode.dark));
+  testWidgets('48 connexion nuit', (t) => shot(t, '48_connexion_nuit', const LoginScreen(), mode: ThemeMode.dark));
+  testWidgets('49 accueil arabe sombre', (t) => shot(t, '49_accueil_arabe_sombre', const MainScreen(), mode: ThemeMode.dark, lang: AppLang.ar, user: luka));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }

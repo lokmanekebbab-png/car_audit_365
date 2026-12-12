@@ -96,7 +96,7 @@ class _Painter extends CustomPainter {
     final tp = TextPainter(
         text: TextSpan(
             text: s,
-            style: TextStyle(fontFamily: 'Roboto', color: text, fontSize: 11)),
+            style: TextStyle(fontFamily: 'ReadexPro', color: text, fontSize: 11)),
         textDirection: TextDirection.ltr)
       ..layout();
     tp.paint(c, o);

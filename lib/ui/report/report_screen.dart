@@ -225,7 +225,8 @@ class _ReportScreenState extends State<ReportScreen> {
                   child: const Icon(Icons.directions_car, size: 72))
               : SmartImage(r.photos.first),
         ),
-        Padding(
+        SaharaPanel(
+          borderRadius: BorderRadius.zero,
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -237,11 +238,11 @@ class _ReportScreenState extends State<ReportScreen> {
                     children: [
                       Text(r.title,
                           style: const TextStyle(
-                              fontSize: 21, fontWeight: FontWeight.w700)),
+                              color: CaTheme.sand, fontSize: 21, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
                       Text(r.isSample ? r.maskedVin : r.vin,
-                          style: TextStyle(
-                              color: context.muted, letterSpacing: .8)),
+                          style: const TextStyle(
+                              color: Color(0xFF9AA3B8), letterSpacing: .8)),
                     ]),
               ),
             ]),
@@ -258,19 +259,19 @@ class _ReportScreenState extends State<ReportScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                     decoration: BoxDecoration(
-                        color: context.surfaceAlt,
-                        borderRadius: BorderRadius.circular(6)),
+                        color: CaTheme.nightAlt,
+                        borderRadius: BorderRadius.circular(10)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(i, size: 15),
+                      Icon(i, size: 15, color: CaTheme.yellow),
                       const SizedBox(width: 5),
-                      Text(v, style: const TextStyle(fontSize: 13)),
+                      Text(v, style: const TextStyle(fontSize: 13, color: CaTheme.sand)),
                     ]),
                   ),
             ]),
             const SizedBox(height: 12),
             Text(
                 context.tr('Généré le {d}', {'d': formatDateTime(r.generatedAt)}),
-                style: TextStyle(color: context.muted)),
+                style: const TextStyle(color: Color(0xFF9AA3B8))),
             const SizedBox(height: 14),
             Row(children: [
               Expanded(
@@ -284,7 +285,10 @@ class _ReportScreenState extends State<ReportScreen> {
               SizedBox(
                 width: 56,
                 child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                  style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: CaTheme.sand,
+                      side: const BorderSide(color: Color(0xFF5A6890), width: 1.5)),
                   onPressed: _pdfBusy ? null : () => _pdf(share: true),
                   child: const Icon(Icons.share_outlined),
                 ),

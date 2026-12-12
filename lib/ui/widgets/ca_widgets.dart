@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:flutter/material.dart';
@@ -280,4 +282,77 @@ class BrandLogo extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Motif d'étoile à 8 branches (khatam), discret, propre à l'identité
+/// « Nuit du Sahara ».
+class KhatamPattern extends StatelessWidget {
+  final Color? color;
+  final double cell;
+  final double opacity;
+  const KhatamPattern({super.key, this.color, this.cell = 56, this.opacity = .14});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: _KhatamPainter((color ?? CaTheme.yellow).withOpacity(opacity), cell),
+        ),
+      );
+}
+
+class _KhatamPainter extends CustomPainter {
+  final Color color;
+  final double cell;
+  _KhatamPainter(this.color, this.cell);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final half = cell * 24 / 56 / 2;
+    final dot = cell * 4 / 56;
+    for (var y = 0.0; y < size.height + cell; y += cell) {
+      for (var x = 0.0; x < size.width + cell; x += cell) {
+        final c = Offset(x + cell / 2, y + cell / 2);
+        final r = Rect.fromCenter(center: c, width: half * 2, height: half * 2);
+        canvas.drawRect(r, p);
+        canvas.save();
+        canvas.translate(c.dx, c.dy);
+        canvas.rotate(math.pi / 4);
+        canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: half * 2, height: half * 2), p);
+        canvas.restore();
+        canvas.drawCircle(c, dot, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_KhatamPainter old) => old.color != color || old.cell != cell;
+}
+
+/// Bandeau bleu nuit avec motif khatam (accueil, rapport, connexion).
+class SaharaPanel extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final BorderRadius? borderRadius;
+  const SaharaPanel(
+      {super.key,
+      required this.child,
+      this.padding = const EdgeInsets.all(18),
+      this.borderRadius});
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: borderRadius ?? BorderRadius.circular(28),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(gradient: CaTheme.heroGradient),
+          child: Stack(children: [
+            const Positioned.fill(child: KhatamPattern(opacity: .12)),
+            Padding(padding: padding, child: child),
+          ]),
+        ),
+      );
 }

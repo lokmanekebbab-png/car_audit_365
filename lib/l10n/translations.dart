@@ -642,4 +642,27 @@ const Map<String, Tr> kTranslations = {
       Tr("تسعير عبر الإنترنت، دفع في الوكالة", "Online quote, pay at branch", "在线报价，网点付款"),
   "Souscription en agence":
       Tr("الاكتتاب في الوكالة", "Sign up at a branch", "网点投保"),
+  // Identité « Nuit du Sahara »
+  "Saha 👋":
+      Tr("صحّة 👋", "Hello 👋", "你好 👋"),
+  "Saha, {name} 👋":
+      Tr("صحّة، {name} 👋", "Hello, {name} 👋", "你好，{name} 👋"),
+  "Numéro VIN":
+      Tr("رقم الهيكل (VIN)", "VIN number", "VIN码"),
+  "Immatriculation":
+      Tr("رقم الترقيم", "Registration plate", "车牌号"),
+  "Vérifier":
+      Tr("تحقّق", "Check", "查询"),
+  "Scanner":
+      Tr("مسح", "Scan", "扫描"),
+  "SOS":
+      Tr("نجدة", "SOS", "求助"),
+  "Dernier rapport":
+      Tr("آخر تقرير", "Latest report", "最近报告"),
+  "Son au démarrage":
+      Tr("صوت عند التشغيل", "Startup sound", "启动音效"),
+  "Joue la signature sonore CarAudit365 à l'ouverture (jamais en mode silencieux).":
+      Tr("يشغّل الشعار الصوتي لـ CarAudit365 عند الفتح (أبدًا في الوضع الصامت).", "Plays the CarAudit365 sound signature at launch (never in silent mode).", "启动时播放CarAudit365声音标识（静音模式下不播放）。"),
+  "Vérifie avant d'acheter":
+      Tr("تحقّق قبل ما تشري", "Check before you buy", "买车之前先查询"),
 };

@@ -3,34 +3,50 @@ import 'package:flutter/services.dart';
 
 import 'colors.dart';
 
-/// Thèmes clair et sombre de CarAudit365 (jaune du logo + noir).
+/// Identité « Nuit du Sahara » : bleu nuit profond, jaune du logo,
+/// sable clair, motif d'étoile à 8 branches (khatam) et typographie
+/// Readex Pro (arabe + latin).
 class CaTheme {
   CaTheme._();
 
   static const Color yellow = kYellowColor;
-  static const Color ink = Color(0xFF111111);
-  static const Color warning = Color(0xFFF5B400);
-  static const Color success = Color(0xFF16A34A);
-  static const Color danger = kRedColor;
+  static const Color gold = Color(0xFFE8B04B);
+  static const Color night = Color(0xFF0E1525);
+  static const Color nightCard = Color(0xFF18213A);
+  static const Color nightAlt = Color(0xFF222D4B);
+  static const Color dusk = Color(0xFF1B2A52);
+  static const Color sand = Color(0xFFF4F1EA);
+  static const Color ink = night;
+  static const Color warning = Color(0xFFF5A524);
+  static const Color success = Color(0xFF1FA971);
+  static const Color danger = Color(0xFFE5484D);
+
+  static const double radius = 20;
+
+  /// Dégradé des bandeaux (accueil, rapport, connexion).
+  static const LinearGradient heroGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [dusk, night]);
 
   static ThemeData light() => _build(
         brightness: Brightness.light,
-        scaffold: const Color(0xFFF3F4F6),
+        scaffold: sand,
         surface: Colors.white,
-        surfaceAlt: const Color(0xFFF7F8FA),
-        onSurface: ink,
-        muted: const Color(0xFF6B7280),
-        outline: const Color(0xFFE2E4EA),
+        surfaceAlt: const Color(0xFFECE6D8),
+        onSurface: night,
+        muted: const Color(0xFF5E6A82),
+        outline: const Color(0xFFE3DCCB),
       );
 
   static ThemeData dark() => _build(
         brightness: Brightness.dark,
-        scaffold: const Color(0xFF0F1014),
-        surface: const Color(0xFF1A1C23),
-        surfaceAlt: const Color(0xFF23262F),
-        onSurface: const Color(0xFFF2F3F5),
-        muted: const Color(0xFF9CA3AF),
-        outline: const Color(0xFF30333D),
+        scaffold: night,
+        surface: nightCard,
+        surfaceAlt: nightAlt,
+        onSurface: sand,
+        muted: const Color(0xFF9AA3B8),
+        outline: const Color(0xFF2A3557),
       );
 
   static ThemeData _build({
@@ -62,7 +78,7 @@ class CaTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      fontFamily: 'Roboto',
+      fontFamily: 'ReadexPro',
       scaffoldBackgroundColor: scaffold,
       canvasColor: surface,
       dividerColor: outline,
@@ -73,7 +89,7 @@ class CaTheme {
         elevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
-            fontFamily: 'Roboto',
+            fontFamily: 'ReadexPro',
             color: onSurface,
             fontSize: 19,
             fontWeight: FontWeight.w600),
@@ -87,8 +103,10 @@ class CaTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: outline)),
+            borderRadius: BorderRadius.circular(radius),
+            side: brightness == Brightness.dark
+                ? BorderSide.none
+                : BorderSide(color: outline)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
           backgroundColor: surface, surfaceTintColor: Colors.transparent),
@@ -97,9 +115,11 @@ class CaTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: yellow.withOpacity(.35),
+        indicatorColor: yellow,
+        iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(
+            color: st.contains(WidgetState.selected) ? night : muted)),
         labelTextStyle: WidgetStatePropertyAll(TextStyle(
-            fontFamily: 'Roboto',
+            fontFamily: 'ReadexPro',
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: onSurface)),
@@ -111,13 +131,13 @@ class CaTheme {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide(color: outline)),
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide(color: muted.withOpacity(.5))),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(color: yellow, width: 2)),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -126,26 +146,26 @@ class CaTheme {
           foregroundColor: ink,
           elevation: 0,
           minimumSize: const Size.fromHeight(52),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           textStyle: const TextStyle(
-              fontFamily: 'Roboto', fontSize: 16, fontWeight: FontWeight.w600),
+              fontFamily: 'ReadexPro', fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: onSurface,
           minimumSize: const Size.fromHeight(52),
-          side: BorderSide(color: onSurface.withOpacity(.8)),
-          shape: const StadiumBorder(),
+          side: BorderSide(color: onSurface.withOpacity(.35), width: 1.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           textStyle: const TextStyle(
-              fontFamily: 'Roboto', fontSize: 16, fontWeight: FontWeight.w600),
+              fontFamily: 'ReadexPro', fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: brightness == Brightness.dark ? yellow : ink,
           textStyle: const TextStyle(
-              fontFamily: 'Roboto',
+              fontFamily: 'ReadexPro',
               fontWeight: FontWeight.w600,
               decoration: TextDecoration.underline),
         ),

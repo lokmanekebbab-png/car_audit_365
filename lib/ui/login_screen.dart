@@ -6,6 +6,7 @@ import 'package:caraudit/ui/account/legal_texts.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Connexion : compte Google (Firebase) ou sans compte.
@@ -32,8 +33,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!mounted || e.reason == AuthFailure.cancelled) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(context.tr(switch (e.reason) {
-        AuthFailure.network =>
-          'Pas de connexion Internet. Réessaie.',
+        AuthFailure.network => 'Pas de connexion Internet. Réessaie.',
         AuthFailure.notConfigured =>
           'La connexion Google n\'est pas encore activée sur cette version.',
         _ => 'Connexion Google impossible. Réessaie plus tard.',
@@ -57,7 +57,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         fontWeight: FontWeight.w600,
         decoration: TextDecoration.underline);
     return Scaffold(
-      body: SafeArea(
+        body: Stack(children: [
+      const Positioned.fill(child: KhatamPattern(opacity: .07)),
+      SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
           child: Column(
@@ -66,14 +68,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const Spacer(flex: 2),
               Center(
                 child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24)),
-                  child: Image.asset('assets/images/logo_caraudit365.png',
-                      height: 120),
+                  width: 150,
+                  height: 150,
+                  decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                          colors: [Color(0x55FFD21F), Color(0x00FFD21F)])),
+                  alignment: Alignment.center,
+                  child:
+                      Image.asset('assets/images/logo_emblem.png', height: 104),
                 ),
               ),
+              const SizedBox(height: 10),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text.rich(
+                  TextSpan(children: [
+                    const TextSpan(
+                        text: 'CAR',
+                        style: TextStyle(
+                            color: CaTheme.yellow,
+                            fontWeight: FontWeight.w700)),
+                    TextSpan(
+                        text: 'AUDIT365',
+                        style: TextStyle(
+                            color: context.cs.onSurface,
+                            fontWeight: FontWeight.w300)),
+                  ]),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 30, letterSpacing: 4),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text('تحقّق قبل ما تشري',
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(fontSize: 18)),
               const SizedBox(height: 28),
               Text(context.tr('Bienvenue sur CarAudit365'),
                   textAlign: TextAlign.center,
@@ -123,11 +153,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     style: TextStyle(color: context.muted, fontSize: 12.5),
                     children: [
                       TextSpan(
-                          text: context.tr(
-                              'En continuant, tu acceptes les ')),
+                          text: context.tr('En continuant, tu acceptes les ')),
                       TextSpan(
-                          text: context
-                              .tr("Conditions générales d'utilisation"),
+                          text:
+                              context.tr("Conditions générales d'utilisation"),
                           style: link,
                           recognizer: TapGestureRecognizer()
                             ..onTap = () => legal(LegalDocKind.terms)),
@@ -145,7 +174,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ),
       ),
-    );
+    ]));
   }
 }
 
@@ -173,8 +202,10 @@ class _GPainter extends CustomPainter {
     canvas.drawArc(r, -140 * deg, -90 * deg, false, p(0xFFFBBC05)); // jaune
     canvas.drawArc(r, 130 * deg, -85 * deg, false, p(0xFF34A853)); // vert
     canvas.drawArc(r, 45 * deg, -45 * deg, false, p(0xFF4285F4)); // bleu
-    canvas.drawLine(Offset(s.width / 2, s.height / 2),
-        Offset(s.width - w / 2, s.height / 2), p(0xFF4285F4)..strokeCap = StrokeCap.butt);
+    canvas.drawLine(
+        Offset(s.width / 2, s.height / 2),
+        Offset(s.width - w / 2, s.height / 2),
+        p(0xFF4285F4)..strokeCap = StrokeCap.butt);
   }
 
   @override

@@ -12,6 +12,9 @@ import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -81,6 +84,10 @@ public class MainActivity extends FlutterActivity {
                         case "whatsapp":
                             result.success(whatsapp((String) call.argument("text"),
                                     call.argument("files")));
+                            break;
+                        case "jingle":
+                            playJingle();
+                            result.success(null);
                             break;
                         case "openUrl": {
                             String u = call.argument("url");
@@ -316,5 +323,27 @@ public class MainActivity extends FlutterActivity {
         Map<String, Object> m = new HashMap<>();
         m.put("error", code);
         return m;
+    }
+
+    /** Signature sonore : jamais en mode silencieux ou vibreur. */
+    private void playJingle() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;
+            MediaPlayer mp = new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build());
+            android.content.res.AssetFileDescriptor fd =
+                    getResources().openRawResourceFd(R.raw.caraudit_jingle);
+            mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
+            fd.close();
+            mp.setOnCompletionListener(MediaPlayer::release);
+            mp.prepare();
+            mp.start();
+        } catch (Exception ignored) {
+            // Le son est un plus : aucune erreur ne doit bloquer le démarrage.
+        }
     }
 }

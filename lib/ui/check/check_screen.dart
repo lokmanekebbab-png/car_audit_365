@@ -15,6 +15,9 @@ import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:caraudit/auth/auth_service.dart';
+import 'package:caraudit/ui/insurance/insurance_screen.dart';
+import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
 
 /// Onglet « Vérifie une auto » : saisie du VIN (ou de l'immatriculation).
 class CheckScreen extends ConsumerStatefulWidget {
@@ -140,95 +143,120 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(accountProvider);
+    final user = ref.watch(authUserProvider).valueOrNull ??
+        ref.watch(authServiceProvider).currentUser;
+    final first = (user?.name ?? '').trim().split(' ').first;
+    const onNight = CaTheme.sand;
+    final last = account.reports.isEmpty ? null : account.reports.last;
+    void push(Widget w) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
+    final fieldDeco = InputDecoration(
+      filled: true,
+      fillColor: CaTheme.night,
+      hintText: context.tr(_usePlate ? "Entrer l'immatriculation" : 'Entrer le VIN ici'),
+      hintStyle: const TextStyle(color: Color(0xFF7D879E), letterSpacing: 0),
+      errorText: _error,
+      errorMaxLines: 3,
+      errorStyle: const TextStyle(color: Color(0xFFFF9B8F)),
+      enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF2E3B63))),
+      focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: CaTheme.yellow, width: 2)),
+      suffixIcon: IconButton(
+          onPressed: _vinHelp,
+          icon: const Icon(Icons.help_outline, color: Color(0xFF9AA3B8))),
+    );
+
     return Scaffold(
       appBar: AppBar(title: const CaLogoTitle(), actions: [
         IconButton(
           key: const Key('sos-button'),
           tooltip: context.tr('Signaler un incident'),
           icon: const Icon(Icons.sos, color: CaTheme.danger),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const IncidentScreen())),
+          onPressed: () => push(const IncidentScreen()),
         ),
       ]),
       body: ListView(
-        padding: EdgeInsets.zero,
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
         children: [
-          Container(
-            color: context.cs.surface,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Row(children: [
-              CreditsChip(credits: account.credits),
-              const Spacer(),
-              PillButton(
-                label: context.tr('Acheter des rapports'),
-                onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const OffersScreen())),
-              ),
-            ]),
-          ),
-          _Hero(),
-          Container(
-            color: context.cs.surface,
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            child: Column(children: [
-              Text(context.tr("Vérifie l'historique d'une voiture"),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(
-                  context.tr(
-                      'Nos rapports rassemblent les données de plusieurs bases internationales : kilométrage, dommages, vol, rappels et caractéristiques.'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: context.muted, height: 1.4)),
-              TextButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => ReportScreen(report: sampleReport()))),
-                child: Text(context.tr('Voir un exemple de rapport')),
-              ),
-              const SizedBox(height: 6),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor: CaTheme.yellow,
-                  selectedForegroundColor: CaTheme.ink,
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(
+                    first.isEmpty
+                        ? context.tr('Saha 👋')
+                        : context.tr('Saha, {name} 👋', {'name': first}),
+                    style: TextStyle(color: context.muted, fontSize: 13.5)),
+                Text(context.tr('Vérifie une auto'),
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+            CreditsChip(credits: account.credits),
+          ]),
+          const SizedBox(height: 14),
+          SaharaPanel(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                      context.tr(_usePlate ? 'Immatriculation' : 'Numéro VIN'),
+                      style: const TextStyle(
+                          color: onNight, fontWeight: FontWeight.w600, fontSize: 15)),
                 ),
-                segments: [
-                  ButtonSegment(value: false, label: Text(context.tr('VIN'))),
-                  ButtonSegment(value: true, label: Text(context.tr('IMM'))),
-                ],
-                selected: {_usePlate},
-                onSelectionChanged: (s) => setState(() {
-                  _usePlate = s.first;
-                  _error = null;
-                  _vin.clear();
-                }),
-              ),
-              const SizedBox(height: 18),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: onNight,
+                    selectedBackgroundColor: CaTheme.yellow,
+                    selectedForegroundColor: CaTheme.night,
+                    side: const BorderSide(color: Color(0xFF3A4877)),
+                  ),
+                  segments: [
+                    ButtonSegment(value: false, label: Text(context.tr('VIN'))),
+                    ButtonSegment(value: true, label: Text(context.tr('IMM'))),
+                  ],
+                  selected: {_usePlate},
+                  onSelectionChanged: (s) => setState(() {
+                    _usePlate = s.first;
+                    _error = null;
+                    _vin.clear();
+                  }),
+                ),
+              ]),
+              const SizedBox(height: 12),
               if (_usePlate) ...[
                 DropdownButtonFormField<PlateCountry?>(
                   value: _country,
-                  decoration: InputDecoration(
-                      labelText: context.tr("Pays d'immatriculation")),
+                  dropdownColor: CaTheme.nightCard,
+                  style: const TextStyle(color: onNight, fontFamily: 'ReadexPro'),
+                  iconEnabledColor: onNight,
+                  decoration: fieldDeco.copyWith(
+                      hintText: null,
+                      errorText: null,
+                      suffixIcon: null,
+                      labelText: context.tr("Pays d'immatriculation"),
+                      labelStyle: const TextStyle(color: Color(0xFF9AA3B8))),
                   items: [
-                    DropdownMenuItem(
-                        value: null, child: Text(context.tr('Algérie'))),
+                    DropdownMenuItem(value: null, child: Text(context.tr('Algérie'))),
                     for (final c in kPlateCountries)
-                      DropdownMenuItem(
-                          value: c, child: Text(context.tr(c.name))),
+                      DropdownMenuItem(value: c, child: Text(context.tr(c.name))),
                   ],
                   onChanged: (c) => setState(() {
                     _country = c;
                     _error = null;
                   }),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
               ],
               if (_usePlate && _country == null)
                 Callout(
                   level: ReportLevel.unknown,
-                  title: context
-                      .tr("Pas de base publique pour les plaques algériennes"),
+                  title: context.tr("Pas de base publique pour les plaques algériennes"),
                   body: context.tr(
                       'Scanne ou saisis le numéro VIN (carte grise, case E) pour obtenir le rapport. La recherche par plaque fonctionne pour les véhicules immatriculés en France, Espagne, Italie, Portugal, Allemagne, Tunisie, Royaume-Uni et Irlande.'),
                 )
@@ -240,43 +268,113 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                     FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9 /-]')),
                     LengthLimitingTextInputFormatter(_usePlate ? 14 : 17),
                   ],
-                  style: const TextStyle(fontSize: 18, letterSpacing: 1),
+                  style: const TextStyle(
+                      fontSize: 18, letterSpacing: 2, color: onNight, fontWeight: FontWeight.w600),
+                  cursorColor: CaTheme.yellow,
                   onSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    hintText: context.tr(_usePlate
-                        ? "Entrer l'immatriculation"
-                        : 'Entrer le VIN ici'),
-                    errorText: _error,
-                    errorMaxLines: 3,
-                    suffixIcon: IconButton(
-                        onPressed: _vinHelp,
-                        icon: Icon(Icons.help, color: context.muted)),
+                  decoration: fieldDeco,
+                ),
+              const SizedBox(height: 14),
+              Row(children: [
+                if (!(_usePlate && _country == null)) ...[
+                  Expanded(
+                    child: ElevatedButton(
+                      key: const Key('check-submit'),
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2.5))
+                          : Text(context.tr('Vérifier')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: onNight,
+                        side: const BorderSide(color: Color(0xFF5A6890), width: 1.5)),
+                    onPressed: _scan,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: Text(context.tr('Scanner'), overflow: TextOverflow.ellipsis),
                   ),
                 ),
-              const SizedBox(height: 16),
-              if (!(_usePlate && _country == null))
-                ElevatedButton(
-                  onPressed: _busy ? null : _submit,
-                  child: _busy
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5))
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                              Text(context.tr('Vérifie une auto')),
-                              const SizedBox(width: 8),
-                              const Icon(Icons.chevron_right),
-                            ]),
-                ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _scan,
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: Text(context.tr('Scanner le code VIN')),
-              ),
+              ]),
             ]),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            _QuickTile(
+                icon: Icons.menu_book_rounded,
+                color: CaTheme.yellow,
+                label: context.tr('Carnet'),
+                onTap: () => push(const MaintenanceScreen())),
+            const SizedBox(width: 10),
+            _QuickTile(
+                icon: Icons.shield_outlined,
+                color: CaTheme.gold,
+                label: context.tr('Assurance'),
+                onTap: () => push(const InsuranceScreen())),
+            const SizedBox(width: 10),
+            _QuickTile(
+                icon: Icons.sos_rounded,
+                color: CaTheme.danger,
+                label: context.tr('SOS'),
+                onTap: () => push(const IncidentScreen())),
+          ]),
+          const SizedBox(height: 18),
+          if (last != null) ...[
+            Text(context.tr('Dernier rapport'),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                leading: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                      color: context.surfaceAlt, borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.description_outlined, color: CaTheme.yellow),
+                ),
+                title: Text(last.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('VIN ${last.vin}',
+                    style: TextStyle(color: context.muted, fontSize: 12.5)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => push(ReportScreen(report: last)),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr("Vérifie l'historique d'une voiture"),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text(
+                    context.tr(
+                        'Nos rapports rassemblent les données de plusieurs bases internationales : kilométrage, dommages, vol, rappels et caractéristiques.'),
+                    style: TextStyle(color: context.muted, height: 1.4)),
+                Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                  TextButton(
+                    onPressed: () => push(ReportScreen(report: sampleReport())),
+                    child: Text(context.tr('Voir un exemple de rapport')),
+                  ),
+                  PillButton(
+                    label: context.tr('Acheter des rapports'),
+                    onPressed: () => push(const OffersScreen()),
+                  ),
+                ]),
+              ]),
+            ),
           ),
         ],
       ),
@@ -284,48 +382,38 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   }
 }
 
-/// Bandeau illustré : extraits d'un rapport.
-class _Hero extends StatelessWidget {
+class _QuickTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+  const _QuickTile(
+      {required this.icon, required this.color, required this.label, required this.onTap});
+
   @override
-  Widget build(BuildContext context) {
-    Widget line(IconData i, Color c, String t) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(children: [
-            Icon(i, size: 16, color: c),
-            const SizedBox(width: 8),
-            Expanded(
-                child: Text(context.tr(t),
-                    style: const TextStyle(fontSize: 12.5),
-                    overflow: TextOverflow.ellipsis)),
-          ]),
-        );
-    return Container(
-      height: 190,
-      color: CaTheme.yellow.withOpacity(context.isDark ? .12 : .22),
-      padding: const EdgeInsets.fromLTRB(28, 22, 28, 0),
-      child: Stack(children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 26,
-          child: Transform.rotate(
-            angle: -.06,
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(children: [
-                  line(Icons.warning_amber_rounded, CaTheme.warning,
-                      'Ce véhicule pourrait avoir un kilométrage falsifié'),
-                  line(Icons.info_outline, Colors.blue,
-                      'Dernier kilométrage connu : 137 000 km'),
-                  line(Icons.check_circle_outline, CaTheme.success,
-                      'Aucun signalement de vol'),
-                ]),
-              ),
+  Widget build(BuildContext context) => Expanded(
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Column(children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  child: Icon(icon, color: CaTheme.night, size: 22),
+                ),
+                const SizedBox(height: 8),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              ]),
             ),
           ),
         ),
-      ]),
-    );
-  }
+      );
 }
+
