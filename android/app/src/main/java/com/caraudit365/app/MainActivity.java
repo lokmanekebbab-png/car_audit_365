@@ -82,6 +82,12 @@ public class MainActivity extends FlutterActivity {
                             result.success(whatsapp((String) call.argument("text"),
                                     call.argument("files")));
                             break;
+                        case "openUrl": {
+                            String u = call.argument("url");
+                            result.success(u != null && (u.startsWith("https://") || u.startsWith("tel:"))
+                                    && start(new Intent(Intent.ACTION_VIEW, Uri.parse(u))));
+                            break;
+                        }
                         case "location":
                             location(result);
                             break;

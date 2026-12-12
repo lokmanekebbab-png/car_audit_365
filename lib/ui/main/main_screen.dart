@@ -2,6 +2,7 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/ui/account/account_screen.dart';
 import 'package:caraudit/ui/check/check_screen.dart';
 import 'package:caraudit/ui/main/credits_sync.dart';
+import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
 import 'package:caraudit/ui/safety/fall_watcher.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +28,12 @@ class MainScreenState extends State<MainScreen> {
         child: Scaffold(
       body: IndexedStack(
         index: _index,
-        children: const [ReportsScreen(), CheckScreen(), AccountScreen()],
+        children: const [
+          ReportsScreen(),
+          CheckScreen(),
+          MaintenanceScreen(),
+          AccountScreen(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
@@ -41,6 +47,10 @@ class MainScreenState extends State<MainScreen> {
               icon: const Icon(Icons.directions_car_outlined),
               selectedIcon: const Icon(Icons.directions_car),
               label: context.tr('Vérifie une auto')),
+          NavigationDestination(
+              icon: const Icon(Icons.menu_book_outlined),
+              selectedIcon: const Icon(Icons.menu_book),
+              label: context.tr('Carnet')),
           NavigationDestination(
               icon: const Icon(Icons.person_outline),
               selectedIcon: const Icon(Icons.person),

@@ -368,7 +368,7 @@ async function route(req, env) {
       description: `CarAudit365 - ${reports} rapport(s)`,
       metadata: { uid: user.uid, reports: String(reports) },
     });
-    return json({ id: c.id, checkout_url: c.checkout_url, amount });
+    return json({ id: c.id, checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'), amount });
   }
 
   if (req.method === 'POST' && p === '/verify') {

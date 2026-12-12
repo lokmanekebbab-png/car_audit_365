@@ -4,6 +4,7 @@ import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/report_pdf.dart';
 import 'package:caraudit/ui/report/mileage_chart.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
 import 'package:caraudit/ui/safety/wanted_alert.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
@@ -24,6 +25,7 @@ enum _Section {
   damage('Dommage'),
   theft('Vol'),
   recalls('Rappels'),
+  maintenance('Entretien'),
   timeline('Chronologie'),
   specs('Spécifications');
 
@@ -159,6 +161,13 @@ class _ReportScreenState extends State<ReportScreen> {
               _section(_Section.theft, _theft(context)),
               _gap,
               _section(_Section.recalls, _recalls(context)),
+              _gap,
+              _section(
+                  _Section.maintenance,
+                  Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    _title(context, "Carnet d'entretien"),
+                    ReportMaintenanceSection(vin: r.vin),
+                  ])),
               _gap,
               _section(_Section.timeline, _timeline(context)),
               _gap,

@@ -1,17 +1,75 @@
 rules_version = '2';
-// Règles Firestore CarAudit365 (à coller dans Firebase > Firestore > Règles).
-// Chaque utilisateur ne lit et n'écrit que sa propre fiche.
-// Les crédits ne sont PAS modifiables par l'application : ils seront
-// ajoutés côté serveur après vérification du paiement Chargily.
+// Règles Firestore CarAudit365.
+// - users/{uid} : fiche du compte ; les crédits ne sont modifiables que par
+//   le serveur (Cloudflare Worker, compte de service).
+// - vehicles/{vin}/maintenance : carnet (entretien, réparations, sinistres,
+//   vols). Toute nouvelle entrée est « pending » ; seul un administrateur
+//   (document admins/{uid}) peut la passer à « approved » ou « rejected ».
+// - .../files/invoice : justificatif PRIVÉ (auteur + administrateurs).
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
         && !request.resource.data.diff(resource == null ? {} : resource.data)
               .affectedKeys().hasAny(['credits', 'role']);
       allow delete: if false;
     }
+
+    match /vehicles/{vin}/maintenance/{id} {
+      function validEntry(d) {
+        return d.keys().hasOnly(['vin', 'uid', 'type', 'date', 'mileage', 'garage',
+                                 'cost', 'notes', 'hasInvoice', 'status', 'createdAt'])
+          && d.vin == vin && vin.matches('^[A-HJ-NPR-Z0-9]{17}$')
+          && d.type in ['oil', 'brakes', 'tires', 'timing', 'battery', 'service',
+                        'inspection', 'body', 'repair', 'accident', 'theft', 'other']
+          && d.date is timestamp && d.date <= request.time + duration.value(1, 'd')
+          && d.mileage is int && d.mileage >= 0 && d.mileage <= 2000000
+          && (d.garage == null || (d.garage is string && d.garage.size() <= 80))
+          && (d.notes == null || (d.notes is string && d.notes.size() <= 500))
+          && (d.cost == null || (d.cost is int && d.cost >= 0))
+          && d.hasInvoice is bool;
+      }
+
+      allow read: if resource.data.status == 'approved'
+        || (signedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && validEntry(request.resource.data);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['pending', 'approved', 'rejected'];
+      allow delete: if (signedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+
+      match /files/{file} {
+        allow read, delete: if (signedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+        allow create: if signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/vehicles/$(vin)/maintenance/$(id)).data.uid == request.auth.uid
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 900000;
+        allow update: if false;
+      }
+    }
+
+    // « Mes entrées » sur tous les véhicules (requête de groupe).
+    match /{path=**}/maintenance/{id} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

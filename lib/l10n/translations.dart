@@ -509,4 +509,137 @@ const Map<String, Tr> kTranslations = {
       Tr('صورة', 'Photo', '照片'),
   'Vidéo':
       Tr('فيديو', 'Video', '视频'),
+  // Carnet d'entretien & assurance
+  "Carnet":
+      Tr("الدفتر", "Logbook", "保养"),
+  "Carnet d'entretien":
+      Tr("دفتر الصيانة", "Maintenance logbook", "保养记录"),
+  "Entretien":
+      Tr("الصيانة", "Maintenance", "保养"),
+  "Assurance":
+      Tr("التأمين", "Insurance", "保险"),
+  "Assurance auto":
+      Tr("تأمين السيارات", "Car insurance", "车险"),
+  "Vidange":
+      Tr("تغيير الزيت", "Oil change", "更换机油"),
+  "Freins":
+      Tr("الفرامل", "Brakes", "刹车"),
+  "Pneus":
+      Tr("الإطارات", "Tyres", "轮胎"),
+  "Distribution":
+      Tr("حزام التوزيع", "Timing belt", "正时皮带"),
+  "Batterie":
+      Tr("البطارية", "Battery", "电瓶"),
+  "Révision":
+      Tr("المراجعة الدورية", "Service", "定期保养"),
+  "Contrôle technique":
+      Tr("المراقبة التقنية", "Roadworthiness test", "车辆年检"),
+  "Carrosserie":
+      Tr("هيكل السيارة", "Bodywork", "车身"),
+  "Réparation":
+      Tr("إصلاح", "Repair", "维修"),
+  "Sinistre / accident":
+      Tr("حادث / ضرر", "Claim / accident", "理赔 / 事故"),
+  "Vol déclaré":
+      Tr("سرقة مصرح بها", "Reported theft", "已报盗抢"),
+  "Vérifié":
+      Tr("تم التحقق", "Verified", "已核实"),
+  "En vérification":
+      Tr("قيد التحقق", "Under review", "审核中"),
+  "Refusé":
+      Tr("مرفوض", "Rejected", "已拒绝"),
+  "Justificatif joint (privé)":
+      Tr("مرفق إثبات (خاص)", "Proof attached (private)", "已附凭证（私密）"),
+  "Supprimer":
+      Tr("حذف", "Delete", "删除"),
+  "Prendre une photo":
+      Tr("التقاط صورة", "Take a photo", "拍照"),
+  "Choisir dans la galerie":
+      Tr("اختيار من المعرض", "Choose from gallery", "从相册选择"),
+  "Merci ! Ton entretien sera visible après vérification.":
+      Tr("شكرًا! ستظهر صيانتك بعد التحقق.", "Thank you! Your entry will be visible after review.", "谢谢！审核通过后即可显示。"),
+  "Ajouter un entretien":
+      Tr("إضافة صيانة", "Add an entry", "添加保养记录"),
+  "Type d'intervention":
+      Tr("نوع التدخل", "Type of work", "作业类型"),
+  "Date":
+      Tr("التاريخ", "Date", "日期"),
+  "Garage (facultatif)":
+      Tr("الورشة (اختياري)", "Garage (optional)", "修理厂（可选）"),
+  "Coût (facultatif)":
+      Tr("التكلفة (اختياري)", "Cost (optional)", "费用（可选）"),
+  "Pièces changées, remarques (facultatif)":
+      Tr("القطع المستبدلة، ملاحظات (اختياري)", "Parts replaced, notes (optional)", "更换的零件、备注（可选）"),
+  "Ajouter un justificatif (facture, constat, PV)":
+      Tr("إضافة إثبات (فاتورة، معاينة، محضر)", "Add proof (invoice, accident report, police report)", "添加凭证（发票、事故认定书、笔录）"),
+  "Justificatif ajouté":
+      Tr("تمت إضافة الإثبات", "Proof added", "凭证已添加"),
+  "Facultatif. Elle sert uniquement à la vérification et ne sera jamais publiée.":
+      Tr("اختياري. يُستعمل للتحقق فقط ولن يُنشر أبدًا.", "Optional. Used only for review and never published.", "可选。仅用于审核，绝不公开。"),
+  "Je certifie que ces informations sont exactes et qu'elles ne contiennent aucune donnée personnelle (nom, téléphone, adresse).":
+      Tr("أشهد أن هذه المعلومات صحيحة ولا تحتوي على أي بيانات شخصية (الاسم، الهاتف، العنوان).", "I certify this information is accurate and contains no personal data (name, phone, address).", "我确认以上信息真实，且不含任何个人数据（姓名、电话、地址）。"),
+  "Enregistrer":
+      Tr("حفظ", "Save", "保存"),
+  "Chaque entretien est vérifié par CarAudit365 avant d'apparaître dans les rapports du véhicule.":
+      Tr("تتحقق CarAudit365 من كل صيانة قبل ظهورها في تقارير السيارة.", "Each entry is reviewed by CarAudit365 before it appears in the vehicle's reports.", "每条记录经CarAudit365审核后才会出现在车辆报告中。"),
+  "Photo trop lourde, reprends-la de plus loin.":
+      Tr("الصورة كبيرة جدًا، أعد التقاطها من مسافة أبعد.", "Photo too large, take it again from further away.", "照片太大，请离远一点重拍。"),
+  "Coche la case de confirmation.":
+      Tr("ضع علامة في خانة التأكيد.", "Please tick the confirmation box.", "请勾选确认框。"),
+  "Enregistrement impossible. Vérifie ta connexion.":
+      Tr("تعذر الحفظ. تحقق من اتصالك.", "Could not save. Check your connection.", "保存失败，请检查网络。"),
+  "Carnet indisponible pour le moment.":
+      Tr("الدفتر غير متاح حاليًا.", "Logbook unavailable for now.", "保养记录暂不可用。"),
+  "Vérifie ta connexion puis tire vers le bas pour réessayer.":
+      Tr("تحقق من اتصالك ثم اسحب للأسفل لإعادة المحاولة.", "Check your connection, then pull down to retry.", "请检查网络，然后下拉重试。"),
+  "Ton carnet d'entretien numérique":
+      Tr("دفتر صيانتك الرقمي", "Your digital maintenance logbook", "你的电子保养记录"),
+  "Note chaque vidange, révision ou réparation de ta voiture. Un historique d'entretien vérifié rassure l'acheteur et augmente la valeur de revente.":
+      Tr("سجّل كل تغيير زيت أو مراجعة أو إصلاح لسيارتك. سجل صيانة موثّق يطمئن المشتري ويرفع قيمة إعادة البيع.", "Log every oil change, service or repair. A verified maintenance history reassures buyers and raises resale value.", "记录每次换油、保养或维修。经核实的保养记录让买家放心，并提升转售价值。"),
+  "Aucun entretien enregistré pour le moment.":
+      Tr("لا توجد صيانة مسجلة حاليًا.", "No entries yet.", "暂无保养记录。"),
+  "Ajoute ta première intervention : vidange, freins, pneus, révision…":
+      Tr("أضف أول تدخل: تغيير الزيت، الفرامل، الإطارات، المراجعة…", "Add your first entry: oil change, brakes, tyres, service…", "添加第一条记录：换油、刹车、轮胎、保养…"),
+  "Ajouter":
+      Tr("إضافة", "Add", "添加"),
+  "{n} intervention(s) · dernier relevé {km}":
+      Tr("{n} تدخل · آخر قراءة {km}", "{n} entries · last reading {km}", "{n} 条记录 · 最近里程 {km}"),
+  "Aucun entretien vérifié dans le carnet CarAudit365.":
+      Tr("لا توجد صيانة موثّقة في دفتر CarAudit365.", "No verified entries in the CarAudit365 logbook.", "CarAudit365保养记录中暂无已核实记录。"),
+  "Le propriétaire peut ajouter l'historique d'entretien depuis l'onglet Carnet.":
+      Tr("يمكن للمالك إضافة سجل الصيانة من تبويب الدفتر.", "The owner can add the maintenance history from the Logbook tab.", "车主可在“保养”标签中添加保养记录。"),
+  "{n} intervention(s) vérifiée(s)":
+      Tr("{n} تدخل موثّق", "{n} verified entries", "{n} 条已核实记录"),
+  "Kilométrage incohérent dans le carnet : à vérifier.":
+      Tr("عدد كيلومترات غير متناسق في الدفتر: يجب التحقق.", "Inconsistent mileage in the logbook: check it.", "保养记录中里程不一致，请核实。"),
+  "{n} de tes entretiens sont en cours de vérification.":
+      Tr("{n} من صياناتك قيد التحقق.", "{n} of your entries are under review.", "你有 {n} 条记录正在审核。"),
+  "Société Nationale d'Assurance":
+      Tr("الشركة الوطنية للتأمين", "National Insurance Company", "国家保险公司"),
+  "Compagnie Algérienne des Assurances":
+      Tr("الشركة الجزائرية للتأمينات", "Algerian Insurance Company", "阿尔及利亚保险公司"),
+  "Compagnie Algérienne d'Assurances et de Réassurances":
+      Tr("الشركة الجزائرية للتأمين وإعادة التأمين", "Algerian Insurance and Reinsurance Company", "阿尔及利亚保险与再保险公司"),
+  "Compagnie Internationale d'Assurance et de Réassurance":
+      Tr("الشركة الدولية للتأمين وإعادة التأمين", "International Insurance and Reinsurance Company", "国际保险与再保险公司"),
+  "Devis et paiement sur le site officiel":
+      Tr("التسعير والدفع على الموقع الرسمي", "Quote and payment on the official site", "在官网报价并付款"),
+  "Choisis ta compagnie : le bouton ouvre sa page officielle. Le paiement direct dans CarAudit365 arrivera avec nos partenariats assureurs.":
+      Tr("اختر شركتك: الزر يفتح صفحتها الرسمية. الدفع المباشر داخل CarAudit365 سيأتي مع شراكاتنا مع شركات التأمين.", "Choose your insurer: the button opens its official page. Direct payment in CarAudit365 will come with our insurer partnerships.", "选择你的保险公司：按钮将打开其官方页面。CarAudit365内直接支付将随保险合作上线。"),
+  "Site officiel":
+      Tr("الموقع الرسمي", "Official site", "官网"),
+  "CarAudit365 n'est pas intermédiaire d'assurance : le contrat et le paiement se font directement avec la compagnie.":
+      Tr("CarAudit365 ليست وسيط تأمين: العقد والدفع يتمان مباشرة مع الشركة.", "CarAudit365 is not an insurance intermediary: the contract and payment are made directly with the insurer.", "CarAudit365并非保险中介：合同与付款直接与保险公司进行。"),
+  "Devis et paiement":
+      Tr("التسعير والدفع", "Quote and pay", "报价并付款"),
+  "Demander un devis":
+      Tr("طلب تسعيرة", "Get a quote", "获取报价"),
+  "Voir l'offre auto":
+      Tr("عرض تأمين السيارات", "See car offer", "查看车险方案"),
+  "Devis et paiement en ligne":
+      Tr("تسعير ودفع عبر الإنترنت", "Online quote and payment", "在线报价及付款"),
+  "Devis en ligne, paiement en agence":
+      Tr("تسعير عبر الإنترنت، دفع في الوكالة", "Online quote, pay at branch", "在线报价，网点付款"),
+  "Souscription en agence":
+      Tr("الاكتتاب في الوكالة", "Sign up at a branch", "网点投保"),
 };

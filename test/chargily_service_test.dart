@@ -1,3 +1,4 @@
+import 'package:caraudit/ui/payment/chargily_checkout_screen.dart';
 import 'dart:convert';
 
 import 'package:caraudit/api/payment/chargily_service.dart';
@@ -73,5 +74,12 @@ void main() {
             amount: 1200, method: ChargilyPaymentMethod.edahabia),
         throwsA(isA<ChargilyException>()
             .having((e) => e.statusCode, 'statusCode', 401)));
+  });
+
+  test('checkout URL is forced to https (no cleartext)', () {
+    expect(secureCheckoutUrl('http://pay.chargily.dz/test/checkouts/01abc/pay'),
+        'https://pay.chargily.dz/test/checkouts/01abc/pay');
+    expect(secureCheckoutUrl('https://pay.chargily.dz/x'), 'https://pay.chargily.dz/x');
+    expect(secureCheckoutUrl('HTTP://a.dz'), 'https://a.dz');
   });
 }

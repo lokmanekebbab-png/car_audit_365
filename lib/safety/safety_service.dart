@@ -54,6 +54,9 @@ class SafetyService {
   Future<bool> sms(String body, {String? number}) =>
       _bool('sms', {'body': body, 'number': number});
 
+  /// Ouvre une page web (https) dans le navigateur, ou le composeur (tel:).
+  Future<bool> openUrl(String url) => _bool('openUrl', {'url': url});
+
   /// Ouvre WhatsApp avec le message pré-rempli (choix du contact dans WhatsApp).
   Future<bool> whatsapp(String text, {List<String> files = const []}) =>
       _bool('whatsapp', {'text': text, 'files': files});

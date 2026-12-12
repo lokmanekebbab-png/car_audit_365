@@ -3,6 +3,13 @@ import 'package:caraudit/constants/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+/// Force https sur une adresse http:// (le trafic en clair est interdit sur
+/// Android et la page de paiement doit rester chiffrée).
+String secureCheckoutUrl(String url) {
+  final t = url.trim();
+  return t.toLowerCase().startsWith('http://') ? 'https://${t.substring(7)}' : t;
+}
+
 /// Résultat de la page de paiement : null si l'utilisateur a fermé la page.
 enum CheckoutReturn { success, failure }
 
@@ -37,6 +44,13 @@ class _ChargilyCheckoutScreenState extends State<ChargilyCheckoutScreen> {
             _close(result);
             return NavigationDecision.prevent;
           }
+          // Chargily renvoie parfois des liens en http:// : Android les
+          // bloque (ERR_CLEARTEXT_NOT_PERMITTED). On recharge en https.
+          final secure = secureCheckoutUrl(request.url);
+          if (secure != request.url) {
+            _controller.loadRequest(Uri.parse(secure));
+            return NavigationDecision.prevent;
+          }
           return NavigationDecision.navigate;
         },
         onUrlChange: (change) {
@@ -46,10 +60,11 @@ class _ChargilyCheckoutScreenState extends State<ChargilyCheckoutScreen> {
           if (result != null) _close(result);
         },
       ))
-      ..loadRequest(Uri.parse(widget.checkoutUrl));
+      ..loadRequest(Uri.parse(secureCheckoutUrl(widget.checkoutUrl)));
   }
 
-  CheckoutReturn? _matchReturn(String url) {
+  CheckoutReturn? _matchReturn(String raw) {
+    final url = secureCheckoutUrl(raw);
     if (url.startsWith(ChargilyConfig.successUrl)) {
       return CheckoutReturn.success;
     }

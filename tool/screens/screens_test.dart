@@ -28,6 +28,11 @@ import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:caraudit/maintenance/maintenance_model.dart';
+import 'package:caraudit/maintenance/maintenance_repository.dart';
+import 'package:caraudit/ui/insurance/insurance_screen.dart';
+import 'package:caraudit/ui/maintenance/add_maintenance_screen.dart';
+import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,6 +82,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       accountProvider.overrideWith((ref) => _Acc(acc)),
       authServiceProvider.overrideWithValue(_StaticAuth(user)),
       authUserProvider.overrideWith((ref) => Stream.value(user)),
+      maintenanceRepositoryProvider.overrideWithValue(_sampleCarnet()),
       vinPreviewProvider.overrideWith(
           (ref, vin) async => sampleReport().decode),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
@@ -149,6 +155,28 @@ ButtonStyle? _fbButton(ButtonStyle? s) {
   return s.copyWith(
       textStyle: WidgetStatePropertyAll(
           ts.copyWith(fontFamilyFallback: _fallback)));
+}
+
+MaintenanceRepository _sampleCarnet() {
+  MaintenanceEntry m(String id, String vin, MaintenanceType t, DateTime d, int km,
+          {String? garage, int? cost, String? notes, bool inv = false,
+          ModerationStatus s = ModerationStatus.approved}) =>
+      MaintenanceEntry(id: id, vin: vin, uid: 'u1', type: t, date: d, mileage: km,
+          garage: garage, cost: cost, notes: notes, hasInvoice: inv, status: s);
+  const a = 'JN1BAAB10Z0012345', b = 'VF1BB05CF26012345';
+  return MemoryMaintenanceRepository([
+    m('1', a, MaintenanceType.oil, DateTime(2024, 2, 10), 81200,
+        garage: 'Garage El Khroub', cost: 9500, notes: 'Huile 5W30 + filtre', inv: true),
+    m('2', a, MaintenanceType.brakes, DateTime(2024, 9, 3), 88900,
+        garage: 'Auto Service Constantine', cost: 14000),
+    m('3', a, MaintenanceType.inspection, DateTime(2025, 4, 22), 95400),
+    m('4', a, MaintenanceType.accident, DateTime(2025, 7, 5), 98100,
+        cost: 45000, notes: 'Pare-choc avant, constat amiable', inv: true),
+    m('5', a, MaintenanceType.service, DateTime(2026, 11, 2), 112300,
+        garage: 'Garage El Khroub', cost: 18000, s: ModerationStatus.pending),
+    m('6', b, MaintenanceType.timing, DateTime(2026, 6, 14), 140000,
+        garage: 'Garage Sidi Mabrouk', cost: 32000, inv: true),
+  ]);
 }
 
 class _StaticAuth implements AuthService {
@@ -238,6 +266,14 @@ void main() {
   testWidgets('33 connexion arabe', (t) => shot(t, '33_connexion_arabe', const LoginScreen(), lang: AppLang.ar));
   testWidgets('34 signalement bas', (t) => shot(t, '34_signalement_whatsapp_photos',
       IncidentScreen(debugLocation: fix), scroll: 900));
+  testWidgets('35 carnet', (t) => shot(t, '35_carnet_entretien', const MaintenanceScreen(), user: luka));
+  testWidgets('36 carnet ajout', (t) => shot(t, '36_carnet_ajout', const AddMaintenanceScreen(vin: 'JN1BAAB10Z0012345'), user: luka));
+  testWidgets('37 carnet ajout bas', (t) => shot(t, '37_carnet_ajout_justificatif', const AddMaintenanceScreen(vin: 'JN1BAAB10Z0012345'), user: luka, scroll: 700));
+  testWidgets('38 rapport entretien', (t) => shot(t, '38_rapport_entretien', ReportScreen(report: sampleReport()), scroll: 3400));
+  testWidgets('39 assurance', (t) => shot(t, '39_assurance_auto', const InsuranceScreen()));
+  testWidgets('40 assurance bas', (t) => shot(t, '40_assurance_auto_suite', const InsuranceScreen(), scroll: 900));
+  testWidgets('41 carnet arabe', (t) => shot(t, '41_carnet_arabe', const MaintenanceScreen(), user: luka, lang: AppLang.ar));
+  testWidgets('42 carnet invite', (t) => shot(t, '42_carnet_sans_compte', const MaintenanceScreen()));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }

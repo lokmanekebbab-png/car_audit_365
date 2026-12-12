@@ -12,6 +12,7 @@ import 'package:caraudit/ui/account/legal_texts.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/insurance/insurance_screen.dart';
 import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,6 +77,10 @@ class AccountScreen extends ConsumerWidget {
                 onTap: () => push(const _InvoicesScreen())),
             tile(Icons.bar_chart, "Historique d'utilisation",
                 onTap: () => push(const _UsageScreen())),
+          ]),
+          group(label: 'Assurance', children: [
+            tile(Icons.shield_outlined, 'Assurance auto',
+                onTap: () => push(const InsuranceScreen())),
           ]),
           group(label: 'Sécurité', children: [
             tile(Icons.sos, 'Signaler un incident',
