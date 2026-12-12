@@ -5,6 +5,7 @@ import 'package:caraudit/safety/fall_detector.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/safety/fall_alert_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Écoute l'accéléromètre tant que l'application est ouverte et que la
@@ -27,14 +28,25 @@ class _FallWatcherState extends ConsumerState<FallWatcher>
   bool _showing = false;
   bool _foreground = true;
 
+  static const _native = MethodChannel('caraudit/safety');
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Choc détecté par le service Android (surveillance appli fermée) alors
+    // que l'application est à l'écran : même écran « Tout va bien ? ».
+    if (!FallWatcher.debugDisabled) {
+      _native.setMethodCallHandler((call) async {
+        if (call.method == 'fallDetected') _alert();
+        return null;
+      });
+    }
   }
 
   @override
   void dispose() {
+    if (!FallWatcher.debugDisabled) _native.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     super.dispose();

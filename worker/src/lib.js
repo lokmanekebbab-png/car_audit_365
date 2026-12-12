@@ -202,6 +202,11 @@ export function newSosId() {
   return b64url(crypto.getRandomValues(new Uint8Array(16)));
 }
 
+/** Clé d'alerte (32 octets aléatoires) : seule son empreinte est stockée. */
+export function newSosKey() {
+  return b64url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
 export function validSosId(id) { return SOS_ID_RE.test(String(id || '')); }
 
 /** Vrai si les octets commencent comme un JPEG. */

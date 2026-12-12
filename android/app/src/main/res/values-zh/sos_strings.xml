@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications de l'alerte SOS (application fermée). -->
+<resources>
+    <string name="sos_channel_watch">撞击监测</string>
+    <string name="sos_channel_alert">SOS警报</string>
+    <string name="sos_watch_title">撞击检测已开启</string>
+    <string name="sos_watch_body">若撞击后无回应，将通知%1$s。</string>
+    <string name="sos_countdown_title">你还好吗？检测到撞击</string>
+    <string name="sos_countdown_body">30秒内无回应，%1$s将收到含你位置和照片的短信。点击“我没事”取消。</string>
+    <string name="sos_action_ok">我没事</string>
+    <string name="sos_action_now">立即发送</string>
+    <string name="sos_sending_title">正在发送警报…</string>
+    <string name="sos_sending_body">发送位置和照片给%1$s。</string>
+    <string name="sos_sent_title">警报已发送给%1$s</string>
+    <string name="sos_sent_body">短信已发送，包含你的位置。</string>
+    <string name="sos_sent_body_photos">短信已发送，包含你的位置和照片链接（7天后删除）。</string>
+    <string name="sos_action_cancel_sent">我没事，通知%1$s</string>
+    <string name="sos_cancel_sent_title">误报</string>
+    <string name="sos_cancel_sent_body">已向%1$s发送“我没事”消息。</string>
+    <string name="sos_failed_title">警报未发送</string>
+    <string name="sos_failed_body">点此自行给%1$s发送短信，或拨打14 / 17。</string>
+</resources>

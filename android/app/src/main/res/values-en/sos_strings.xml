@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications de l'alerte SOS (application fermée). -->
+<resources>
+    <string name="sos_channel_watch">Shock monitoring</string>
+    <string name="sos_channel_alert">SOS alerts</string>
+    <string name="sos_watch_title">Shock detection on</string>
+    <string name="sos_watch_body">If a shock goes unanswered, %1$s will be alerted.</string>
+    <string name="sos_countdown_title">Are you OK? Shock detected</string>
+    <string name="sos_countdown_body">With no answer within 30 s, %1$s will get an SMS with your position and photos. Tap \"I\'m fine\" to cancel.</string>
+    <string name="sos_action_ok">I\'m fine</string>
+    <string name="sos_action_now">Send now</string>
+    <string name="sos_sending_title">Sending the alert…</string>
+    <string name="sos_sending_body">Position and photos for %1$s.</string>
+    <string name="sos_sent_title">Alert sent to %1$s</string>
+    <string name="sos_sent_body">SMS sent with your position.</string>
+    <string name="sos_sent_body_photos">SMS sent with your position and the photo link (deleted after 7 days).</string>
+    <string name="sos_action_cancel_sent">I\'m fine, tell %1$s</string>
+    <string name="sos_cancel_sent_title">False alarm</string>
+    <string name="sos_cancel_sent_body">\"I\'m fine\" message sent to %1$s.</string>
+    <string name="sos_failed_title">The alert was not sent</string>
+    <string name="sos_failed_body">Tap here to send the SMS to %1$s yourself, or call 14 / 17.</string>
+</resources>

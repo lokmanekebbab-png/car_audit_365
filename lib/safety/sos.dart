@@ -23,6 +23,10 @@ class EmergencyContact {
   /// Photo caméra avant + arrière au moment de l'alerte (lien privé 7 jours).
   final bool photos;
 
+  /// Surveillance aussi quand l'application est fermée (service Android
+  /// avec notification permanente).
+  final bool background;
+
   /// Date du consentement (preuve).
   final DateTime consentAt;
 
@@ -31,6 +35,7 @@ class EmergencyContact {
     required this.phone,
     this.autoSms = true,
     this.photos = true,
+    this.background = true,
     required this.consentAt,
   });
 
@@ -39,6 +44,7 @@ class EmergencyContact {
         phone: j['phone'] as String,
         autoSms: j['autoSms'] as bool? ?? true,
         photos: j['photos'] as bool? ?? true,
+        background: j['background'] as bool? ?? true,
         consentAt: DateTime.parse(j['consentAt'] as String),
       );
 
@@ -47,6 +53,7 @@ class EmergencyContact {
         'phone': phone,
         'autoSms': autoSms,
         'photos': photos,
+        'background': background,
         'consentAt': consentAt.toIso8601String(),
       };
 }
@@ -185,6 +192,24 @@ class SosApi {
     return SosUpload(d['id'] as String, d['url'] as String);
   }
 
+  /// Clé d'alerte pour l'envoi des photos quand l'application est fermée
+  /// (le téléphone n'a alors pas de jeton Google).
+  Future<String?> createKey() async {
+    final t = await token();
+    if (t == null) return null;
+    final r = await _http.post(Uri.parse('$_base/sos/key'),
+        headers: {'authorization': 'Bearer $t'});
+    if (r.statusCode != 200) return null;
+    return (jsonDecode(r.body) as Map)['key'] as String?;
+  }
+
+  Future<void> revokeKey() async {
+    final t = await token();
+    if (t == null) return;
+    await _http.delete(Uri.parse('$_base/sos/key'),
+        headers: {'authorization': 'Bearer $t'});
+  }
+
   Future<void> delete(String id) async {
     final t = await token();
     if (t == null) return;
@@ -249,6 +274,49 @@ class SosNative {
       return 'error';
     } on PlatformException {
       return 'error';
+    }
+  }
+
+  /// Réglages du service Android (alerte quand l'application est fermée).
+  /// Renvoie true si la surveillance en arrière-plan tourne.
+  Future<bool> configure(EmergencyContact? c,
+      {String? key, String? apiUrl}) async {
+    try {
+      return await _ch.invokeMethod<bool>('sosConfigure', {
+            'background': c?.background ?? false,
+            'name': c?.name,
+            'phone': c?.phone,
+            'autoSms': c?.autoSms ?? true,
+            'photos': c?.photos ?? true,
+            'key': key,
+            'api': apiUrl,
+          }) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// true si Android peut arrêter l'application pour économiser la batterie.
+  Future<bool> batteryOptimized() async {
+    try {
+      return await _ch.invokeMethod<bool>('batteryOptimized') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<void> openBatterySettings() async {
+    try {
+      await _ch.invokeMethod('batterySettings');
+    } on MissingPluginException {
+      // ignoré
+    } on PlatformException {
+      // ignoré
     }
   }
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications de l'alerte SOS (application fermée). -->
+<resources>
+    <string name="sos_channel_watch">مراقبة الصدمات</string>
+    <string name="sos_channel_alert">تنبيهات الطوارئ</string>
+    <string name="sos_watch_title">رصد الصدمات مفعّل</string>
+    <string name="sos_watch_body">عند صدمة بدون رد، سيتم إبلاغ %1$s.</string>
+    <string name="sos_countdown_title">هل أنت بخير؟ تم رصد صدمة</string>
+    <string name="sos_countdown_body">بدون رد خلال 30 ثانية، سيتلقى %1$s رسالة بموقعك والصور. اضغط « أنا بخير » للإلغاء.</string>
+    <string name="sos_action_ok">أنا بخير</string>
+    <string name="sos_action_now">أرسل الآن</string>
+    <string name="sos_sending_title">جارٍ إرسال التنبيه…</string>
+    <string name="sos_sending_body">الموقع والصور إلى %1$s.</string>
+    <string name="sos_sent_title">تم إرسال التنبيه إلى %1$s</string>
+    <string name="sos_sent_body">تم إرسال الرسالة بموقعك.</string>
+    <string name="sos_sent_body_photos">تم إرسال الرسالة بموقعك ورابط الصور (تُحذف بعد 7 أيام).</string>
+    <string name="sos_action_cancel_sent">أنا بخير، أبلغ %1$s</string>
+    <string name="sos_cancel_sent_title">إنذار كاذب</string>
+    <string name="sos_cancel_sent_body">تم إرسال رسالة « أنا بخير » إلى %1$s.</string>
+    <string name="sos_failed_title">لم يُرسل التنبيه</string>
+    <string name="sos_failed_body">اضغط هنا لإرسال الرسالة إلى %1$s بنفسك، أو اتصل بـ 14 / 17.</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications de l'alerte SOS (application fermée). -->
+<resources>
+    <string name="sos_channel_watch">Surveillance des chocs</string>
+    <string name="sos_channel_alert">Alertes SOS</string>
+    <string name="sos_watch_title">Détection de choc active</string>
+    <string name="sos_watch_body">En cas de choc sans réponse, %1$s sera prévenu.</string>
+    <string name="sos_countdown_title">Tout va bien ? Choc détecté</string>
+    <string name="sos_countdown_body">Sans réponse dans 30 s, %1$s recevra un SMS avec ta position et les photos. Appuie sur « Je vais bien » pour annuler.</string>
+    <string name="sos_action_ok">Je vais bien</string>
+    <string name="sos_action_now">Envoyer maintenant</string>
+    <string name="sos_sending_title">Envoi de l\'alerte…</string>
+    <string name="sos_sending_body">Position et photos pour %1$s.</string>
+    <string name="sos_sent_title">Alerte envoyée à %1$s</string>
+    <string name="sos_sent_body">SMS envoyé avec ta position.</string>
+    <string name="sos_sent_body_photos">SMS envoyé avec ta position et le lien des photos (supprimées après 7 jours).</string>
+    <string name="sos_action_cancel_sent">Je vais bien, prévenir %1$s</string>
+    <string name="sos_cancel_sent_title">Fausse alerte</string>
+    <string name="sos_cancel_sent_body">Message « je vais bien » envoyé à %1$s.</string>
+    <string name="sos_failed_title">L\'alerte n\'est pas partie</string>
+    <string name="sos_failed_body">Touche ici pour envoyer le SMS à %1$s toi-même, ou appelle le 14 / 17.</string>
+</resources>

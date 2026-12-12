@@ -205,6 +205,11 @@ function newSosId() {
   return b64url(crypto.getRandomValues(new Uint8Array(16)));
 }
 
+/** Clé d'alerte (32 octets aléatoires) : seule son empreinte est stockée. */
+function newSosKey() {
+  return b64url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
 function validSosId(id) { return SOS_ID_RE.test(String(id || '')); }
 
 /** Vrai si les octets commencent comme un JPEG. */
@@ -282,6 +287,8 @@ ${photos ? `<div class="card">${photos}</div>` : ''}
 // - POST /sos        : alerte après un choc (photos avant/arrière + position)
 // - GET  /s/{id}     : page de l'alerte pour le contact d'urgence (lien privé)
 // - DELETE /sos/{id} : « je vais bien », supprime l'alerte (auteur)
+// - POST /sos/key    : clé d'envoi pour l'alerte appli fermée (sans jeton Google)
+// - DELETE /sos/key  : révoque cette clé
 //
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
@@ -593,6 +600,34 @@ async function sosHousekeeping(env, uid) {
   return recent;
 }
 
+/** Clé d'alerte : le téléphone l'utilise quand l'application est fermée. */
+async function sosKeyCreate(env, user) {
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  await sosKeyRevoke(env, user);
+  const key = newSosKey();
+  const h = await sha256Hex(new TextEncoder().encode(key));
+  await env.MEDIA.put(`sosk/${h}`, '', { customMetadata: { uid: user.uid } });
+  await env.MEDIA.put(`soskuid/${user.uid}`, h);
+  return json({ key });
+}
+
+async function sosKeyRevoke(env, user) {
+  const o = await env.MEDIA.get(`soskuid/${user.uid}`);
+  if (!o) return;
+  const h = await new Response(o.body).text();
+  if (/^[a-f0-9]{64}$/.test(h)) await env.MEDIA.delete(`sosk/${h}`);
+  await env.MEDIA.delete(`soskuid/${user.uid}`);
+}
+
+async function sosKeyUser(req, env) {
+  const key = req.headers.get('x-sos-key');
+  if (!key || !env.MEDIA || !/^[A-Za-z0-9_-]{43}$/.test(key)) return null;
+  const o = await env.MEDIA.get(`sosk/${await sha256Hex(new TextEncoder().encode(key))}`);
+  const uid = o?.customMetadata?.uid;
+  if (!uid) throw new HttpError(401, 'invalid_key');
+  return { uid };
+}
+
 async function sosCreate(req, env, user, url) {
   if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
   if (Number(req.headers.get('content-length') || 0) > 2 * SOS_PHOTO_MAX + 64 * 1024) {
@@ -638,6 +673,15 @@ async function sosCreate(req, env, user, url) {
   });
   await env.MEDIA.put(`sosu/${user.uid}/${Date.now()}-${id}`, '');
   return json({ id, url: `${url.origin}/s/${id}`, expiresAt: new Date(Date.now() + SOS_TTL_MS).toISOString() });
+}
+
+async function sosDeleteRoute(env, user, p) {
+  const id = p.slice('/sos/'.length);
+  if (!validSosId(id) || !env.MEDIA) throw new HttpError(400, 'bad_id');
+  const meta = await sosMeta(env, id);
+  if (meta && meta.uid !== user.uid) throw new HttpError(403, 'not_yours');
+  if (meta) await sosDelete(env, id);
+  return json({ ok: true });
 }
 
 /** Partie publique : page et photos, seulement avec l'identifiant secret. */
@@ -689,6 +733,13 @@ async function route(req, env) {
     return json({ ok: true });
   }
 
+  // Alerte envoyée par le téléphone, application fermée : clé d'alerte.
+  if ((p === '/sos' || /^\/sos\/[A-Za-z0-9_-]{22}$/.test(p)) && req.headers.get('x-sos-key')) {
+    const keyed = await sosKeyUser(req, env);
+    if (req.method === 'POST' && p === '/sos') return sosCreate(req, env, keyed, url);
+    if (req.method === 'DELETE') return sosDeleteRoute(env, keyed, p);
+  }
+
   const user = await requireUser(req, env);
 
   if (req.method === 'GET' && p === '/me') {
@@ -700,14 +751,14 @@ async function route(req, env) {
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
   if (req.method === 'PUT' && p === '/catalog') return catalogPut(req, env, user, url);
   if (req.method === 'POST' && p === '/sos') return sosCreate(req, env, user, url);
-  if (req.method === 'DELETE' && p.startsWith('/sos/')) {
-    const id = p.slice('/sos/'.length);
-    if (!validSosId(id) || !env.MEDIA) throw new HttpError(400, 'bad_id');
-    const meta = await sosMeta(env, id);
-    if (meta && meta.uid !== user.uid) throw new HttpError(403, 'not_yours');
-    if (meta) await sosDelete(env, id);
-    return json({ ok: true });
+  if (p === '/sos/key') {
+    if (req.method === 'POST') return sosKeyCreate(env, user);
+    if (req.method === 'DELETE') {
+      if (env.MEDIA) await sosKeyRevoke(env, user);
+      return json({ ok: true });
+    }
   }
+  if (req.method === 'DELETE' && p.startsWith('/sos/')) return sosDeleteRoute(env, user, p);
 
   const body = await req.json().catch(() => ({}));
 

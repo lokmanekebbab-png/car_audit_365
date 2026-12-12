@@ -59,13 +59,42 @@ public class MainActivity extends FlutterActivity {
 
     private MethodChannel.Result pendingLocation;
     private MethodChannel.Result pendingSos;
+    private MethodChannel safetyChannel;
+    private boolean resumed;
+    private static java.lang.ref.WeakReference<MainActivity> current;
+
+    /**
+     * Choc détecté par le service : si l'application est à l'écran, elle
+     * affiche elle-même « Tout va bien ? ». Renvoie false sinon.
+     */
+    static boolean deliverFall() {
+        MainActivity a = current == null ? null : current.get();
+        if (a == null || !a.resumed || a.safetyChannel == null) return false;
+        a.safetyChannel.invokeMethod("fallDetected", null);
+        return true;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        current = new java.lang.ref.WeakReference<>(this);
+        // Relance la surveillance (ex. après un redémarrage du téléphone).
+        SosMonitorService.start(this);
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
     private SensorEventListener accelListener;
 
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
-        new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), SAFETY)
-                .setMethodCallHandler((call, result) -> {
+        safetyChannel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), SAFETY);
+        safetyChannel.setMethodCallHandler((call, result) -> {
                     switch (call.method) {
                         case "dial":
                             result.success(start(new Intent(Intent.ACTION_DIAL,
@@ -138,6 +167,35 @@ public class MainActivity extends FlutterActivity {
                         case "capturePhotos":
                             SosCamera.captureBoth(this, result::success);
                             break;
+                        case "sosConfigure": {
+                            // Réglages de l'alerte appli fermée (service Android).
+                            boolean bg = Boolean.TRUE.equals(call.argument("background"));
+                            getSharedPreferences(SosSender.PREFS, MODE_PRIVATE).edit()
+                                    .putBoolean("background", bg)
+                                    .putString("name", call.argument("name"))
+                                    .putString("phone", call.argument("phone"))
+                                    .putBoolean("autoSms", !Boolean.FALSE.equals(call.argument("autoSms")))
+                                    .putBoolean("photos", !Boolean.FALSE.equals(call.argument("photos")))
+                                    .putString("key", call.argument("key"))
+                                    .putString("api", call.argument("api"))
+                                    .commit();
+                            SosMonitorService.stop(this);
+                            if (bg) SosMonitorService.start(this);
+                            result.success(bg && SosMonitorService.canRun(this));
+                            break;
+                        }
+                        case "batterySettings": {
+                            // Réglage « optimisation de la batterie » (certaines
+                            // marques arrêtent les services en arrière-plan).
+                            Intent i = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                            result.success(start(i));
+                            break;
+                        }
+                        case "batteryOptimized": {
+                            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                            result.success(pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName()));
+                            break;
+                        }
                         case "scheduleReminder": {
                             Number at = call.argument("at");
                             ReminderReceiver.schedule(this, call.argument("id"),

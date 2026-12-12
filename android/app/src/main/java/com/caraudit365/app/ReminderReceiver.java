@@ -34,6 +34,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(a)
                 || "android.intent.action.MY_PACKAGE_REPLACED".equals(a)) {
             rescheduleAll(ctx);
+            SosMonitorService.start(ctx);
             return;
         }
         if (!ACTION.equals(a)) return;

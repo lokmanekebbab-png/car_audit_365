@@ -1,3 +1,4 @@
+import 'package:caraudit/api/credits/credits_api.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
@@ -36,6 +37,17 @@ class _EmergencyContactScreenState
   late final _phone = TextEditingController(text: _initial?.phone ?? '');
   late bool _autoSms = _initial?.autoSms ?? true;
   late bool _photos = _initial?.photos ?? true;
+  late bool _background = _initial?.background ?? true;
+  bool _batteryWarn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.native.batteryOptimized().then((v) {
+      if (mounted) setState(() => _batteryWarn = v);
+    });
+  }
+
   late bool _consent = _initial != null;
   bool _saving = false;
 
@@ -61,11 +73,13 @@ class _EmergencyContactScreenState
       phone: normalizePhone(_phone.text)!,
       autoSms: _autoSms,
       photos: _photos,
+      background: _background,
       consentAt: DateTime.now(),
     );
     final granted =
         await widget.native.requestPermissions(sms: _autoSms, camera: _photos);
     await ref.read(emergencyContactProvider.notifier).save(c);
+    await _syncBackground(c);
     if (!mounted) return;
     setState(() => _saving = false);
     final missing = [
@@ -78,6 +92,24 @@ class _EmergencyContactScreenState
         : context.tr(
             'Contact enregistré, mais permission refusée : {p}. Tu peux la donner dans les réglages du téléphone.',
             {'p': missing.join(', ')}));
+  }
+
+  /// Démarre ou arrête la surveillance appli fermée (service Android).
+  Future<void> _syncBackground(EmergencyContact? c) async {
+    final api = ref.read(sosApiProvider);
+    String? key;
+    if (c != null && c.background && c.photos && api != null) {
+      try {
+        key = await api.createKey().timeout(const Duration(seconds: 15));
+      } catch (_) {
+        key = null;
+      }
+    } else if (api != null) {
+      try {
+        await api.revokeKey().timeout(const Duration(seconds: 15));
+      } catch (_) {}
+    }
+    await widget.native.configure(c, key: key, apiUrl: kCarauditApiUrl);
   }
 
   Future<void> _invite() async {
@@ -99,6 +131,7 @@ class _EmergencyContactScreenState
 
   Future<void> _remove() async {
     await ref.read(emergencyContactProvider.notifier).clear();
+    await _syncBackground(null);
     if (!mounted) return;
     setState(() {
       _name.clear();
@@ -166,6 +199,30 @@ class _EmergencyContactScreenState
             value: _photos,
             onChanged: (v) => setState(() => _photos = v),
           ),
+          SwitchListTile(
+            key: const Key('sos-background'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.tr("Aussi quand l'application est fermée")),
+            subtitle: Text(context.tr(
+                "Une notification discrète reste affichée tant que la surveillance est active (obligatoire sur Android). Après un redémarrage du téléphone, ouvre l'application une fois.")),
+            value: _background,
+            onChanged: (v) => setState(() => _background = v),
+          ),
+          if (_background && _batteryWarn)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: OutlinedButton.icon(
+                key: const Key('sos-battery'),
+                icon: const Icon(Icons.battery_alert_outlined),
+                label: Text(
+                    context.tr("Autoriser l'appli en arrière-plan (batterie)")),
+                onPressed: () async {
+                  await widget.native.openBatterySettings();
+                  final v = await widget.native.batteryOptimized();
+                  if (mounted) setState(() => _batteryWarn = v);
+                },
+              ),
+            ),
           const SizedBox(height: 4),
           CheckboxListTile(
             key: const Key('sos-consent'),

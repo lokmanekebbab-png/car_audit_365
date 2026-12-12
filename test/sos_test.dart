@@ -139,8 +139,7 @@ void main() {
         child: const MaterialApp(home: FallAlertScreen()),
       ));
       await tester.pump();
-      expect(
-          tester.widget<Text>(find.byKey(const Key('fall-hint'))).data,
+      expect(tester.widget<Text>(find.byKey(const Key('fall-hint'))).data,
           contains('Karim'));
       await tester.tap(find.byType(OutlinedButton));
       await tester.pump();
@@ -182,8 +181,26 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       final c = container.read(emergencyContactProvider)!;
       expect(c.phone, '+213661234567');
-      expect(calls.last.method, 'sosPermissions');
+      expect(calls.map((c) => c.method), contains('sosPermissions'));
+      final conf = calls.lastWhere((c) => c.method == 'sosConfigure');
+      expect(conf.arguments['background'], isTrue);
+      expect(conf.arguments['phone'], '+213661234567');
+      expect(conf.arguments['api'], startsWith('https://'));
       expect(find.byKey(const Key('sos-invite')), findsOneWidget);
+
+      // Suppression : la surveillance appli fermée s'arrête.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const Key('sos-remove')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(const Key('sos-remove')));
+      await tester.pumpAndSettle();
+      expect(container.read(emergencyContactProvider), isNull);
+      expect(
+          calls
+              .lastWhere((c) => c.method == 'sosConfigure')
+              .arguments['background'],
+          isFalse);
     });
   });
 }

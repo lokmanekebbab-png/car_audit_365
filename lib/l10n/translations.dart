@@ -1151,4 +1151,12 @@ const Map<String, Tr> kTranslations = {
       '"I\'m fine" message sent to {name}.', '已向{name}发送“我没事”消息。'),
   "Le message « je vais bien » n'a pas pu partir.": Tr('تعذر إرسال رسالة « أنا بخير ».',
       'The "I\'m fine" message could not be sent.', '“我没事”消息发送失败。'),
+  "Aussi quand l'application est fermée": Tr('حتى عندما يكون التطبيق مغلقًا',
+      'Also when the app is closed', '应用关闭时也生效'),
+  "Une notification discrète reste affichée tant que la surveillance est active (obligatoire sur Android). Après un redémarrage du téléphone, ouvre l'application une fois.": Tr(
+      'يبقى إشعار صغير ظاهرًا طالما المراقبة مفعّلة (إلزامي في أندرويد). بعد إعادة تشغيل الهاتف، افتح التطبيق مرة واحدة.',
+      'A discreet notification stays visible while monitoring is on (required by Android). After restarting the phone, open the app once.',
+      '监测开启时会显示一条低调的通知（Android要求）。手机重启后，请打开一次应用。'),
+  "Autoriser l'appli en arrière-plan (batterie)": Tr('السماح للتطبيق بالعمل في الخلفية (البطارية)',
+      'Allow the app in the background (battery)', '允许应用在后台运行（电池）'),
 };

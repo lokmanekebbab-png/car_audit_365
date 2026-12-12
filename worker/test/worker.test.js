@@ -365,3 +365,33 @@ test('alerte SOS : envoi, page privée, photos, suppression, limite', async () =
   await send(t2);
   assert.equal(bucket.m.has(`sos/${old.id}/meta.json`), false);
 });
+
+test('alerte SOS appli fermée : clé d\'alerte', async () => {
+  fakeWorld();
+  const bucket = fakeListBucket();
+  const menv = { ...env, MEDIA: bucket };
+  const t1 = await idToken(goodClaims('u1'));
+  const req = (path, method, headers = {}, body) => worker.fetch(new Request(`https://api.test${path}`, { method, headers, body }), menv);
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9]);
+  const form = () => { const fd = new FormData(); fd.set('front', new Blob([jpg]), 'front.jpg'); return fd; };
+
+  assert.equal((await req('/sos/key', 'POST')).status, 401);
+  const { key } = await (await req('/sos/key', 'POST', { authorization: `Bearer ${t1}` })).json();
+  assert.match(key, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal([...bucket.m.keys()].some((k) => k.includes(key)), false); // seule l'empreinte est gardée
+
+  assert.equal((await req('/sos', 'POST', { 'x-sos-key': 'A'.repeat(43) }, form())).status, 401);
+  const r = await req('/sos', 'POST', { 'x-sos-key': key }, form());
+  assert.equal(r.status, 200);
+  const { id } = await r.json();
+  assert.equal(JSON.parse(new TextDecoder().decode(bucket.m.get(`sos/${id}/meta.json`).body)).uid, 'u1');
+  assert.equal((await req(`/sos/${id}`, 'DELETE', { 'x-sos-key': key })).status, 200);
+  assert.equal(bucket.m.has(`sos/${id}/meta.json`), false);
+
+  // Nouvelle clé : l'ancienne ne marche plus. Révocation.
+  const k2 = (await (await req('/sos/key', 'POST', { authorization: `Bearer ${t1}` })).json()).key;
+  assert.equal((await req('/sos', 'POST', { 'x-sos-key': key }, form())).status, 401);
+  assert.equal((await req('/sos', 'POST', { 'x-sos-key': k2 }, form())).status, 200);
+  await req('/sos/key', 'DELETE', { authorization: `Bearer ${t1}` });
+  assert.equal((await req('/sos', 'POST', { 'x-sos-key': k2 }, form())).status, 401);
+});
