@@ -1066,4 +1066,9 @@ const Map<String, Tr> kTranslations = {
   'Contrôle de vol': Tr('فحص السرقة', 'Theft check', '盗抢查询'),
   'Kilométrage et rappels':
       Tr('عدد الكيلومترات والاستدعاءات', 'Mileage and recalls', '里程与召回'),
+  "Voitures particulières": Tr("سيارات سياحية", "Passenger cars", "乘用车"),
+  "Motos et scooters":
+      Tr("دراجات نارية وسكوترات", "Motorcycles & scooters", "摩托车和踏板车"),
+  "Utilitaires, camions et bus":
+      Tr("مركبات نفعية وشاحنات وحافلات", "Vans, trucks & buses", "商用车、卡车和客车"),
 };

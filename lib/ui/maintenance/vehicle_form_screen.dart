@@ -99,8 +99,10 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
         title: 'Marque',
         items: catalogMakes(),
         leading: (m) => BrandLogo(m, size: 36),
-        subtitle: (m) =>
-            context.tr('{n} modèles', {'n': catalogModels(m).length}));
+        subtitle: (m) => [
+              context.tr('{n} modèles', {'n': catalogModels(m).length}),
+              if (makeKind(m) != null) context.tr(makeKind(m)!),
+            ].join(' · '));
     if (v == null) return;
     setState(() {
       if (v != _make.text) {
@@ -113,13 +115,11 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
 
   Future<void> _pickModel() async {
     final models = catalogModels(_t(_make));
-    final v = await pickFromList(context,
-        title: 'Modèle',
-        items: models,
-        subtitle: (m) => catalogEngines(_t(_make), m)
-            .map((e) => e.label)
-            .take(3)
-            .join(' · '));
+    final v = await pickFromList(context, title: 'Modèle', items: models,
+        subtitle: (m) {
+      final e = catalogEngines(_t(_make), m);
+      return e.isEmpty ? null : e.map((x) => x.label).take(3).join(' · ');
+    });
     if (v == null) return;
     setState(() {
       if (v != _model.text) _engine = null;

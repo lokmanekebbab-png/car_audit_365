@@ -202,15 +202,41 @@ D={
 }
 D.pop('Fiat Professional')
 
+# Catalogue international envoyé par Luka (2026-12-12) : marques et modèles
+# (voitures, utilitaires/camions/bus, motos). Fusionné avec D ci-dessus,
+# sans motorisation pour les modèles nouveaux.
+import csv, os, re, unicodedata
+KINDS={}
+def _n(s):
+    # « Škoda » = « Skoda », « Mazda2 » = « Mazda 2 », « Doblò » = « Doblo ».
+    s=unicodedata.normalize('NFKD',s).encode('ascii','ignore').decode().lower()
+    return re.sub(r'[^a-z0-9+]','',s)
+def _merge():
+    p=os.path.join(os.path.dirname(os.path.abspath(__file__)),'data','catalogue_international.csv')
+    rows=list(csv.reader(open(p, encoding='utf-8')))[1:]
+    for mk, md, kind in rows:
+        if not mk or not md: continue
+        key=next((k for k in D if _n(k)==_n(mk)), mk)
+        models=D.setdefault(key, {})
+        if not any(_n(m)==_n(md) for m in models):
+            models[md]=[]
+        KINDS.setdefault(key, [])
+        if kind and kind not in KINDS[key]: KINDS[key].append(kind)
+_merge()
+
 if __name__ == '__main__':
-    import os
     def q(x): return "'"+x.replace("'","\\'")+"'"
-    out=["// Marques, modèles et motorisations les plus courants en Algérie.","// Données intégrées à l'app (aucune API). Format moteur :","// « libellé|carburant|cylindrée (L)|puissance (ch) ».","// Généré par tool/car_catalog_gen.py.","","const Map<String, Map<String, List<String>>> kCarCatalog = {"]
+    out=["// Marques, modèles et motorisations (Algérie + catalogue international).","// Données intégrées à l'app (aucune API). Format moteur :","// « libellé|carburant|cylindrée (L)|puissance (ch) ».","// Généré par tool/car_catalog_gen.py.","","const Map<String, Map<String, List<String>>> kCarCatalog = {"]
     for mk in sorted(D, key=str.lower):
         out.append(f"  {q(mk)}: {{")
         for md in D[mk]:
             out.append(f"    {q(md)}: [{', '.join(q(e) for e in D[mk][md])}],")
         out.append("  },")
+    out.append("};")
+    out += ["", "/// Type(s) de véhicule par marque (catalogue international).",
+            "const Map<String, String> kMakeKinds = {"]
+    for mk in sorted(KINDS, key=str.lower):
+        out.append(f"  {q(mk)}: {q(' / '.join(KINDS[mk]))},")
     out.append("};")
     p=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','lib','maintenance','car_catalog_dz.dart')
     open(p,'w').write('\n'.join(out)+'\n')

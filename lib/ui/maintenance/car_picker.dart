@@ -26,6 +26,9 @@ class EngineSpec {
 
 List<String> catalogMakes() => kCarCatalog.keys.toList();
 
+/// « Voitures particulières », « Motos et scooters »… (null si inconnu).
+String? makeKind(String make) => _find(kMakeKinds, make);
+
 List<String> catalogModels(String? make) {
   final m = _find(kCarCatalog, make);
   return m == null ? const [] : m.keys.toList();
