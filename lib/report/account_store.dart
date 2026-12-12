@@ -51,6 +51,7 @@ class AccountState {
 
   /// Détection de chute / choc (écran « Tout va bien ? »).
   final bool fallDetection;
+  final bool startupSound;
 
   /// VIN déjà payés sur le compte (serveur), même sans rapport sur ce téléphone.
   final Set<String> serverUnlocked;
@@ -63,6 +64,7 @@ class AccountState {
     this.themeMode = ThemeMode.system,
     this.lang,
     this.fallDetection = true,
+    this.startupSound = true,
     this.serverUnlocked = const {},
     this.loaded = false,
   });
@@ -75,6 +77,7 @@ class AccountState {
     AppLang? lang,
     bool clearLang = false,
     bool? fallDetection,
+    bool? startupSound,
     Set<String>? serverUnlocked,
     bool? loaded,
   }) =>
@@ -85,6 +88,7 @@ class AccountState {
         themeMode: themeMode ?? this.themeMode,
         lang: clearLang ? null : (lang ?? this.lang),
         fallDetection: fallDetection ?? this.fallDetection,
+        startupSound: startupSound ?? this.startupSound,
         serverUnlocked: serverUnlocked ?? this.serverUnlocked,
         loaded: loaded ?? this.loaded,
       );
@@ -108,6 +112,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
   static const _kTheme = 'acc_theme';
   static const _kLang = 'acc_lang';
   static const _kFall = 'acc_fall_detection';
+  static const kStartupSoundPref = 'acc_startup_sound';
 
   AccountNotifier({bool autoLoad = true}) : super(const AccountState()) {
     if (autoLoad) load();
@@ -138,6 +143,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
           .where((l) => l.name == p.getString(_kLang))
           .firstOrNull,
       fallDetection: p.getBool(_kFall) ?? true,
+      startupSound: p.getBool(kStartupSoundPref) ?? true,
       loaded: true,
     );
   }
@@ -151,6 +157,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
         jsonEncode(state.invoices.map((i) => i.toJson()).toList()));
     await p.setString(_kTheme, state.themeMode.name);
     await p.setBool(_kFall, state.fallDetection);
+    await p.setBool(kStartupSoundPref, state.startupSound);
     if (state.lang == null) {
       await p.remove(_kLang);
     } else {
@@ -211,6 +218,11 @@ class AccountNotifier extends StateNotifier<AccountState> {
 
   Future<void> setFallDetection(bool on) async {
     state = state.copyWith(fallDetection: on);
+    await _save();
+  }
+
+  Future<void> setStartupSound(bool on) async {
+    state = state.copyWith(startupSound: on);
     await _save();
   }
 

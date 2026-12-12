@@ -98,6 +98,16 @@ class AccountScreen extends ConsumerWidget {
             ),
           ]),
           group(label: 'Apparence', children: [
+            SwitchListTile(
+              key: const Key('sound-switch'),
+              secondary: const Icon(Icons.music_note_outlined),
+              title: Text(context.tr('Son au démarrage'),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(context.tr(
+                  "Joue la signature sonore CarAudit365 à l'ouverture (jamais en mode silencieux).")),
+              value: account.startupSound,
+              onChanged: notifier.setStartupSound,
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: SegmentedButton<ThemeMode>(

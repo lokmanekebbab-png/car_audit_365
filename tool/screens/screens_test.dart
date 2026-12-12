@@ -31,6 +31,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
+import 'package:caraudit/ui/splash_screen.dart';
 import 'package:caraudit/ui/maintenance/add_maintenance_screen.dart';
 import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -274,6 +275,14 @@ void main() {
   testWidgets('40 assurance bas', (t) => shot(t, '40_assurance_auto_suite', const InsuranceScreen(), scroll: 900));
   testWidgets('41 carnet arabe', (t) => shot(t, '41_carnet_arabe', const MaintenanceScreen(), user: luka, lang: AppLang.ar));
   testWidgets('42 carnet invite', (t) => shot(t, '42_carnet_sans_compte', const MaintenanceScreen()));
+  Future<void> splash(WidgetTester t, String name, double at) async {
+    SplashScreen.debugFreezeAt = at;
+    await shot(t, name, const SplashScreen(), mode: ThemeMode.dark);
+    SplashScreen.debugFreezeAt = null;
+  }
+  testWidgets('43 demarrage a', (t) => splash(t, '43_demarrage_radar_0s5', .5));
+  testWidgets('44 demarrage b', (t) => splash(t, '44_demarrage_radar_1s5', 1.5));
+  testWidgets('45 demarrage c', (t) => splash(t, '45_demarrage_radar_fin', 2.9));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }
