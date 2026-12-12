@@ -382,6 +382,9 @@ void main() {
   testWidgets('58 ajout pieces', (t) => shot(t, '58_carnet_ajout_pieces_photos',
       const AddMaintenanceScreen(vin: _va), user: luka, scroll: 1100));
   testWidgets('59 carnet arabe', (t) => shot(t, '59_carnet_tableau_arabe', const VehicleCarnetScreen(vin: _va), user: luka, lang: AppLang.ar));
+  testWidgets('60 cgu arabe', (t) => shot(t, '60_cgu_arabe', const LegalScreen(kind: LegalDocKind.terms), lang: AppLang.ar));
+  testWidgets('61 confidentialite anglais', (t) => shot(t, '61_confidentialite_anglais', const LegalScreen(kind: LegalDocKind.privacy), lang: AppLang.en));
+  testWidgets('62 cookies chinois', (t) => shot(t, '62_cookies_chinois', const LegalScreen(kind: LegalDocKind.cookies), lang: AppLang.zh));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }

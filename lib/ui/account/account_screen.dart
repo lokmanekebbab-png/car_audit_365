@@ -35,17 +35,16 @@ class AccountScreen extends ConsumerWidget {
           padding: const EdgeInsets.only(bottom: 14),
           child: CaCard(
             padding: EdgeInsets.zero,
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (label != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                      child: Text(context.tr(label),
-                          style: TextStyle(color: context.muted, fontSize: 13)),
-                    ),
-                  ...children,
-                ]),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (label != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: Text(context.tr(label),
+                      style: TextStyle(color: context.muted, fontSize: 13)),
+                ),
+              ...children,
+            ]),
           ),
         );
 
@@ -139,7 +138,8 @@ class AccountScreen extends ConsumerWidget {
                 onTap: () => _pickLanguage(context, ref)),
           ]),
           group(label: 'Aide', children: [
-            tile(null, 'Contacte-nous', onTap: () => push(const ContactScreen())),
+            tile(null, 'Contacte-nous',
+                onTap: () => push(const ContactScreen())),
           ]),
           group(label: 'Juridique', children: [
             tile(null, 'Politique de confidentialité',
@@ -152,7 +152,8 @@ class AccountScreen extends ConsumerWidget {
                     push(const LegalScreen(kind: LegalDocKind.cookies))),
           ]),
           group(children: [
-            tile(null, user != null ? 'Déconnexion' : 'Quitter le mode sans compte',
+            tile(null,
+                user != null ? 'Déconnexion' : 'Quitter le mode sans compte',
                 onTap: () async {
               await ref.read(authServiceProvider).signOut();
               if (ref.read(creditsApiProvider) != null) {
@@ -278,8 +279,8 @@ class _UsageScreen extends ConsumerWidget {
           ? _Empty(
               icon: Icons.bar_chart,
               title: context.tr("Vous n'avez pas encore de rapports"),
-              body: context.tr(
-                  'Chaque rapport obtenu avec un crédit apparaîtra ici.'))
+              body: context
+                  .tr('Chaque rapport obtenu avec un crédit apparaîtra ici.'))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -287,7 +288,8 @@ class _UsageScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.description_outlined),
                     title: Text(r.title),
-                    subtitle: Text('${r.vin}\n${formatDateTime(r.generatedAt)}'),
+                    subtitle:
+                        Text('${r.vin}\n${formatDateTime(r.generatedAt)}'),
                     isThreeLine: true,
                   ),
               ],
@@ -323,7 +325,6 @@ class _Empty extends StatelessWidget {
       );
 }
 
-
 /// Compte Google connecté, ou invitation à se connecter.
 class _ProfileCard extends StatelessWidget {
   final AppUser? user;
@@ -334,7 +335,8 @@ class _ProfileCard extends StatelessWidget {
     final u = user;
     if (u == null) {
       return CaCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             CircleAvatar(
                 radius: 24,
@@ -342,14 +344,16 @@ class _ProfileCard extends StatelessWidget {
                 child: Icon(Icons.person_outline, color: context.muted)),
             const SizedBox(width: 14),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(context.tr('Mode sans compte'),
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(
-                    context.tr(
-                        'Connecte-toi avec Google pour retrouver tes rapports sur un autre téléphone.'),
-                    style: TextStyle(color: context.muted, fontSize: 13)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('Mode sans compte'),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                        context.tr(
+                            'Connecte-toi avec Google pour retrouver tes rapports sur un autre téléphone.'),
+                        style: TextStyle(color: context.muted, fontSize: 13)),
+                  ]),
             ),
           ]),
           const SizedBox(height: 12),
@@ -362,7 +366,8 @@ class _ProfileCard extends StatelessWidget {
         ]),
       );
     }
-    final initials = u.displayName.isEmpty ? '?' : u.displayName[0].toUpperCase();
+    final initials =
+        u.displayName.isEmpty ? '?' : u.displayName[0].toUpperCase();
     return CaCard(
       child: Row(children: [
         CircleAvatar(
@@ -372,15 +377,20 @@ class _ProfileCard extends StatelessWidget {
               u.photoUrl == null ? null : NetworkImage(u.photoUrl!),
           child: Text(initials,
               style: const TextStyle(
-                  color: CaTheme.ink, fontWeight: FontWeight.w800, fontSize: 20)),
+                  color: CaTheme.ink,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 20)),
         ),
         const SizedBox(width: 14),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(u.displayName,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             if (u.email != null)
-              Text(u.email!, style: TextStyle(color: context.muted, fontSize: 13)),
+              Text(u.email!,
+                  style: TextStyle(color: context.muted, fontSize: 13)),
             const SizedBox(height: 4),
             Row(children: [
               const Icon(Icons.verified, size: 15, color: CaTheme.success),

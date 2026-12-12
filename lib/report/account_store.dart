@@ -93,7 +93,8 @@ class AccountState {
         loaded: loaded ?? this.loaded,
       );
 
-  bool isPaid(String vin) => reportFor(vin) != null || serverUnlocked.contains(vin);
+  bool isPaid(String vin) =>
+      reportFor(vin) != null || serverUnlocked.contains(vin);
 
   CarReport? reportFor(String vin) {
     for (final r in reports) {
@@ -151,10 +152,10 @@ class AccountNotifier extends StateNotifier<AccountState> {
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setInt(_kCredits, state.credits);
-    await p.setString(_kReports,
-        jsonEncode(state.reports.map((r) => r.toJson()).toList()));
-    await p.setString(_kInvoices,
-        jsonEncode(state.invoices.map((i) => i.toJson()).toList()));
+    await p.setString(
+        _kReports, jsonEncode(state.reports.map((r) => r.toJson()).toList()));
+    await p.setString(
+        _kInvoices, jsonEncode(state.invoices.map((i) => i.toJson()).toList()));
     await p.setString(_kTheme, state.themeMode.name);
     await p.setBool(_kFall, state.fallDetection);
     await p.setBool(kStartupSoundPref, state.startupSound);
@@ -232,5 +233,5 @@ class AccountNotifier extends StateNotifier<AccountState> {
   }
 }
 
-final accountProvider =
-    StateNotifierProvider<AccountNotifier, AccountState>((ref) => AccountNotifier());
+final accountProvider = StateNotifierProvider<AccountNotifier, AccountState>(
+    (ref) => AccountNotifier());

@@ -37,20 +37,25 @@ class ReportBuilder {
     }
 
     final photosF = safe('photos', () => history.getPhotos(cleanVin));
-    final mileageF = safe('kilométrage', () => history.getMileageHistory(cleanVin));
+    final mileageF =
+        safe('kilométrage', () => history.getMileageHistory(cleanVin));
     final accidentsF = safe('accidents', () => history.getAccidents(cleanVin));
     final stolenF = safe('vol', () => history.getStolenCheck(cleanVin));
     final recallsF = (decode.make != null &&
             decode.model != null &&
             decode.modelYear != null)
-        ? safe('rappels',
-            () => history.getRecalls(decode.make!, decode.model!, decode.modelYear!))
+        ? safe(
+            'rappels',
+            () => history.getRecalls(
+                decode.make!, decode.model!, decode.modelYear!))
         : Future<List<RecallRecord>?>.value(null);
 
     var photos = await photosF;
-    if ((photos == null || photos.isEmpty) && decode.make != null &&
+    if ((photos == null || photos.isEmpty) &&
+        decode.make != null &&
         decode.model != null) {
-      photos = await safe('photos du modèle',
+      photos = await safe(
+          'photos du modèle',
           () => history.getModelPhotos(decode.make!, decode.model!,
               year: decode.modelYear));
     }
@@ -67,9 +72,8 @@ class ReportBuilder {
       accidents: accidents?.records ?? const [],
       accidentSourcesChecked: accidents?.checked ?? const [],
       stolen: await stolenF,
-      recalls: (await recallsF ?? const [])
-          .map(ReportRecall.fromRecord)
-          .toList(),
+      recalls:
+          (await recallsF ?? const []).map(ReportRecall.fromRecord).toList(),
     );
   }
 }

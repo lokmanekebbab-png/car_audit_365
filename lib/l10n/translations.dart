@@ -934,4 +934,107 @@ const Map<String, Tr> kTranslations = {
       Tr("الغسيل", "Washing", "洗车"),
   "Vignette / taxes":
       Tr("القسيمة / الضرائب", "Road tax", "车船税"),
+  // Rapport PDF
+  "Rapport CarAudit365 le {date}":
+      Tr("تقرير CarAudit365 بتاريخ {date}", "CarAudit365 report of {date}", "CarAudit365 报告，日期 {date}"),
+  "page {n}/{total}":
+      Tr("صفحة {n}/{total}", "page {n}/{total}", "第 {n}/{total} 页"),
+  "Aucune donnée trouvée.":
+      Tr("لم يتم العثور على أي بيانات.", "No data found.", "未找到数据。"),
+  "Informations Générales":
+      Tr("معلومات عامة", "General information", "基本信息"),
+  "Année de production":
+      Tr("سنة الإنتاج", "Production year", "生产年份"),
+  "Information sur le Moteur":
+      Tr("معلومات المحرك", "Engine information", "发动机信息"),
+  "Capacité du moteur":
+      Tr("سعة المحرك", "Engine capacity", "发动机排量"),
+  "{n} Chevaux":
+      Tr("{n} حصان", "{n} hp", "{n} 马力"),
+  "Informations Légales":
+      Tr("المعلومات القانونية", "Legal information", "法律信息"),
+  "Vol : non vérifié":
+      Tr("السرقة: لم يتم التحقق", "Theft: not checked", "被盗：未核查"),
+  "Aucune source disponible":
+      Tr("لا يوجد مصدر متاح", "No source available", "无可用来源"),
+  "Véhicule déclaré volé":
+      Tr("مركبة مُبلّغ عن سرقتها", "Vehicle reported stolen", "车辆已报失窃"),
+  "Véhicule non déclaré volé":
+      Tr("مركبة غير مُبلّغ عن سرقتها", "Vehicle not reported stolen", "车辆未报失窃"),
+  "Registres consultés":
+      Tr("تم الاطلاع على السجلات", "Registers checked", "已查询登记库"),
+  "{n} pays consultés":
+      Tr("{n} دولة تم الاطلاع عليها", "{n} countries checked", "已查询 {n} 个国家"),
+  "Aucun rappel constructeur":
+      Tr("لا يوجد استدعاء من المصنع", "No manufacturer recall", "无厂家召回"),
+  "{n} rappel(s) constructeur":
+      Tr("{n} استدعاء من المصنع", "{n} manufacturer recall(s)", "{n} 项厂家召回"),
+  "Campagnes de sécurité":
+      Tr("حملات السلامة", "Safety campaigns", "安全召回活动"),
+  "Kilométrage : aucun relevé":
+      Tr("المسافة المقطوعة: لا توجد قراءة", "Mileage: no record", "里程：无记录"),
+  "Kilométrage cohérent":
+      Tr("مسافة مقطوعة متناسقة", "Consistent mileage", "里程一致"),
+  "Kilométrage suspect":
+      Tr("مسافة مقطوعة مشبوهة", "Suspicious mileage", "里程可疑"),
+  "{n} relevés":
+      Tr("{n} قراءة", "{n} records", "{n} 条记录"),
+  "Aucun sinistre trouvé":
+      Tr("لم يتم العثور على أي حادث", "No accident found", "未发现事故"),
+  "{n} sinistre(s) trouvé(s)":
+      Tr("تم العثور على {n} حادث", "{n} accident(s) found", "发现 {n} 起事故"),
+  "Aucune base de sinistres pour ce VIN":
+      Tr("لا توجد قاعدة حوادث لهذا الرقم", "No accident database for this VIN", "此 VIN 无事故数据库"),
+  "Bases : {list}":
+      Tr("القواعد: {list}", "Databases: {list}", "数据库：{list}"),
+  "Historique des Sinistres":
+      Tr("سجل الحوادث", "Accident history", "事故记录"),
+  "Aucune base de sinistres disponible pour ce véhicule.":
+      Tr("لا توجد قاعدة حوادث متاحة لهذه المركبة.", "No accident database available for this vehicle.", "此车辆无可用的事故数据库。"),
+  "Dommages constatés !\nTous les enregistrements de dommages trouvés sont répertoriés ci-dessous.":
+      Tr("تم رصد أضرار!\nجميع سجلات الأضرار التي تم العثور عليها مدرجة أدناه.", "Damage found!\nAll damage records found are listed below.", "发现损伤！\n以下列出所有找到的损伤记录。"),
+  "Date du sinistre":
+      Tr("تاريخ الحادث", "Accident date", "事故日期"),
+  "Gravité":
+      Tr("الخطورة", "Severity", "严重程度"),
+  "Lieu":
+      Tr("المكان", "Location", "地点"),
+  "Dégâts constatés":
+      Tr("الأضرار المسجلة", "Damage observed", "损伤情况"),
+  "Source":
+      Tr("المصدر", "Source", "来源"),
+  "Historique du Kilométrage":
+      Tr("سجل المسافة المقطوعة", "Mileage history", "里程记录"),
+  "Odomètre":
+      Tr("العداد", "Odometer", "里程表"),
+  "En kilomètre":
+      Tr("بالكيلومتر", "In kilometres", "单位：公里"),
+  "Enregistrements kilométriques":
+      Tr("قراءات العداد", "Mileage records", "里程记录数"),
+  "Premier enregistrement":
+      Tr("أول قراءة", "First record", "首次记录"),
+  "Dernier enregistrement":
+      Tr("آخر قراءة", "Last record", "最近记录"),
+  "Alerte":
+      Tr("تنبيه", "Alert", "警告"),
+  "Recul du compteur détecté ({n})":
+      Tr("تم رصد إرجاع العداد ({n})", "Odometer rollback detected ({n})", "检测到里程表回调（{n}）"),
+  "Enregistrement #{n}":
+      Tr("قراءة رقم {n}", "Record #{n}", "记录 #{n}"),
+  "Rappels Constructeur":
+      Tr("استدعاءات المصنع", "Manufacturer recalls", "厂家召回"),
+  "Campagne":
+      Tr("الحملة", "Campaign", "召回活动"),
+  "Composant":
+      Tr("المكوّن", "Component", "部件"),
+  "Description":
+      Tr("الوصف", "Description", "描述"),
+  "S'il y a des erreurs sur l'une des informations du rapport, veuillez contacter le support CarAudit365.":
+      Tr("إذا وُجد خطأ في أي من معلومات التقرير، يرجى التواصل مع دعم CarAudit365.", "If any information in the report is wrong, please contact CarAudit365 support.", "如报告中的任何信息有误，请联系 CarAudit365 客服。"),
+  "Veuillez noter que les informations présentées ne sont pas fiables à 100 % : elles sont collectées auprès de diverses sources légales pour vous aider à prendre une décision éclairée.":
+      Tr("يرجى العلم أن المعلومات المعروضة ليست موثوقة بنسبة 100%: فهي مجمعة من مصادر قانونية متعددة لمساعدتك على اتخاذ قرار مستنير.", "Please note that the information shown is not 100% reliable: it is collected from various legal sources to help you make an informed decision.", "请注意，所示信息并非100%可靠：这些信息收集自多个合法来源，旨在帮助您作出明智的决定。"),
+  "Merci d'avoir utilisé CarAudit365.":
+      Tr("شكرًا لاستعمالك CarAudit365.", "Thank you for using CarAudit365.", "感谢您使用 CarAudit365。"),
+  "RAPPORT D'EXEMPLE - données de démonstration.":
+      Tr("تقرير تجريبي - بيانات للعرض.", "SAMPLE REPORT - demo data.", "示例报告 - 演示数据。"),
 };

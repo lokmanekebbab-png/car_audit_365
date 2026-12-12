@@ -1,3 +1,5 @@
+import 'package:caraudit/ui/account/legal_texts_i18n.dart';
+
 // Textes juridiques de CarAudit365 (Algérie).
 //
 // Structure inspirée des pages juridiques usuelles des applications
@@ -25,10 +27,29 @@ class LegalDoc {
   final List<(String, String)> sections;
   const LegalDoc(this.title, this.updated, this.sections);
 
-  static LegalDoc of(LegalDocKind k) => switch (k) {
-        LegalDocKind.privacy => privacyPolicy,
-        LegalDocKind.terms => termsOfUse,
-        LegalDocKind.cookies => cookiesPolicy,
+  /// Document dans la langue demandée (français par défaut, version qui fait foi).
+  static LegalDoc of(LegalDocKind k, [String lang = 'fr']) =>
+      switch ((k, lang)) {
+        (LegalDocKind.privacy, 'en') => legalPrivacyEn,
+        (LegalDocKind.terms, 'en') => legalTermsEn,
+        (LegalDocKind.cookies, 'en') => legalCookiesEn,
+        (LegalDocKind.privacy, 'ar') => legalPrivacyAr,
+        (LegalDocKind.terms, 'ar') => legalTermsAr,
+        (LegalDocKind.cookies, 'ar') => legalCookiesAr,
+        (LegalDocKind.privacy, 'zh') => legalPrivacyZh,
+        (LegalDocKind.terms, 'zh') => legalTermsZh,
+        (LegalDocKind.cookies, 'zh') => legalCookiesZh,
+        (LegalDocKind.privacy, _) => privacyPolicy,
+        (LegalDocKind.terms, _) => termsOfUse,
+        (LegalDocKind.cookies, _) => cookiesPolicy,
+      };
+
+  /// Mention « la version française fait foi » (vide en français).
+  static String notice(String lang) => switch (lang) {
+        'en' => legalNoticeEn,
+        'ar' => legalNoticeAr,
+        'zh' => legalNoticeZh,
+        _ => '',
       };
 }
 

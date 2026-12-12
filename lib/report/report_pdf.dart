@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:caraudit/l10n/l10n.dart';
+
 import 'car_report.dart';
 
 /// Génère le rapport PDF, sur le modèle « CarAudit365 Report » :
@@ -19,12 +21,34 @@ class ReportPdf {
   static const _orange = PdfColor.fromInt(0xFFF5B400);
 
   static Future<Uint8List> build(CarReport r,
-      {Future<Uint8List?> Function(String src)? loadImage}) async {
+      {Future<Uint8List?> Function(String src)? loadImage,
+      AppLang lang = AppLang.fr,
+      Future<(pw.Font, pw.Font)?> Function()? cjkFonts}) async {
     final load = loadImage ?? _loadImage;
     final regular =
         pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf'));
     final bold =
         pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf'));
+    // Polices de secours : arabe embarquée, chinois téléchargé à la demande.
+    final fallback = <pw.Font>[];
+    final fallbackBold = <pw.Font>[];
+    if (lang == AppLang.ar) {
+      fallback.add(pw.Font.ttf(
+          await rootBundle.load('assets/fonts/NotoNaskhArabic-Regular.ttf')));
+      fallbackBold.add(pw.Font.ttf(
+          await rootBundle.load('assets/fonts/NotoNaskhArabic-Bold.ttf')));
+    } else if (lang == AppLang.zh) {
+      final cjk = await (cjkFonts ?? _cjkFonts)();
+      if (cjk == null) {
+        // Sans police chinoise (hors ligne), le PDF reste en français.
+        lang = AppLang.fr;
+      } else {
+        fallback.add(cjk.$1);
+        fallbackBold.add(cjk.$2);
+      }
+    }
+    String t(String fr, [Map<String, Object>? args]) => trIn(lang, fr, args);
+    final rtl = lang == AppLang.ar;
     final logo = pw.MemoryImage(
         (await rootBundle.load('assets/images/logo_caraudit365.png'))
             .buffer
@@ -43,7 +67,17 @@ class ReportPdf {
     final doc = pw.Document(
       title: 'Rapport CarAudit365 ${r.vin}',
       author: 'CarAudit365',
-      theme: pw.ThemeData.withFont(base: regular, bold: bold),
+      // En arabe, la police arabe passe en premier pour que le texte soit
+      // lié et ordonné de droite à gauche ; Roboto sert pour le latin.
+      theme: rtl
+          ? pw.ThemeData.withFont(
+              base: fallback.first,
+              bold: fallbackBold.first,
+              fontFallback: [regular, bold])
+          : pw.ThemeData.withFont(
+              base: regular,
+              bold: bold,
+              fontFallback: [...fallback, ...fallbackBold]),
     );
     final d = r.decode;
     final date = formatDate(r.generatedAt);
@@ -55,19 +89,23 @@ class ReportPdf {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Image(logo, height: 42),
-              pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-                pw.Container(
-                  padding:
-                      const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  color: _yellow,
-                  child: pw.Text(r.vin,
-                      style: pw.TextStyle(
-                          font: bold, fontSize: 13, letterSpacing: .5)),
-                ),
-                pw.SizedBox(height: 4),
-                pw.Text('Rapport CarAudit365 le $date',
-                    style: const pw.TextStyle(fontSize: 8)),
-              ]),
+              pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Container(
+                      padding: const pw.EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      color: _yellow,
+                      child: pw.Text(r.vin,
+                          style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold,
+                              fontSize: 13,
+                              letterSpacing: .5)),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(t('Rapport CarAudit365 le {date}', {'date': date}),
+                        style: const pw.TextStyle(fontSize: 8)),
+                  ]),
             ],
           ),
         );
@@ -76,7 +114,9 @@ class ReportPdf {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text('CarAudit365', style: const pw.TextStyle(fontSize: 8)),
-            pw.Text('page ${ctx.pageNumber}/${ctx.pagesCount}',
+            pw.Text(
+                t('page {n}/{total}',
+                    {'n': ctx.pageNumber, 'total': ctx.pagesCount}),
                 style: const pw.TextStyle(fontSize: 8)),
           ],
         );
@@ -86,8 +126,11 @@ class ReportPdf {
             margin: const pw.EdgeInsets.only(top: 14, bottom: 12),
             padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.blueGrey800, width: 1.5)),
-            child: pw.Text(t, style: pw.TextStyle(font: bold, fontSize: 12)),
+                border:
+                    pw.Border.all(color: PdfColors.blueGrey800, width: 1.5)),
+            child: pw.Text(t,
+                style:
+                    pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
           ),
         );
 
@@ -128,14 +171,19 @@ class ReportPdf {
           decoration: pw.BoxDecoration(
               color: ok ? _green : _orange,
               borderRadius: pw.BorderRadius.circular(3)),
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(t,
-                style: pw.TextStyle(
-                    font: bold, color: PdfColors.white, fontSize: 11)),
-            pw.SizedBox(height: 2),
-            pw.Text(sub,
-                style: const pw.TextStyle(color: PdfColors.white, fontSize: 8)),
-          ]),
+          child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(t,
+                    style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.white,
+                        fontSize: 11)),
+                pw.SizedBox(height: 2),
+                pw.Text(sub,
+                    style: const pw.TextStyle(
+                        color: PdfColors.white, fontSize: 8)),
+              ]),
         );
 
     final mileage = r.mileageChrono;
@@ -143,40 +191,49 @@ class ReportPdf {
 
     doc.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      textDirection: rtl ? pw.TextDirection.rtl : pw.TextDirection.ltr,
       margin: const pw.EdgeInsets.fromLTRB(32, 28, 32, 24),
       header: header,
       footer: footer,
       build: (ctx) => [
         // ------------------------------------------- Informations générales
-        title('Informations Générales'),
+        title(t('Informations Générales')),
         table([
-          ('Marque', d.make),
-          ('Modèle', d.model),
-          ('Année de production', d.modelYear?.toString()),
-          ('Version', d.trim ?? d.series),
-          ('Carrosserie', d.bodyClass),
-          ('Transmission', d.transmission),
-          ('Type de conduite', d.driveType),
-          ('Nombre de portes', d.doors?.toString()),
-          ('Constructeur', d.manufacturer),
-          ("Pays d'assemblage",
-              [d.plantCity, d.plantCountry].whereType<String>().join(', ')),
+          (t('Marque'), d.make),
+          (t('Modèle'), d.model),
+          (t('Année de production'), d.modelYear?.toString()),
+          (t('Version'), d.trim ?? d.series),
+          (t('Carrosserie'), d.bodyClass),
+          (t('Transmission'), d.transmission),
+          (t('Type de conduite'), d.driveType),
+          (t('Nombre de portes'), d.doors?.toString()),
+          (t('Constructeur'), d.manufacturer),
+          (
+            t("Pays d'assemblage"),
+            [d.plantCity, d.plantCountry].whereType<String>().join(', ')
+          ),
         ]),
-        title('Information sur le Moteur'),
+        title(t('Information sur le Moteur')),
         table([
-          ('Capacité du moteur', [
-            d.engineModel,
-            if (d.displacementL != null)
-              '${d.displacementL!.toStringAsFixed(1)} L'
-          ].whereType<String>().join(', ')),
-          ('Puissance', d.horsepower == null ? null : '${d.horsepower} Chevaux'),
-          ('Nombre de cylindres', d.cylinders?.toString()),
-          ('Type de carburant', d.fuelType),
+          (
+            t('Capacité du moteur'),
+            [
+              d.engineModel,
+              if (d.displacementL != null)
+                '${d.displacementL!.toStringAsFixed(1)} L'
+            ].whereType<String>().join(', ')
+          ),
+          (
+            t('Puissance'),
+            d.horsepower == null ? null : t('{n} Chevaux', {'n': d.horsepower!})
+          ),
+          (t('Nombre de cylindres'), d.cylinders?.toString()),
+          (t('Type de carburant'), d.fuelType),
         ]),
 
         // ------------------------------------------------------------ Photos
         pw.NewPage(),
-        title('Photos du véhicule'),
+        title(t('Photos du véhicule')),
         if (photos.isEmpty)
           pw.Text('Aucune photo trouvée pour ce véhicule.')
         else ...[
@@ -193,27 +250,29 @@ class ReportPdf {
         ],
 
         // ---------------------------------------------------- Vérifications
-        title('Informations Légales'),
+        title(t('Informations Légales')),
         pw.Row(children: [
           pw.Expanded(
             child: r.stolen == null
-                ? statusBox('Vol : non vérifié', 'Aucune source disponible', false)
+                ? statusBox(t('Vol : non vérifié'),
+                    t('Aucune source disponible'), false)
                 : statusBox(
                     r.stolen!.stolen
-                        ? 'Véhicule déclaré volé'
-                        : 'Véhicule non déclaré volé',
+                        ? t('Véhicule déclaré volé')
+                        : t('Véhicule non déclaré volé'),
                     r.stolen!.countries.isEmpty
-                        ? 'Registres consultés'
-                        : '${r.stolen!.countries.length} pays consultés',
+                        ? t('Registres consultés')
+                        : t('{n} pays consultés',
+                            {'n': r.stolen!.countries.length}),
                     !r.stolen!.stolen),
           ),
           pw.SizedBox(width: 10),
           pw.Expanded(
             child: statusBox(
                 r.recalls.isEmpty
-                    ? 'Aucun rappel constructeur'
-                    : '${r.recalls.length} rappel(s) constructeur',
-                'Campagnes de sécurité',
+                    ? t('Aucun rappel constructeur')
+                    : t('{n} rappel(s) constructeur', {'n': r.recalls.length}),
+                t('Campagnes de sécurité'),
                 r.recalls.isEmpty),
           ),
         ]),
@@ -222,76 +281,82 @@ class ReportPdf {
           pw.Expanded(
             child: statusBox(
                 r.mileage.isEmpty
-                    ? 'Kilométrage : aucun relevé'
+                    ? t('Kilométrage : aucun relevé')
                     : rollbacks.isEmpty
-                        ? 'Kilométrage cohérent'
-                        : 'Kilométrage suspect',
+                        ? t('Kilométrage cohérent')
+                        : t('Kilométrage suspect'),
                 r.mileage.isEmpty
-                    ? 'Aucune donnée trouvée'
-                    : '${r.mileage.length} relevés',
+                    ? t('Aucune donnée trouvée')
+                    : t('{n} relevés', {'n': r.mileage.length}),
                 r.mileage.isNotEmpty && rollbacks.isEmpty),
           ),
           pw.SizedBox(width: 10),
           pw.Expanded(
             child: statusBox(
                 r.accidents.isEmpty
-                    ? 'Aucun sinistre trouvé'
-                    : '${r.accidents.length} sinistre(s) trouvé(s)',
+                    ? t('Aucun sinistre trouvé')
+                    : t('{n} sinistre(s) trouvé(s)', {'n': r.accidents.length}),
                 r.accidentSourcesChecked.isEmpty
-                    ? 'Aucune base de sinistres pour ce VIN'
-                    : 'Bases : ${r.accidentSourcesChecked.join(', ')}',
+                    ? t('Aucune base de sinistres pour ce VIN')
+                    : t('Bases : {list}',
+                        {'list': r.accidentSourcesChecked.join(', ')}),
                 r.accidents.isEmpty),
           ),
         ]),
 
         // ------------------------------------------------------- Sinistres
         pw.NewPage(),
-        title('Historique des Sinistres'),
+        title(t('Historique des Sinistres')),
         if (r.accidents.isEmpty)
           pw.Text(r.accidentSourcesChecked.isEmpty
-              ? 'Aucune base de sinistres disponible pour ce véhicule.'
-              : 'Aucun dommage enregistré dans les bases consultées.')
+              ? t('Aucune base de sinistres disponible pour ce véhicule.')
+              : t('Aucun dommage enregistré dans les bases consultées.'))
         else ...[
           pw.Container(
             width: double.infinity,
             padding: const pw.EdgeInsets.all(8),
             color: _grey,
             child: pw.Text(
-                'Dommages constatés !\nTous les enregistrements de dommages trouvés sont répertoriés ci-dessous.',
-                style: pw.TextStyle(font: bold)),
+                t('Dommages constatés !\nTous les enregistrements de dommages trouvés sont répertoriés ci-dessous.'),
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
           ),
           for (var i = 0; i < r.accidents.length; i++) ...[
             pw.SizedBox(height: 10),
             pw.Center(
-                child: pw.Text('Dommage #${i + 1}',
-                    style: pw.TextStyle(font: bold))),
+                child: pw.Text(t('Dommage #{n}', {'n': i + 1}),
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold))),
             pw.SizedBox(height: 4),
             table([
-              ('Date du sinistre',
-                  r.accidents[i].date == null
-                      ? null
-                      : formatDate(r.accidents[i].date!)),
-              ('Gravité', r.accidents[i].severity),
-              ('Lieu', r.accidents[i].location),
-              ('Dégâts constatés', r.accidents[i].description),
-              ('Source', r.accidents[i].source),
+              (
+                t('Date du sinistre'),
+                r.accidents[i].date == null
+                    ? null
+                    : formatDate(r.accidents[i].date!)
+              ),
+              (t('Gravité'), r.accidents[i].severity),
+              (t('Lieu'), r.accidents[i].location),
+              (t('Dégâts constatés'), r.accidents[i].description),
+              (t('Source'), r.accidents[i].source),
             ]),
           ],
         ],
 
         // ----------------------------------------------------- Kilométrage
         pw.NewPage(),
-        title('Historique du Kilométrage'),
+        title(t('Historique du Kilométrage')),
         if (mileage.isEmpty)
           pw.Text('Aucun relevé kilométrique trouvé.')
         else ...[
           table([
-            ('Odomètre', 'En kilomètre'),
-            ('Enregistrements kilométriques', '${mileage.length}'),
-            ('Premier enregistrement', formatDate(mileage.first.date)),
-            ('Dernier enregistrement', formatDate(mileage.last.date)),
+            (t('Odomètre'), t('En kilomètre')),
+            (t('Enregistrements kilométriques'), '${mileage.length}'),
+            (t('Premier enregistrement'), formatDate(mileage.first.date)),
+            (t('Dernier enregistrement'), formatDate(mileage.last.date)),
             if (rollbacks.isNotEmpty)
-              ('Alerte', 'Recul du compteur détecté (${rollbacks.length})'),
+              (
+                t('Alerte'),
+                t('Recul du compteur détecté ({n})', {'n': rollbacks.length})
+              ),
           ]),
           if (mileage.length >= 2) ...[
             pw.SizedBox(height: 12),
@@ -304,10 +369,11 @@ class ReportPdf {
               for (var i = 0; i < mileage.length; i++)
                 pw.TableRow(
                   decoration: rollbacks.contains(mileage[i])
-                      ? const pw.BoxDecoration(color: PdfColor.fromInt(0xFFFFF3C4))
+                      ? const pw.BoxDecoration(
+                          color: PdfColor.fromInt(0xFFFFF3C4))
                       : null,
                   children: [
-                    _cell('Enregistrement #${i + 1}', bold: bold),
+                    _cell(t('Enregistrement #{n}', {'n': i + 1}), bold: bold),
                     _cell(formatDate(mileage[i].date)),
                     _cell(_km(mileage[i].mileage)),
                   ],
@@ -318,13 +384,13 @@ class ReportPdf {
 
         // --------------------------------------------------------- Rappels
         if (r.recalls.isNotEmpty) ...[
-          title('Rappels Constructeur'),
+          title(t('Rappels Constructeur')),
           for (final x in r.recalls) ...[
             table([
-              ('Campagne', x.campaign),
-              ('Date', x.date),
-              ('Composant', x.component),
-              ('Description', x.summary),
+              (t('Campagne'), x.campaign),
+              (t('Date'), x.date),
+              (t('Composant'), x.component),
+              (t('Description'), x.summary),
             ]),
             pw.SizedBox(height: 8),
           ],
@@ -333,15 +399,18 @@ class ReportPdf {
         // ------------------------------------------------------ Mentions
         pw.SizedBox(height: 24),
         pw.Text(
-            "S'il y a des erreurs sur l'une des informations du rapport, veuillez contacter le support CarAudit365.\n"
-            "Veuillez noter que les informations présentées ne sont pas fiables à 100 % : elles sont collectées auprès de diverses sources légales pour vous aider à prendre une décision éclairée.\n"
-            "Merci d'avoir utilisé CarAudit365.",
+            [
+              t("S'il y a des erreurs sur l'une des informations du rapport, veuillez contacter le support CarAudit365."),
+              t("Veuillez noter que les informations présentées ne sont pas fiables à 100 % : elles sont collectées auprès de diverses sources légales pour vous aider à prendre une décision éclairée."),
+              t("Merci d'avoir utilisé CarAudit365."),
+            ].join('\n'),
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey800)),
         if (r.isSample)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 8),
-            child: pw.Text('RAPPORT D\'EXEMPLE - données de démonstration.',
-                style: pw.TextStyle(font: bold, color: PdfColors.red)),
+            child: pw.Text(t("RAPPORT D'EXEMPLE - données de démonstration."),
+                style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold, color: PdfColors.red)),
           ),
       ],
     ));
@@ -355,7 +424,9 @@ class ReportPdf {
   static pw.Widget _cell(String t, {pw.Font? bold}) => pw.Padding(
         padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: pw.Text(t,
-            style: pw.TextStyle(font: bold, fontSize: 9),
+            style: pw.TextStyle(
+                fontWeight: bold == null ? null : pw.FontWeight.bold,
+                fontSize: 9),
             textAlign: pw.TextAlign.center),
       );
 
@@ -391,6 +462,30 @@ class ReportPdf {
         ),
       ],
     );
+  }
+
+  static (pw.Font, pw.Font)? _cjkCache;
+
+  /// Noto Sans SC (Google Fonts), téléchargée seulement pour un PDF en chinois.
+  static Future<(pw.Font, pw.Font)?> _cjkFonts() async {
+    if (_cjkCache != null) return _cjkCache;
+    const base = 'https://fonts.gstatic.com/s/notosanssc/v41/';
+    try {
+      Future<pw.Font> get(String f) async {
+        final res = await http
+            .get(Uri.parse('$base$f'))
+            .timeout(const Duration(seconds: 40));
+        if (res.statusCode != 200) throw Exception('font ${res.statusCode}');
+        return pw.Font.ttf(res.bodyBytes.buffer.asByteData());
+      }
+
+      return _cjkCache = (
+        await get('k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_FnYw.ttf'),
+        await get('k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaGzjCnYw.ttf'),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<Uint8List?> _loadImage(String src) async {

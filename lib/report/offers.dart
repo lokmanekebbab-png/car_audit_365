@@ -18,9 +18,8 @@ class ReportOffer {
 
   int get pricePerReport => (totalPrice / reports).round();
 
-  int? get discountPercent => fullPrice == null
-      ? null
-      : (100 - totalPrice * 100 / fullPrice!).round();
+  int? get discountPercent =>
+      fullPrice == null ? null : (100 - totalPrice * 100 / fullPrice!).round();
 
   String get label =>
       reports == 1 ? 'Vérifier 1 voiture' : 'Vérifier $reports voitures';

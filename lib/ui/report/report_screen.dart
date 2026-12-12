@@ -87,7 +87,7 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _pdf({required bool share}) async {
     setState(() => _pdfBusy = true);
     try {
-      final bytes = await ReportPdf.build(r);
+      final bytes = await ReportPdf.build(r, lang: context.lang);
       final name =
           'CarAudit365_${r.vin}_${r.generatedAt.toIso8601String().substring(0, 10)}.pdf';
       if (share) {

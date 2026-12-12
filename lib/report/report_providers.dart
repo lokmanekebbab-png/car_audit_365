@@ -11,6 +11,6 @@ final reportBuilderProvider = Provider<ReportBuilder>((ref) => ReportBuilder(
     ));
 
 /// Aperçu gratuit (décodage du VIN) avant l'achat.
-final vinPreviewProvider =
-    FutureProvider.autoDispose.family<VinDecodeResult, String>(
+final vinPreviewProvider = FutureProvider.autoDispose
+    .family<VinDecodeResult, String>(
         (ref, vin) => ref.watch(reportBuilderProvider).preview(vin));

@@ -91,7 +91,8 @@ class _ContactScreenState extends State<ContactScreen> {
           _label('Votre message'),
           TextField(controller: _message, maxLines: 5),
           const SizedBox(height: 24),
-          ElevatedButton(onPressed: _send, child: Text(context.tr('Continuer'))),
+          ElevatedButton(
+              onPressed: _send, child: Text(context.tr('Continuer'))),
         ],
       ),
     );

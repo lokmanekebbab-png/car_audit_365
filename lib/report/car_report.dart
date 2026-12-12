@@ -112,7 +112,8 @@ class CarReport {
     return out;
   }
 
-  int? get lastMileage => mileageChrono.isEmpty ? null : mileageChrono.last.mileage;
+  int? get lastMileage =>
+      mileageChrono.isEmpty ? null : mileageChrono.last.mileage;
 
   ReportLevel get mileageLevel => mileage.isEmpty
       ? ReportLevel.unknown
@@ -137,9 +138,8 @@ class CarReport {
     for (final m in mileage) {
       events.add(TimelineEvent(
         date: m.date,
-        title: rollbacks.contains(m)
-            ? 'Recul du compteur'
-            : 'Relevé kilométrique',
+        title:
+            rollbacks.contains(m) ? 'Recul du compteur' : 'Relevé kilométrique',
         description: m.source == null
             ? formatKm(m.mileage)
             : '${formatKm(m.mileage)} · ${m.source}',
@@ -241,8 +241,8 @@ DateTime? parseLooseDate(String raw) {
   }
   final compact = RegExp(r'^(\d{4})(\d{2})(\d{2})').firstMatch(s);
   if (compact != null) {
-    return DateTime(int.parse(compact[1]!), int.parse(compact[2]!),
-        int.parse(compact[3]!));
+    return DateTime(
+        int.parse(compact[1]!), int.parse(compact[2]!), int.parse(compact[3]!));
   }
   return null;
 }

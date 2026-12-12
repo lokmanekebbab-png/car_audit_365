@@ -4,16 +4,18 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:flutter/material.dart';
 
 /// Politique de confidentialité, conditions d'utilisation et cookies.
-/// Les textes juridiques sont en français (langue de référence).
+/// Textes disponibles en fr, ar, en et zh ; la version française fait foi.
 class LegalScreen extends StatelessWidget {
   final LegalDocKind kind;
   const LegalScreen({super.key, required this.kind});
 
   @override
   Widget build(BuildContext context) {
-    final doc = LegalDoc.of(kind);
+    final lang = context.lang.name;
+    final doc = LegalDoc.of(kind, lang);
+    final notice = LegalDoc.notice(lang);
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr(doc.title))),
+      appBar: AppBar(title: Text(doc.title)),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -23,12 +25,13 @@ class LegalScreen extends StatelessWidget {
           const SizedBox(height: 6),
           Text(doc.updated,
               style: TextStyle(color: context.muted, fontSize: 13)),
-          if (context.lang != AppLang.fr) ...[
+          if (notice.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(
-                context.tr(
-                    'Ce document juridique est disponible en français.'),
-                style: TextStyle(color: context.muted, fontSize: 13)),
+            Text(notice,
+                style: TextStyle(
+                    color: context.muted,
+                    fontSize: 13,
+                    fontStyle: FontStyle.italic)),
           ],
           const SizedBox(height: 20),
           for (final (t, b) in doc.sections) ...[
