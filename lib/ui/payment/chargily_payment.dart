@@ -189,15 +189,11 @@ Future<bool> payGarageVehicle(
             ? context.tr(
                 "Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
             : context.tr('Le paiement a échoué ou a été annulé.'));
-  } on CreditsApiException catch (_) {
+  } catch (e) {
+    debugPrint('Paiement carnet : $e');
     if (nav.canPop()) nav.pop();
-    if (context.mounted) {
-      await _result(
-          context,
-          false,
-          context
-              .tr('Paiement impossible pour le moment. Vérifie ta connexion.'));
-    }
+    if (context.mounted)
+      await _result(context, false, paymentError(context, e));
   }
   return false;
 }
@@ -293,23 +289,34 @@ Future<bool> _payWithServer(BuildContext context, WidgetRef ref, CreditsApi api,
             ? context.tr(
                 "Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
             : context.tr('Le paiement a échoué ou a été annulé.'));
-  } on CreditsApiException {
+  } catch (e) {
+    debugPrint('Paiement rapports : $e');
     if (nav.canPop()) nav.pop();
-    if (context.mounted) {
-      await _result(
-          context,
-          false,
-          context
-              .tr('Recherche impossible pour le moment. Réessaie plus tard.'));
-    }
-  } catch (_) {
-    if (nav.canPop()) nav.pop();
-    if (context.mounted) {
-      await _result(
-          context, false, context.tr('Pas de connexion Internet. Réessaie.'));
-    }
+    if (context.mounted)
+      await _result(context, false, paymentError(context, e));
   }
   return false;
+}
+
+/// Message précis pour une erreur de paiement, avec le code technique
+/// (à transmettre au support).
+String paymentError(BuildContext context, Object e) {
+  if (e is! CreditsApiException) {
+    return context.tr('Pas de connexion Internet. Réessaie.');
+  }
+  final c = e.code;
+  final msg = switch (c) {
+    'login_required' || 'invalid_token' => context.tr(
+        'Ta session a expiré. Déconnecte-toi puis reconnecte-toi, et réessaie.'),
+    'not_found' => context.tr(
+        'Le serveur CarAudit365 n’est pas à jour pour ce paiement. Réessaie plus tard.'),
+    'bad_vin' => context.tr('Numéro VIN invalide (17 caractères).'),
+    'not_yours' => context.tr('Ce paiement appartient à un autre compte.'),
+    _ when c.startsWith('chargily_') => context.tr(
+        'Chargily Pay refuse le paiement pour le moment. Réessaie plus tard.'),
+    _ => context.tr('Erreur du serveur CarAudit365. Réessaie plus tard.'),
+  };
+  return '$msg\n(${context.tr('code')} : $c)';
 }
 
 Future<void> _result(BuildContext context, bool ok, String message) =>

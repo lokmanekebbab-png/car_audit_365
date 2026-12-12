@@ -1343,4 +1343,12 @@ const Map<String, Tr> kTranslations = {
       "كلمة مرورك يديرها Google Firebase: لا يراها CarAudit365 أبدًا.",
       "Your password is handled by Google Firebase: CarAudit365 never sees it.",
       "你的密码由Google Firebase管理：CarAudit365永远看不到。"),
+  // Erreurs de paiement
+  "Ta session a expiré. Déconnecte-toi puis reconnecte-toi, et réessaie.": Tr("انتهت جلستك. سجّل الخروج ثم الدخول من جديد وأعد المحاولة.", "Your session has expired. Sign out, sign back in and try again.", "会话已过期。请退出后重新登录再试。"),
+  "Le serveur CarAudit365 n’est pas à jour pour ce paiement. Réessaie plus tard.": Tr("خادم CarAudit365 غير محدّث لهذا الدفع. أعد المحاولة لاحقًا.", "The CarAudit365 server is not up to date for this payment. Try again later.", "CarAudit365 服务器尚未支持此付款，请稍后再试。"),
+  "Numéro VIN invalide (17 caractères).": Tr("رقم الهيكل غير صالح (17 حرفًا).", "Invalid VIN (17 characters).", "车辆识别码无效（17 位）。"),
+  "Ce paiement appartient à un autre compte.": Tr("هذا الدفع تابع لحساب آخر.", "This payment belongs to another account.", "此付款属于另一个账户。"),
+  "Chargily Pay refuse le paiement pour le moment. Réessaie plus tard.": Tr("Chargily Pay يرفض الدفع حاليًا. أعد المحاولة لاحقًا.", "Chargily Pay is refusing the payment right now. Try again later.", "Chargily Pay 暂时拒绝付款，请稍后再试。"),
+  "Erreur du serveur CarAudit365. Réessaie plus tard.": Tr("خطأ في خادم CarAudit365. أعد المحاولة لاحقًا.", "CarAudit365 server error. Try again later.", "CarAudit365 服务器错误，请稍后再试。"),
+  "code": Tr("الرمز", "code", "代码"),
 };

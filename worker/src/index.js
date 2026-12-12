@@ -28,6 +28,7 @@ import {
   signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
 } from './lib.js';
 
+const WORKER_VERSION = '2026-12-12.2';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -476,7 +477,10 @@ async function route(req, env) {
   const url = new URL(req.url);
   const p = url.pathname;
 
-  if (req.method === 'GET' && p === '/') return json({ ok: true, service: 'caraudit365' });
+  // Version visible dans un navigateur : permet de vérifier le déploiement.
+  if (req.method === 'GET' && p === '/') {
+    return json({ ok: true, service: 'caraudit365', version: WORKER_VERSION, garage: true });
+  }
 
   if (p.startsWith('/s/')) {
     const r = await sosPublic(req, env, p);
