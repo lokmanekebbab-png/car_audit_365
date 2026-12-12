@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Requis pour les API véhicules (NHTSA vPIC, API Ninjas) et le backend -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Signalement (vol, accident, véhicule recherché) : position partagée
+         seulement quand l'utilisateur envoie le message lui-même. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="CarAudit365"
         android:name="${applicationName}"

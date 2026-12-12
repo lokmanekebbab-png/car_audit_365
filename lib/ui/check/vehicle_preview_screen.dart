@@ -5,7 +5,9 @@ import 'package:caraudit/report/account_store.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/report_providers.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
+import 'package:caraudit/providers/vehicle_history_provider.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
+import 'package:caraudit/ui/safety/wanted_alert.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +24,7 @@ class VehiclePreviewScreen extends ConsumerStatefulWidget {
 
 class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
   bool _building = false;
+  bool _wantedShown = false;
 
   Future<void> _getReport(VinDecodeResult decoded) async {
     final account = ref.read(accountProvider);
@@ -57,6 +60,25 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
   Widget build(BuildContext context) {
     final preview = ref.watch(vinPreviewProvider(widget.vin));
     final account = ref.watch(accountProvider);
+    // Contrôle de vol dès la recherche : un véhicule recherché est signalé
+    // tout de suite, même avant l'achat du rapport.
+    final stolen = ref.watch(stolenCheckProvider(widget.vin)).valueOrNull;
+    String? vehicleName(VinDecodeResult? d) {
+      final n = [d?.make, d?.model, d?.modelYear?.toString()]
+          .whereType<String>()
+          .join(' ');
+      return n.isEmpty ? null : n;
+    }
+
+    ref.listen(stolenCheckProvider(widget.vin), (_, next) {
+      final s = next.valueOrNull;
+      if (s == null || !s.stolen || _wantedShown) return;
+      _wantedShown = true;
+      showWantedDialog(context,
+          vin: widget.vin,
+          vehicle: vehicleName(preview.valueOrNull),
+          countries: stolenIn(s));
+    });
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Aperçu du véhicule'))),
       body: preview.when(
@@ -72,6 +94,13 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (stolen?.stolen == true) ...[
+                WantedBanner(
+                    vin: d.vin,
+                    vehicle: vehicleName(d),
+                    countries: stolenIn(stolen!)),
+                const SizedBox(height: 14),
+              ],
               CaCard(
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

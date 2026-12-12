@@ -48,6 +48,9 @@ class AccountState {
 
   /// null : langue du téléphone (français si non prise en charge).
   final AppLang? lang;
+
+  /// Détection de chute / choc (écran « Tout va bien ? »).
+  final bool fallDetection;
   final bool loaded;
 
   const AccountState({
@@ -56,6 +59,7 @@ class AccountState {
     this.invoices = const [],
     this.themeMode = ThemeMode.system,
     this.lang,
+    this.fallDetection = true,
     this.loaded = false,
   });
 
@@ -66,6 +70,7 @@ class AccountState {
     ThemeMode? themeMode,
     AppLang? lang,
     bool clearLang = false,
+    bool? fallDetection,
     bool? loaded,
   }) =>
       AccountState(
@@ -74,6 +79,7 @@ class AccountState {
         invoices: invoices ?? this.invoices,
         themeMode: themeMode ?? this.themeMode,
         lang: clearLang ? null : (lang ?? this.lang),
+        fallDetection: fallDetection ?? this.fallDetection,
         loaded: loaded ?? this.loaded,
       );
 
@@ -93,6 +99,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
   static const _kInvoices = 'acc_invoices';
   static const _kTheme = 'acc_theme';
   static const _kLang = 'acc_lang';
+  static const _kFall = 'acc_fall_detection';
 
   AccountNotifier({bool autoLoad = true}) : super(const AccountState()) {
     if (autoLoad) load();
@@ -122,6 +129,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
       lang: AppLang.values
           .where((l) => l.name == p.getString(_kLang))
           .firstOrNull,
+      fallDetection: p.getBool(_kFall) ?? true,
       loaded: true,
     );
   }
@@ -134,6 +142,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
     await p.setString(_kInvoices,
         jsonEncode(state.invoices.map((i) => i.toJson()).toList()));
     await p.setString(_kTheme, state.themeMode.name);
+    await p.setBool(_kFall, state.fallDetection);
     if (state.lang == null) {
       await p.remove(_kLang);
     } else {
@@ -167,6 +176,11 @@ class AccountNotifier extends StateNotifier<AccountState> {
 
   Future<void> setLang(AppLang? lang) async {
     state = state.copyWith(lang: lang, clearLang: lang == null);
+    await _save();
+  }
+
+  Future<void> setFallDetection(bool on) async {
+    state = state.copyWith(fallDetection: on);
     await _save();
   }
 

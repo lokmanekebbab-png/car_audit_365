@@ -4,7 +4,13 @@ import 'dart:io';
 
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/models/vehicle_history.dart';
+import 'package:caraudit/providers/vehicle_history_provider.dart';
 import 'package:caraudit/report/account_store.dart';
+import 'package:caraudit/safety/safety_service.dart';
+import 'package:caraudit/ui/safety/fall_alert_screen.dart';
+import 'package:caraudit/ui/safety/fall_watcher.dart';
+import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:caraudit/report/report_providers.dart';
 import 'package:caraudit/report/sample_report.dart';
 import 'package:caraudit/ui/account/account_screen.dart';
@@ -54,6 +60,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     AppLang lang = AppLang.fr,
     AccountState? account,
     double scroll = 0,
+    bool stolen = false,
+    bool settle = true,
     String? tap}) async {
   tester.view.physicalSize = const Size(1080, 2280);
   tester.view.devicePixelRatio = 2.75;
@@ -64,6 +72,9 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       accountProvider.overrideWith((ref) => _Acc(acc)),
       vinPreviewProvider.overrideWith(
           (ref, vin) async => sampleReport().decode),
+      stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
+          stolen: stolen,
+          countries: stolen ? const {'FR': true, 'ES': false, 'IT': false} : const {})),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -86,7 +97,11 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       await precacheImage(w.image, e);
     }
   });
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(seconds: 3));
+  }
   if (tap != null) {
     await tester.tap(find.text(tap).first);
     await tester.pumpAndSettle();
@@ -96,7 +111,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       await precacheImage((e.widget as Image).image, e);
     }
   });
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
   if (scroll != 0) {
     final rs = find.byKey(const Key('report-scroll'));
     for (var left = scroll; left > 0; left -= 600) {
@@ -114,16 +129,38 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
   }
   await expectLater(
       find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
+  if (!settle) {
+    await tester.pumpWidget(const SizedBox());
+  }
+}
+
+const _fallback = ['ArFallback', 'ZhFallback'];
+
+ButtonStyle? _fbButton(ButtonStyle? s) {
+  final ts = s?.textStyle?.resolve({});
+  if (s == null || ts == null) return s;
+  return s.copyWith(
+      textStyle: WidgetStatePropertyAll(
+          ts.copyWith(fontFamilyFallback: _fallback)));
 }
 
 ThemeData _fb(ThemeData t) => t.copyWith(
-    textTheme: t.textTheme
-        .apply(fontFamilyFallback: const ['ArFallback', 'ZhFallback']));
+    textTheme: t.textTheme.apply(fontFamilyFallback: _fallback),
+    appBarTheme: t.appBarTheme.copyWith(
+        titleTextStyle: t.appBarTheme.titleTextStyle
+            ?.copyWith(fontFamilyFallback: _fallback)),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+        style: _fbButton(t.elevatedButtonTheme.style)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _fbButton(t.outlinedButtonTheme.style)),
+    textButtonTheme:
+        TextButtonThemeData(style: _fbButton(t.textButtonTheme.style)));
 
 void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await _loadFonts();
+    FallWatcher.debugDisabled = true;
     BrandLogo.debugProvider = (slug) =>
         MemoryImage(File('tool/screens/logos/$slug.png').readAsBytesSync());
   });
@@ -153,6 +190,18 @@ void main() {
   testWidgets('16 anglais', (t) => shot(t, '16_anglais_compte', const AccountScreen(), lang: AppLang.en, account: withReports));
   testWidgets('17 plaque', (t) => shot(t, '17_plaque_algerie', const CheckScreen(), tap: 'IMM', scroll: 250));
   testWidgets('18 vin scan', (t) => shot(t, '18_vin_scanner', const CheckScreen(), scroll: 250));
+  final fix = GeoResult.ok(GeoFix(36.75383, 3.05882, 9, DateTime(2026, 12, 12, 11, 42)));
+  testWidgets('19 vole apercu', (t) => shot(t, '19_vehicule_vole_alerte',
+      const VehiclePreviewScreen(vin: 'VF1BB05CF26012345'), stolen: true));
+  testWidgets('20 signalement vole', (t) => shot(t, '20_signalement_vehicule_vole',
+      IncidentScreen(initialType: IncidentType.wanted, vin: 'VF1BB05CF26012345',
+          vehicle: 'Renault Clio 2007', stolenCountries: const ['FR'], debugLocation: fix)));
+  testWidgets('21 signaler incident', (t) => shot(t, '21_signaler_incident',
+      IncidentScreen(debugLocation: fix)));
+  testWidgets('22 chute', (t) => shot(t, '22_chute_tout_va_bien', const FallAlertScreen(), settle: false));
+  testWidgets('23 compte securite', (t) => shot(t, '23_compte_securite', const AccountScreen(), account: withReports, scroll: 200));
+  testWidgets('24 arabe signalement', (t) => shot(t, '24_arabe_signalement',
+      IncidentScreen(initialType: IncidentType.accident, debugLocation: fix), lang: AppLang.ar));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }

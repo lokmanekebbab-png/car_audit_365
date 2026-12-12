@@ -2,6 +2,7 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/ui/account/account_screen.dart';
 import 'package:caraudit/ui/check/check_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
+import 'package:caraudit/ui/safety/fall_watcher.dart';
 import 'package:flutter/material.dart';
 
 /// Écran principal : Rapports · Vérifie une auto · Compte.
@@ -20,7 +21,8 @@ class MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return FallWatcher(
+        child: Scaffold(
       body: IndexedStack(
         index: _index,
         children: const [ReportsScreen(), CheckScreen(), AccountScreen()],
@@ -43,6 +45,6 @@ class MainScreenState extends State<MainScreen> {
               label: context.tr('Compte')),
         ],
       ),
-    );
+    ));
   }
 }

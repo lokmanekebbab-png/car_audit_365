@@ -10,6 +10,7 @@ import 'package:caraudit/report/sample_report.dart';
 import 'package:caraudit/ui/check/vehicle_preview_screen.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
+import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -140,7 +141,15 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   Widget build(BuildContext context) {
     final account = ref.watch(accountProvider);
     return Scaffold(
-      appBar: AppBar(title: const CaLogoTitle()),
+      appBar: AppBar(title: const CaLogoTitle(), actions: [
+        IconButton(
+          key: const Key('sos-button'),
+          tooltip: context.tr('Signaler un incident'),
+          icon: const Icon(Icons.sos, color: CaTheme.danger),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const IncidentScreen())),
+        ),
+      ]),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [

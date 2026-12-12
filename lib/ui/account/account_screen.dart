@@ -9,6 +9,7 @@ import 'package:caraudit/ui/account/legal_screen.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -68,6 +69,21 @@ class AccountScreen extends ConsumerWidget {
                 onTap: () => push(const _InvoicesScreen())),
             tile(Icons.bar_chart, "Historique d'utilisation",
                 onTap: () => push(const _UsageScreen())),
+          ]),
+          group(label: 'Sécurité', children: [
+            tile(Icons.sos, 'Signaler un incident',
+                color: CaTheme.danger,
+                onTap: () => push(const IncidentScreen())),
+            SwitchListTile(
+              key: const Key('fall-switch'),
+              secondary: const Icon(Icons.vibration),
+              title: Text(context.tr('Détection de chute'),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(context.tr(
+                  "Si le téléphone détecte une chute ou un choc violent pendant que l'application est ouverte, il te demande si tout va bien.")),
+              value: account.fallDetection,
+              onChanged: notifier.setFallDetection,
+            ),
           ]),
           group(label: 'Apparence', children: [
             Padding(

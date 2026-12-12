@@ -34,7 +34,7 @@ jobs:
       - run: flutter pub get
 
       - name: Tests des API véhicules
-        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart test/vehicle_history_test.dart test/chargily_service_test.dart test/report_test.dart test/vin_scan_plate_test.dart
+        run: flutter test test/vin_utils_test.dart test/vehicle_repository_test.dart test/vehicle_history_test.dart test/chargily_service_test.dart test/report_test.dart test/vin_scan_plate_test.dart test/safety_test.dart
 
       # Clé API Ninjas facultative : Settings > Secrets and variables > Actions
       # > New repository secret, nom API_NINJAS_KEY. Sans secret, l'app

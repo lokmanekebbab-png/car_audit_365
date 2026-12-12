@@ -372,4 +372,85 @@ const Map<String, Tr> kTranslations = {
       'تعذر البحث حاليًا. أعد المحاولة لاحقًا.',
       'Search unavailable right now. Try again later.',
       '暂时无法查询，请稍后再试。'),
+  // Sécurité : signalements, véhicule recherché, chute
+  'Accident':
+      Tr('حادث', 'Accident', '事故'),
+  'Accès à la position refusé.':
+      Tr('تم رفض الوصول إلى الموقع.', 'Location access denied.', '位置权限被拒绝。'),
+  'Actualiser':
+      Tr('تحديث', 'Refresh', '刷新'),
+  'Alerter la Police / Gendarmerie':
+      Tr('تنبيه الشرطة / الدرك', 'Alert Police / Gendarmerie', '报警（警察/宪兵）'),
+  'Alerter les autorités':
+      Tr('تنبيه السلطات', 'Alert the authorities', '通知有关部门'),
+  'Appeler les secours':
+      Tr('الاتصال بالنجدة', 'Call emergency services', '拨打急救电话'),
+  'Aucune application disponible pour cette action.':
+      Tr('لا يوجد تطبيق متاح لهذا الإجراء.', 'No app available for this action.', '没有可执行此操作的应用。'),
+  'Autre incident':
+      Tr('حادثة أخرى', 'Other incident', '其他事件'),
+  'Ce véhicule figure dans une base de véhicules volés. Tu peux alerter la Police ou la Gendarmerie avec ta position actuelle.':
+      Tr('هذه المركبة مسجلة في قاعدة بيانات المركبات المسروقة. يمكنك تنبيه الشرطة أو الدرك مع موقعك الحالي.', 'This vehicle appears in a stolen-vehicle database. You can alert the Police or Gendarmerie with your current location.', '该车辆出现在被盗车辆数据库中。你可以附上当前位置通知警察或宪兵。'),
+  'Chute ou choc détecté':
+      Tr('تم رصد سقوط أو صدمة', 'Fall or impact detected', '检测到跌落或撞击'),
+  'Détection de chute':
+      Tr('رصد السقوط', 'Fall detection', '跌落检测'),
+  'Envoyer par SMS':
+      Tr('إرسال عبر SMS', 'Send by SMS', '通过短信发送'),
+  'Gendarmerie nationale':
+      Tr('الدرك الوطني', 'National Gendarmerie', '国家宪兵'),
+  'Immatriculation ou VIN (facultatif)':
+      Tr('رقم الترقيم أو VIN (اختياري)', 'Plate or VIN (optional)', '车牌或VIN码（可选）'),
+  'J\'ai besoin d\'aide':
+      Tr('أحتاج إلى مساعدة', 'I need help', '我需要帮助'),
+  'Je vais bien':
+      Tr('أنا بخير', 'I\'m fine', '我没事'),
+  'La localisation du téléphone est désactivée.':
+      Tr('خدمة الموقع في الهاتف معطلة.', 'The phone\'s location is turned off.', '手机定位已关闭。'),
+  'Le signalement sera envoyé sans position.':
+      Tr('سيتم إرسال البلاغ بدون الموقع.', 'The report will be sent without a location.', '报告将不含位置信息。'),
+  'Ne t\'approche pas du véhicule et ne confronte personne. Préviens la Police ou la Gendarmerie avec la position ci-dessous.':
+      Tr('لا تقترب من المركبة ولا تواجه أحدًا. أبلغ الشرطة أو الدرك مع الموقع أدناه.', 'Don\'t approach the vehicle or confront anyone. Alert the Police or Gendarmerie with the location below.', '不要靠近车辆，也不要与任何人对峙。请附上下方位置通知警察或宪兵。'),
+  'Partager le signalement':
+      Tr('مشاركة البلاغ', 'Share the report', '分享报告'),
+  'Plus tard':
+      Tr('لاحقًا', 'Later', '稍后'),
+  'Police (DGSN) numéro vert':
+      Tr('الشرطة (DGSN) الرقم الأخضر', 'Police (DGSN) hotline', '警察（DGSN）免费热线'),
+  'Police secours':
+      Tr('نجدة الشرطة', 'Police emergency', '警察急救'),
+  'Position indisponible.':
+      Tr('الموقع غير متوفر.', 'Location unavailable.', '位置不可用。'),
+  'Protection civile':
+      Tr('الحماية المدنية', 'Civil Protection', '民防'),
+  'Précision ± {m} m · {t}':
+      Tr('الدقة ± {m} م · {t}', 'Accuracy ± {m} m · {t}', '精度 ± {m} 米 · {t}'),
+  'Que se passe-t-il ? (facultatif)':
+      Tr('ماذا يحدث؟ (اختياري)', 'What\'s happening? (optional)', '发生了什么？（可选）'),
+  'Recherche de ta position…':
+      Tr('جارٍ تحديد موقعك…', 'Finding your location…', '正在获取你的位置…'),
+  'Rien n\'est envoyé automatiquement : tu choisis le destinataire et tu confirmes l\'envoi. La Police et la Gendarmerie ne reçoivent pas encore les signalements directement depuis l\'application.':
+      Tr('لا يُرسل أي شيء تلقائيًا: أنت تختار المستلم وتؤكد الإرسال. الشرطة والدرك لا يستقبلان البلاغات مباشرة من التطبيق بعد.', 'Nothing is sent automatically: you choose the recipient and confirm sending. The Police and Gendarmerie do not yet receive reports directly from the app.', '不会自动发送任何内容：由你选择收件人并确认发送。警察和宪兵目前还不能直接从应用接收报告。'),
+  'Sans réponse, l\'écran d\'appel des secours s\'ouvrira.':
+      Tr('بدون رد، ستُفتح شاشة الاتصال بالنجدة.', 'Without an answer, the emergency call screen will open.', '若无回应，将打开急救呼叫页面。'),
+  'Si le téléphone détecte une chute ou un choc violent pendant que l\'application est ouverte, il te demande si tout va bien.':
+      Tr('إذا رصد الهاتف سقوطًا أو صدمة قوية أثناء فتح التطبيق، سيسألك إن كنت بخير.', 'If the phone detects a fall or violent impact while the app is open, it asks if you are OK.', '应用打开时，如果手机检测到跌落或剧烈撞击，会询问你是否安好。'),
+  'Si tu es blessé ou en danger, appelle les secours. Sinon, tu peux envoyer ta position à un proche.':
+      Tr('إذا كنت مصابًا أو في خطر، اتصل بالنجدة. وإلا يمكنك إرسال موقعك إلى أحد أقاربك.', 'If you are injured or in danger, call emergency services. Otherwise, you can send your location to someone close.', '如果你受伤或处于危险中，请拨打急救电话。否则，你可以把位置发给亲友。'),
+  'Signaler un incident':
+      Tr('الإبلاغ عن حادثة', 'Report an incident', '报告事件'),
+  'Signalé dans : {c}':
+      Tr('مُبلّغ عنها في: {c}', 'Reported in: {c}', '报案国家：{c}'),
+  'Sécurité':
+      Tr('الأمان', 'Safety', '安全'),
+  'Ta position':
+      Tr('موقعك', 'Your location', '你的位置'),
+  'Ton téléphone a détecté une chute ou un choc violent.':
+      Tr('رصد هاتفك سقوطًا أو صدمة قوية.', 'Your phone detected a fall or a violent impact.', '你的手机检测到跌落或剧烈撞击。'),
+  'Tout va bien ?':
+      Tr('هل أنت بخير؟', 'Are you OK?', '你还好吗？'),
+  'Type de signalement':
+      Tr('نوع البلاغ', 'Report type', '报告类型'),
+  'Véhicule signalé volé':
+      Tr('مركبة مُبلّغ عنها كمسروقة', 'Vehicle reported stolen', '车辆已被报失窃'),
 };

@@ -4,6 +4,7 @@ import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/report_pdf.dart';
 import 'package:caraudit/ui/report/mileage_chart.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/safety/wanted_alert.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -544,10 +545,13 @@ class _ReportScreenState extends State<ReportScreen> {
             title: context.tr('Contrôle de vol indisponible.'))
       else ...[
         s.stolen
-            ? Callout(
-                level: ReportLevel.warning,
-                title: context.tr('Attention'),
-                body: context.tr('Ce véhicule est signalé volé !'))
+            ? WantedBanner(
+                vin: r.vin,
+                vehicle: [r.decode.make, r.decode.model,
+                        r.decode.modelYear?.toString()]
+                    .whereType<String>()
+                    .join(' '),
+                countries: stolenIn(s))
             : Callout(
                 level: ReportLevel.ok,
                 title: context.tr('Aucun problème détecté'),
