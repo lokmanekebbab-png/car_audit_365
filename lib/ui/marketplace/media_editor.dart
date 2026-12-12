@@ -12,11 +12,11 @@ import 'package:image_picker/image_picker.dart';
 const kListingVideoMax = 50 * 1024 * 1024;
 
 /// Une photo ou une vidéo d'annonce : déjà en ligne (key) ou nouvelle (bytes).
-class MediaItem {
+class ListingMedia {
   final String? key;
   final Uint8List? bytes;
   final bool video;
-  const MediaItem({this.key, this.bytes, this.video = false});
+  const ListingMedia({this.key, this.bytes, this.video = false});
 }
 
 /// Photos et vidéos en cours de modification (ajout, remplacement,
@@ -24,8 +24,8 @@ class MediaItem {
 class MediaDraft extends ChangeNotifier {
   final int maxPhotos;
   final int maxVideos;
-  final List<MediaItem> photos;
-  final List<MediaItem> videos;
+  final List<ListingMedia> photos;
+  final List<ListingMedia> videos;
   final List<String> removed = [];
 
   MediaDraft(
@@ -33,22 +33,22 @@ class MediaDraft extends ChangeNotifier {
       List<String> videos = const [],
       this.maxPhotos = 6,
       this.maxVideos = 3})
-      : photos = [for (final k in photos) MediaItem(key: k)],
-        videos = [for (final k in videos) MediaItem(key: k, video: true)];
+      : photos = [for (final k in photos) ListingMedia(key: k)],
+        videos = [for (final k in videos) ListingMedia(key: k, video: true)];
 
   bool get changed =>
       removed.isNotEmpty ||
       photos.any((p) => p.bytes != null) ||
       videos.any((p) => p.bytes != null);
 
-  List<MediaItem> _list(bool video) => video ? videos : photos;
+  List<ListingMedia> _list(bool video) => video ? videos : photos;
 
-  void add(MediaItem m) {
+  void add(ListingMedia m) {
     _list(m.video).add(m);
     notifyListeners();
   }
 
-  void replace(MediaItem old, MediaItem m) {
+  void replace(ListingMedia old, ListingMedia m) {
     final l = _list(old.video);
     final i = l.indexOf(old);
     if (i < 0) return;
@@ -57,13 +57,13 @@ class MediaDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  void remove(MediaItem m) {
+  void remove(ListingMedia m) {
     _list(m.video).remove(m);
     if (m.key != null) removed.add(m.key!);
     notifyListeners();
   }
 
-  void makeCover(MediaItem m) {
+  void makeCover(ListingMedia m) {
     photos
       ..remove(m)
       ..insert(0, m);
@@ -72,7 +72,7 @@ class MediaDraft extends ChangeNotifier {
 
   /// Envoie les nouveaux fichiers, supprime les anciens, renvoie les clés.
   Future<(List<String>, List<String>)> upload(ProCloud cloud) async {
-    Future<List<String>> keys(List<MediaItem> l) async => [
+    Future<List<String>> keys(List<ListingMedia> l) async => [
           for (final m in l)
             m.key ??
                 await (m.video
@@ -92,12 +92,12 @@ class MediaDraft extends ChangeNotifier {
   }
 }
 
-Future<MediaItem?> pickMediaItem(BuildContext context,
+Future<ListingMedia?> pickMediaItem(BuildContext context,
     {required bool video}) async {
   if (!video) {
     final f = await pickPhoto(context);
     if (f == null) return null;
-    return MediaItem(bytes: await compressPhoto(f));
+    return ListingMedia(bytes: await compressPhoto(f));
   }
   final src = await showModalBottomSheet<ImageSource>(
     context: context,
@@ -126,7 +126,7 @@ Future<MediaItem?> pickMediaItem(BuildContext context,
     }
     return null;
   }
-  return MediaItem(bytes: await f.readAsBytes(), video: true);
+  return ListingMedia(bytes: await f.readAsBytes(), video: true);
 }
 
 /// Grille de photos et vidéos modifiable.
@@ -184,7 +184,7 @@ class MediaEditor extends StatelessWidget {
     ]);
   }
 
-  Future<void> _menu(BuildContext context, MediaItem m,
+  Future<void> _menu(BuildContext context, ListingMedia m,
       {required bool cover}) async {
     final a = await showModalBottomSheet<String>(
       context: context,
@@ -223,7 +223,7 @@ class MediaEditor extends StatelessWidget {
 }
 
 class _MediaTile extends ConsumerWidget {
-  final MediaItem item;
+  final ListingMedia item;
   final bool cover;
   final VoidCallback onTap;
   const _MediaTile(

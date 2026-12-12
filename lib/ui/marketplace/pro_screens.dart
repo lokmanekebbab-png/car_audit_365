@@ -278,7 +278,7 @@ class ProSpaceScreen extends ConsumerWidget {
             MarketMenuRow(
                 icon: Icons.store_outlined,
                 label: 'Ma boutique',
-                trailing: active ? null : '🔒',
+                trailing: active ? null : 'PRO',
                 onTap: active
                     ? () => marketPush(context, const MyPartAdsScreen())
                     : locked),
@@ -297,13 +297,13 @@ class ProSpaceScreen extends ConsumerWidget {
             MarketMenuRow(
                 icon: Icons.storefront_outlined,
                 label: 'Mon showroom',
-                trailing: active ? null : '🔒',
+                trailing: active ? null : 'PRO',
                 onTap: locked),
             const Divider(height: 1),
             MarketMenuRow(
                 icon: Icons.insights_outlined,
                 label: 'Statistiques',
-                trailing: active ? null : '🔒',
+                trailing: active ? null : 'PRO',
                 onTap: locked),
           ]),
         ),

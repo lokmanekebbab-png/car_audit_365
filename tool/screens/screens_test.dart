@@ -55,6 +55,12 @@ import 'package:caraudit/ui/insurance/insurance_screen.dart';
 import 'package:caraudit/ui/splash_screen.dart';
 import 'package:caraudit/ui/maintenance/add_maintenance_screen.dart';
 import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
+import 'package:caraudit/marketplace/pro_cloud.dart';
+import 'package:caraudit/marketplace/pro_models.dart';
+import 'package:caraudit/ui/marketplace/pro_screens.dart';
+import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
+import 'package:caraudit/ui/marketplace/review_screens.dart';
+import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -150,6 +156,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       catalogRepositoryProvider.overrideWithValue(_sampleCatalog()),
       marketCloudProvider.overrideWithValue(_market),
       keyVaultProvider.overrideWithValue(_vault),
+      proCloudProvider.overrideWithValue(_pro),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
           stolen: stolen,
           countries: stolen
@@ -184,8 +191,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
   }
   if (tap != null) {
     final byKey = find.byKey(Key(tap));
-    await tester.tap(
-        byKey.evaluate().isNotEmpty ? byKey.first : find.text(tap).first);
+    await tester
+        .tap(byKey.evaluate().isNotEmpty ? byKey.first : find.text(tap).first);
     await tester.pumpAndSettle();
   }
   await tester.runAsync(() async {
@@ -280,14 +287,146 @@ Future<void> _seedMarket() async {
   await seller.sendMedia(_thread, 'u2', MsgType.photo,
       File('tool/screens/samples/clio3.jpg').readAsBytesSync(),
       ext: 'jpg');
-  await buyer.sendMedia(_thread, 'u1', MsgType.voice,
-      Uint8List.fromList(List.filled(2000, 7)),
+  await buyer.sendMedia(
+      _thread, 'u1', MsgType.voice, Uint8List.fromList(List.filled(2000, 7)),
       ext: 'm4a', durationMs: 14000);
   await seller.sendLocation(_thread, 'u2', lat: 36.26389, lng: 6.69389);
   await seller.sendText(_thread, 'u2',
       'Je suis à El Khroub, on peut se voir samedi devant le centre de contrôle.');
 }
+
 final _media = MemoryMediaService();
+
+// Compte pro, pièces, commandes, avis.
+final _pro = MemoryProCloud();
+ProAccount _proAccount(ProStatus st, {DateTime? until}) =>
+    ProAccount.fromMap('u1', {
+      'businessName': 'Auto Pièces El Khroub',
+      'activity': 'parts',
+      'rc': '25B0081234-00/25',
+      'nif': '002525008123456',
+      'nis': '002525010081234',
+      'wilaya': 'Constantine',
+      'address': 'Cité 1000 logements, El Khroub',
+      'phone': '0555 12 34 56',
+      'docs': {
+        'rc': 'pro/u1/rc.jpg',
+        'nif': 'pro/u1/nif.jpg',
+        'nis': 'pro/u1/nis.jpg'
+      },
+      'status': st.name,
+      'submittedAt': DateTime.now().subtract(const Duration(days: 1)),
+      'paidUntil': until,
+      'displayName': 'Luka',
+    });
+
+void _seedPro() {
+  final now = DateTime.now();
+  final jpg = File('tool/screens/samples/clio3.jpg').readAsBytesSync();
+  _pro.files['mp/u2/a.jpg'] = jpg;
+  _pro.files['mp/u2/b.jpg'] = jpg;
+  _pro.files['mp/u2/c.mp4'] = Uint8List(10);
+  _pro.files['pro/u1/rc.jpg'] = jpg;
+  _pro.files['pro/u1/nif.jpg'] = jpg;
+  _pro.files['pro/u1/nis.jpg'] = jpg;
+  _pro.parts.addAll([
+    PartAd(
+        id: 'p1',
+        ownerUid: 'u2',
+        sellerType: SellerType.individual,
+        title: 'Rétroviseur gauche électrique Clio 3',
+        category: PartCategory.spareParts,
+        condition: ItemCondition.used,
+        price: 8000,
+        wilaya: 'Constantine',
+        compatibility: 'Renault Clio 3 2005-2012',
+        description:
+            'Rétroviseur complet avec moteur et clignotant, aucun choc.',
+        photos: const ['mp/u2/a.jpg', 'mp/u2/b.jpg'],
+        videos: const ['mp/u2/c.mp4'],
+        homeFee: 700,
+        stopDeskFee: 400,
+        createdAt: now.subtract(const Duration(hours: 3))),
+    PartAd(
+        id: 'p2',
+        ownerUid: 'u3',
+        sellerType: SellerType.pro,
+        title: '4 pneus Michelin Primacy 4 205/55 R16',
+        category: PartCategory.tyres,
+        condition: ItemCondition.newItem,
+        price: 64000,
+        wilaya: 'Alger',
+        homeFee: 1200,
+        createdAt: now.subtract(const Duration(days: 1))),
+  ]);
+  _pro.orders.add(PartOrder(
+      id: 'o1',
+      partId: 'p9',
+      partTitle: 'Filtre à huile Bosch Golf 7',
+      category: PartCategory.consumables,
+      price: 1500,
+      delivery: DeliveryMode.stopdesk,
+      deliveryFee: 400,
+      amount: 1900,
+      commissionRate: 3,
+      commission: 45,
+      sellerNet: 1855,
+      buyerUid: 'u1',
+      sellerUid: 'u2',
+      shipping: const Shipping(
+          name: 'Luka B',
+          phone: '0555123456',
+          wilaya: 'Constantine',
+          stopdesk: 'Yalidine El Khroub'),
+      status: OrderStatus.received,
+      sellerName: 'Samir',
+      sellerPhone: '0661 00 00 00',
+      tracking: 'YAL-48213',
+      createdAt: now.subtract(const Duration(days: 4))));
+  _pro.orders.add(PartOrder(
+      id: 'o2',
+      partId: 'p8',
+      partTitle: 'Plaquettes de frein avant Clio 4',
+      category: PartCategory.spareParts,
+      price: 6000,
+      delivery: DeliveryMode.home,
+      deliveryFee: 700,
+      amount: 6700,
+      commissionRate: 5,
+      commission: 300,
+      sellerNet: 6400,
+      buyerUid: 'u5',
+      sellerUid: 'u1',
+      shipping: const Shipping(
+          name: 'Amine K',
+          phone: '0770112233',
+          wilaya: 'Oran',
+          commune: 'Bir El Djir',
+          address: 'Cité USTO, bâtiment 12'),
+      status: OrderStatus.paid,
+      createdAt: now.subtract(const Duration(hours: 5))));
+  for (final (i, r, c) in [
+    (1, 5, 'Pièce conforme, bien emballée, envoyée le jour même.'),
+    (2, 4, 'Bon vendeur, livraison un peu lente.'),
+    (3, 5, ''),
+  ]) {
+    _pro.reviews.add(SellerReview(
+        id: 'r$i',
+        kind: 'order',
+        sellerUid: 'u2',
+        buyerUid: 'b$i',
+        buyerName: ['Karim', 'Nadia', 'Yacine'][i - 1],
+        rating: r,
+        comment: c,
+        subjectTitle: 'Pièce Clio 3',
+        createdAt: now.subtract(Duration(days: i * 6))));
+  }
+  _pro.quotas['u1'] = SellerQuota(
+      lastCarAt: now.subtract(const Duration(days: 20)),
+      partsPeriod: SellerQuota.periodOf(now),
+      partsCount: 7);
+  _pro.admins.add('u1');
+}
 
 MediaItem _mi(String key, String file, MediaPhase ph, String cat, DateTime at,
     {bool video = false,
@@ -604,6 +743,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await _loadFonts();
     await _seedMarket();
+    _seedPro();
     FallWatcher.debugDisabled = true;
     VehiclePreviewScreen.minScan = Duration.zero;
     SearchSound.enabled = false;
@@ -1031,8 +1171,8 @@ void main() {
           account: withReports));
   testWidgets(
       'market 81 accueil suite',
-      (t) => shot(t, '81_marketplace_accueil_suite',
-          const MainScreen(initialTab: 2),
+      (t) => shot(
+          t, '81_marketplace_accueil_suite', const MainScreen(initialTab: 2),
           account: withReports, scroll: 700));
   testWidgets('market 82 pieces',
       (t) => shot(t, '82_pieces_accueil', const PartsHomeScreen(), user: luka));
@@ -1065,26 +1205,25 @@ void main() {
       (t) => shot(t, '88_fiche_annonce', const ListingDetailScreen(id: 'l3')));
   testWidgets(
       'market 89 fiche inspection',
-      (t) => shot(t, '89_fiche_annonce_inspection',
-          const ListingDetailScreen(id: 'l3'),
+      (t) => shot(
+          t, '89_fiche_annonce_inspection', const ListingDetailScreen(id: 'l3'),
           scroll: 1250));
   testWidgets(
       'market 90 showroom',
-      (t) => shot(
-          t, '90_showroom_auto_prestige', const ShowroomScreen(id: 'sr-prestige')));
+      (t) => shot(t, '90_showroom_auto_prestige',
+          const ShowroomScreen(id: 'sr-prestige')));
   testWidgets(
       'market 91 showroom suite',
-      (t) => shot(t, '91_showroom_vehicules',
-          const ShowroomScreen(id: 'sr-prestige'),
+      (t) => shot(
+          t, '91_showroom_vehicules', const ShowroomScreen(id: 'sr-prestige'),
           scroll: 650));
   testWidgets(
       'market 92 verification',
-      (t) => shot(t, '92_centre_verification',
-          const VerificationCenterScreen()));
+      (t) =>
+          shot(t, '92_centre_verification', const VerificationCenterScreen()));
   testWidgets(
       'market 93 verification badges',
-      (t) => shot(t, '93_badges_verification',
-          const VerificationCenterScreen(),
+      (t) => shot(t, '93_badges_verification', const VerificationCenterScreen(),
           scroll: 1100));
   testWidgets('market 94 depot',
       (t) => shot(t, '94_depot_annonce', const SellFlowScreen()));
@@ -1102,8 +1241,8 @@ void main() {
           mode: ThemeMode.dark));
   testWidgets(
       'market 98 chinois',
-      (t) => shot(t, '98_fiche_annonce_chinois',
-          const ListingDetailScreen(id: 'l1'),
+      (t) => shot(
+          t, '98_fiche_annonce_chinois', const ListingDetailScreen(id: 'l1'),
           lang: AppLang.zh));
   testWidgets(
       'market 99 anglais',
@@ -1111,8 +1250,7 @@ void main() {
           lang: AppLang.en));
 
   // ---- Messagerie chiffrée
-  testWidgets(
-      'market 100 messages',
+  testWidgets('market 100 messages',
       (t) => shot(t, '100_mes_messages', const ThreadsScreen(), user: luka));
   testWidgets(
       'market 101 conversation',
@@ -1124,8 +1262,8 @@ void main() {
           user: luka, tap: 'chat-safety'));
   testWidgets(
       'market 103 joindre',
-      (t) => shot(t, '103_joindre_photo_video_position',
-          ChatScreen(thread: _thread),
+      (t) => shot(
+          t, '103_joindre_photo_video_position', ChatScreen(thread: _thread),
           user: luka, tap: 'chat-attach'));
   testWidgets(
       'market 104 fiche message',
@@ -1136,4 +1274,111 @@ void main() {
       'market 105 arabe',
       (t) => shot(t, '105_conversation_arabe', ChatScreen(thread: _thread),
           user: luka, lang: AppLang.ar));
+
+  // ---- Compte professionnel, pièces, avis
+  void setPro(ProAccount? p) {
+    if (p == null) {
+      _pro.pros.remove('u1');
+    } else {
+      _pro.pros['u1'] = p;
+    }
+  }
+
+  testWidgets('market 106 pro aucun', (t) async {
+    setPro(null);
+    await shot(t, '106_espace_pro_creer', const ProSpaceScreen(), user: luka);
+  });
+  testWidgets('market 107 demande pro', (t) async {
+    setPro(null);
+    await shot(t, '107_demande_compte_pro', const ProApplyScreen(),
+        user: luka, scroll: 900);
+  });
+  testWidgets('market 108 pro verification', (t) async {
+    setPro(_proAccount(ProStatus.pending));
+    await shot(t, '108_pro_en_verification', const ProSpaceScreen(),
+        user: luka);
+  });
+  testWidgets('market 109 pro a payer', (t) async {
+    setPro(_proAccount(ProStatus.approved));
+    await shot(t, '109_pro_valide_abonnement', const ProSpaceScreen(),
+        user: luka);
+  });
+  testWidgets('market 110 pro actif', (t) async {
+    setPro(_proAccount(ProStatus.approved,
+        until: DateTime.now().add(const Duration(days: 24))));
+    await shot(t, '110_pro_actif_commissions', const ProSpaceScreen(),
+        user: luka, scroll: 700);
+  });
+  testWidgets('market 111 vendre piece', (t) async {
+    setPro(null);
+    await shot(t, '111_vendre_piece_particulier', const SellPartScreen(),
+        user: luka, scroll: 1500);
+  });
+  testWidgets('market 112 fiche piece', (t) async {
+    await shot(
+        t, '112_fiche_piece_achat_protege', PartAdScreen(ad: _pro.parts.first),
+        user: luka, scroll: 300);
+  });
+  testWidgets('market 113 achat livraison', (t) async {
+    await shot(t, '113_achat_livraison', BuyPartScreen(ad: _pro.parts.first),
+        user: luka, scroll: 500);
+  });
+  testWidgets(
+      'market 114 commande recue',
+      (t) => shot(t, '114_commande_recue_noter',
+          const OrderScreen(orderId: 'o1', sales: false),
+          user: luka));
+  testWidgets(
+      'market 115 noter',
+      (t) => shot(t, '115_noter_vendeur',
+          const OrderScreen(orderId: 'o1', sales: false),
+          user: luka, tap: 'order-rate'));
+  testWidgets(
+      'market 116 avis',
+      (t) => shot(
+          t, '116_avis_vendeur', const SellerReviewsScreen(sellerUid: 'u2'),
+          user: luka));
+  testWidgets(
+      'market 117 signaler',
+      (t) => shot(t, '117_signaler_vendeur',
+          const OrderScreen(orderId: 'o1', sales: false),
+          user: luka, tap: 'Signaler un problème avec le vendeur'));
+  testWidgets(
+      'market 118 medias',
+      (t) => shot(
+          t,
+          '118_gerer_photos_videos',
+          EditMediaScreen(
+              title: 'Rétroviseur gauche électrique Clio 3',
+              photos: const ['mp/u2/a.jpg', 'mp/u2/b.jpg'],
+              videos: const ['mp/u2/c.mp4'],
+              maxPhotos: 6,
+              maxVideos: 3,
+              save: (p, v) async {}),
+          user: luka));
+  testWidgets('market 119 limite voiture', (t) async {
+    setPro(null);
+    await shot(t, '119_limite_voiture_particulier', const SellFlowScreen(),
+        user: luka);
+  });
+  testWidgets(
+      'market 120 vente a expedier',
+      (t) => shot(t, '120_vente_a_expedier',
+          const OrderScreen(orderId: 'o2', sales: true),
+          user: luka));
+  testWidgets('market 121 admin pro', (t) async {
+    setPro(_proAccount(ProStatus.pending));
+    await shot(t, '121_admin_validation_pro',
+        AdminProDetail(pro: _proAccount(ProStatus.pending)),
+        user: luka, scroll: 800);
+  });
+  testWidgets(
+      'market 122 arabe piece',
+      (t) => shot(
+          t, '122_fiche_piece_arabe', PartAdScreen(ad: _pro.parts.first),
+          user: luka, lang: AppLang.ar));
+  testWidgets(
+      'market 123 pieces accueil',
+      (t) => shot(t, '123_pieces_annonces', const PartsHomeScreen(),
+          user: luka, scroll: 1100));
 }
