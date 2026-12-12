@@ -73,10 +73,12 @@ public class MainActivity extends FlutterActivity {
      * Choc détecté par le service : si l'application est à l'écran, elle
      * affiche elle-même « Tout va bien ? ». Renvoie false sinon.
      */
-    static boolean deliverFall() {
+    static boolean deliverFall(boolean test) {
         MainActivity a = current == null ? null : current.get();
         if (a == null || !a.resumed || a.safetyChannel == null) return false;
-        a.safetyChannel.invokeMethod("fallDetected", null);
+        Map<String, Object> args = new HashMap<>();
+        args.put("test", test);
+        a.safetyChannel.invokeMethod("fallDetected", args);
         return true;
     }
 
@@ -188,6 +190,11 @@ public class MainActivity extends FlutterActivity {
                             SosMonitorService.stop(this);
                             if (bg) SosMonitorService.start(this);
                             result.success(bg && SosMonitorService.canRun(this));
+                            break;
+                        }
+                        case "sosTestBackground": {
+                            Number d = call.argument("delay");
+                            result.success(SosMonitorService.test(this, d == null ? 10 : d.intValue()));
                             break;
                         }
                         case "batterySettings": {
@@ -361,6 +368,9 @@ public class MainActivity extends FlutterActivity {
         List<String> ask = new ArrayList<>();
         if (sms && !granted(Manifest.permission.SEND_SMS)) ask.add(Manifest.permission.SEND_SMS);
         if (camera && !granted(Manifest.permission.CAMERA)) ask.add(Manifest.permission.CAMERA);
+        if (Build.VERSION.SDK_INT >= 33 && !granted("android.permission.POST_NOTIFICATIONS")) {
+            ask.add("android.permission.POST_NOTIFICATIONS");
+        }
         if (!hasLocationPermission()) {
             ask.add(Manifest.permission.ACCESS_FINE_LOCATION);
             ask.add(Manifest.permission.ACCESS_COARSE_LOCATION);

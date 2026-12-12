@@ -42,6 +42,16 @@ void main() {
       expect(s.length, lessThanOrEqualTo(306)); // 2 SMS au plus
     });
 
+    test('simulation : SMS marqué TEST', () {
+      final s = buildSosSms(
+          fix: GeoFix(36.365, 6.6147, 12, DateTime(2026)),
+          now: DateTime(2026, 12, 12, 9, 5),
+          test: true);
+      expect(s, startsWith('TEST CarAudit365, rien de grave.'));
+      expect(s, isNot(contains('SOS')));
+      expect(s, contains('maps.google.com'));
+    });
+
     test('alerte sans position', () {
       expect(
           buildSosSms(now: DateTime(2026)), contains('Position indisponible'));
@@ -93,6 +103,12 @@ void main() {
       expect(r.delivery, SosDelivery.prefilled);
       expect(calls.last.method, 'sms');
       expect(calls.last.arguments['number'], '+213661234567');
+    });
+
+    test('simulation : SMS TEST envoyé au contact', () async {
+      await const SosService().trigger(_contact, test: true);
+      final sms = calls.lastWhere((c) => c.method == 'sendSms');
+      expect(sms.arguments['body'], startsWith('TEST CarAudit365'));
     });
 
     test('photos désactivées : pas de caméra', () async {
@@ -187,6 +203,8 @@ void main() {
       expect(conf.arguments['phone'], '+213661234567');
       expect(conf.arguments['api'], startsWith('https://'));
       expect(find.byKey(const Key('sos-invite')), findsOneWidget);
+      expect(find.byKey(const Key('sos-test')), findsOneWidget);
+      expect(find.byKey(const Key('sos-test-bg')), findsOneWidget);
 
       // Suppression : la surveillance appli fermée s'arrête.
       await tester.pump(const Duration(seconds: 5));

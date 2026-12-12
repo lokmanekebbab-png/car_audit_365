@@ -38,7 +38,10 @@ class _FallWatcherState extends ConsumerState<FallWatcher>
     // que l'application est à l'écran : même écran « Tout va bien ? ».
     if (!FallWatcher.debugDisabled) {
       _native.setMethodCallHandler((call) async {
-        if (call.method == 'fallDetected') _alert();
+        if (call.method == 'fallDetected') {
+          final args = call.arguments;
+          _alert(test: args is Map && args['test'] == true);
+        }
         return null;
       });
     }
@@ -75,11 +78,12 @@ class _FallWatcherState extends ConsumerState<FallWatcher>
     }
   }
 
-  Future<void> _alert() async {
+  Future<void> _alert({bool test = false}) async {
     if (_showing || !mounted) return;
     _showing = true;
     await Navigator.of(context).push(MaterialPageRoute(
-        fullscreenDialog: true, builder: (_) => const FallAlertScreen()));
+        fullscreenDialog: true,
+        builder: (_) => FallAlertScreen(test: test, seconds: test ? 10 : 30)));
     _showing = false;
   }
 

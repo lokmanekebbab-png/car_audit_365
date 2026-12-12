@@ -14,7 +14,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// si un contact d'urgence est enregistré, l'alerte SMS lui est envoyée.
 class FallAlertScreen extends ConsumerStatefulWidget {
   final int seconds;
-  const FallAlertScreen({super.key, this.seconds = 30});
+
+  /// Simulation (bouton « Tester l'alerte ») : SMS marqué TEST.
+  final bool test;
+  const FallAlertScreen({super.key, this.seconds = 30, this.test = false});
 
   @override
   ConsumerState<FallAlertScreen> createState() => _FallAlertScreenState();
@@ -56,7 +59,8 @@ class _FallAlertScreenState extends ConsumerState<FallAlertScreen> {
             initialType: IncidentType.accident,
             afterFall: true,
             sosContact: contact,
-            sosService: sos)));
+            sosService: sos,
+            sosTest: widget.test)));
   }
 
   @override
@@ -68,6 +72,18 @@ class _FallAlertScreenState extends ConsumerState<FallAlertScreen> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(children: [
+            if (widget.test)
+              Container(
+                key: const Key('fall-test'),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(20)),
+                child: Text(context.tr('SIMULATION'),
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w800)),
+              ),
             const Spacer(),
             const Icon(Icons.warning_rounded, color: Colors.white, size: 72),
             const SizedBox(height: 16),

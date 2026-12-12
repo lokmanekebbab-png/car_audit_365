@@ -59,7 +59,8 @@ class _FakeSos extends SosService {
   final SosResult result;
   const _FakeSos(this.result);
   @override
-  Future<SosResult> trigger(EmergencyContact c, {DateTime? now}) async =>
+  Future<SosResult> trigger(EmergencyContact c,
+          {DateTime? now, bool test = false}) async =>
       result;
 }
 
@@ -906,4 +907,13 @@ void main() {
                   photos: 2,
                   upload: const SosUpload('x', 'https://x/s/x')))),
           lang: AppLang.ar));
+  testWidgets(
+      '77 tester alerte',
+      (t) => shot(t, '77_tester_alerte', const EmergencyContactScreen(),
+          sosContact: _karim, scroll: 900));
+  testWidgets(
+      '78 simulation',
+      (t) => shot(t, '78_simulation_chute',
+          const FallAlertScreen(seconds: 10, test: true),
+          sosContact: _karim, settle: false));
 }

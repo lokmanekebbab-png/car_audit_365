@@ -118,12 +118,16 @@ String buildSosSms({
   GeoFix? fix,
   String? photosUrl,
   DateTime? now,
+  bool test = false,
 }) {
   final t = now ?? DateTime.now();
-  final b = StringBuffer(
-      'SOS CarAudit365 : choc violent ou chute detecte sur mon telephone a '
-      '${_two(t.hour)}:${_two(t.minute)}, sans reponse de ma part. '
-      'Appelle-moi. Si je ne reponds pas, appelle le 14 ou le 17.');
+  final hm = '${_two(t.hour)}:${_two(t.minute)}';
+  final b = StringBuffer(test
+      ? '${kSosTestPrefix}Simulation de choc a $hm. '
+          "Voici ce que tu recevrais en cas d'accident."
+      : 'SOS CarAudit365 : choc violent ou chute detecte sur mon telephone a '
+          '$hm, sans reponse de ma part. '
+          'Appelle-moi. Si je ne reponds pas, appelle le 14 ou le 17.');
   if (fix != null) {
     b.write(' Position : https://maps.google.com/?q='
         '${fix.lat.toStringAsFixed(5)},${fix.lng.toStringAsFixed(5)}'
@@ -134,6 +138,9 @@ String buildSosSms({
   if (photosUrl != null) b.write(' Photos : $photosUrl');
   return b.toString();
 }
+
+/// Début du SMS de simulation (bouton « Tester l'alerte »).
+const kSosTestPrefix = 'TEST CarAudit365, rien de grave. ';
 
 /// SMS envoyé quand l'utilisateur annonce qu'il va bien après une alerte.
 String buildSosCancelSms({bool photosDeleted = false, DateTime? now}) {
@@ -320,6 +327,20 @@ class SosNative {
     }
   }
 
+  /// Simulation appli fermée : le service Android déclenche l'alerte de
+  /// test après [delaySeconds] (le temps de fermer l'application).
+  Future<bool> testBackground({int delaySeconds = 10}) async {
+    try {
+      return await _ch.invokeMethod<bool>(
+              'sosTestBackground', {'delay': delaySeconds}) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Photo caméra avant puis arrière, sans aperçu. Chemins des JPEG.
   Future<List<String>> capturePhotos() async {
     try {
@@ -344,7 +365,8 @@ class SosService {
       this.safety = const SafetyService(),
       this.api});
 
-  Future<SosResult> trigger(EmergencyContact c, {DateTime? now}) async {
+  Future<SosResult> trigger(EmergencyContact c,
+      {DateTime? now, bool test = false}) async {
     final at = now ?? DateTime.now();
     final geo = await safety.location();
     final fix = geo.fix;
@@ -367,7 +389,8 @@ class SosService {
         } catch (_) {}
       }
     }
-    final body = buildSosSms(fix: fix, photosUrl: upload?.url, now: at);
+    final body =
+        buildSosSms(fix: fix, photosUrl: upload?.url, now: at, test: test);
     var delivery = SosDelivery.failed;
     if (c.autoSms && await native.sendSms(c.phone, body) == 'sent') {
       delivery = SosDelivery.sent;

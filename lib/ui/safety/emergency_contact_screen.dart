@@ -3,6 +3,7 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/safety/sos.dart';
+import 'package:caraudit/ui/safety/fall_alert_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -243,6 +244,40 @@ class _EmergencyContactScreenState
             child: Text(context.tr('Enregistrer')),
           ),
           if (saved != null) ...[
+            const SizedBox(height: 18),
+            Text(context.tr("Tester l'alerte"),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(context.tr(
+                "Simule un choc sans faire tomber le téléphone. {name} reçoit un vrai SMS marqué « TEST, rien de grave ».",
+                {'name': saved.name})),
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              key: const Key('sos-test'),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(context.tr("Tester l'alerte (appli ouverte)")),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  fullscreenDialog: true,
+                  builder: (_) =>
+                      const FallAlertScreen(seconds: 10, test: true))),
+            ),
+            if (saved.background) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('sos-test-bg'),
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: Text(context.tr("Tester l'alerte appli fermée")),
+                onPressed: () async {
+                  final ok = await widget.native.testBackground();
+                  if (!mounted) return;
+                  _snack(ok
+                      ? context.tr(
+                          "Ferme l'application maintenant : la notification d'alerte arrive dans 10 secondes.")
+                      : context.tr(
+                          "La surveillance appli fermée n'est pas active. Vérifie les permissions (position, notifications)."));
+                },
+              ),
+            ],
             const SizedBox(height: 10),
             OutlinedButton.icon(
               key: const Key('sos-invite'),

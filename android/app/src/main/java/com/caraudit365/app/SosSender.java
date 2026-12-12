@@ -79,11 +79,13 @@ final class SosSender {
         return v < 10 ? "0" + v : String.valueOf(v);
     }
 
-    static String sosSms(Location fix, String photosUrl, Calendar t) {
-        StringBuilder b = new StringBuilder(
-                "SOS CarAudit365 : choc violent ou chute detecte sur mon telephone a "
-                        + two(t.get(Calendar.HOUR_OF_DAY)) + ":" + two(t.get(Calendar.MINUTE))
-                        + ", sans reponse de ma part. Appelle-moi. Si je ne reponds pas, appelle le 14 ou le 17.");
+    static String sosSms(Location fix, String photosUrl, Calendar t, boolean test) {
+        String hm = two(t.get(Calendar.HOUR_OF_DAY)) + ":" + two(t.get(Calendar.MINUTE));
+        StringBuilder b = new StringBuilder(test
+                ? "TEST CarAudit365, rien de grave. Simulation de choc a " + hm
+                + ". Voici ce que tu recevrais en cas d'accident."
+                : "SOS CarAudit365 : choc violent ou chute detecte sur mon telephone a " + hm
+                + ", sans reponse de ma part. Appelle-moi. Si je ne reponds pas, appelle le 14 ou le 17.");
         if (fix != null) {
             b.append(String.format(Locale.US, " Position : https://maps.google.com/?q=%.5f,%.5f (+/- %d m)",
                     fix.getLatitude(), fix.getLongitude(), Math.round(fix.getAccuracy())));
@@ -123,14 +125,14 @@ final class SosSender {
     }
 
     /** Déroulé complet. [done] est appelé sur le fil principal. */
-    static void send(Context ctx, Done done) {
+    static void send(Context ctx, boolean test, Done done) {
         final Context app = ctx.getApplicationContext();
         final Config c = config(app);
         final Calendar at = Calendar.getInstance();
         final Handler main = new Handler(Looper.getMainLooper());
         locate(app, fix -> {
             Runnable finish = () -> {
-                String body = sosSms(fix, null, at);
+                String body = sosSms(fix, null, at, test);
                 boolean ok = c.autoSms && sendSms(app, c.phone, body);
                 done.done(ok, null, body);
             };
@@ -149,7 +151,7 @@ final class SosSender {
                     new File(p).delete();
                 }
                 final String[] u = up;
-                String body = sosSms(fix, u == null ? null : u[1], at);
+                String body = sosSms(fix, u == null ? null : u[1], at, test);
                 boolean ok = c.autoSms && sendSms(app, c.phone, body);
                 main.post(() -> done.done(ok, u == null ? null : u[0], body));
             }).start());

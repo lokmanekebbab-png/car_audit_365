@@ -40,6 +40,8 @@ public class SosMonitorService extends Service implements SensorEventListener {
     static final String ACT_OK = "com.caraudit365.app.SOS_OK";
     static final String ACT_NOW = "com.caraudit365.app.SOS_NOW";
     static final String ACT_CANCEL_SENT = "com.caraudit365.app.SOS_CANCEL_SENT";
+    static final String ACT_TEST = "com.caraudit365.app.SOS_TEST";
+    static volatile boolean running;
     static final long COUNTDOWN_MS = 30_000;
 
     // Mêmes seuils que lib/safety/fall_detector.dart
@@ -97,6 +99,21 @@ public class SosMonitorService extends Service implements SensorEventListener {
         // 50 mesures/s, livrées par paquets (batterie) : le délai d'alerte
         // de 30 s rend ce retard sans importance.
         sm.registerListener(this, s, 20_000, 2_000_000);
+        running = true;
+    }
+
+    /** Simulation (bouton « Tester l'alerte appli fermée »). */
+    static boolean test(Context ctx, int delaySeconds) {
+        if (!canRun(ctx)) return false;
+        Intent i = new Intent(ctx, SosMonitorService.class).setAction(ACT_TEST)
+                .putExtra("delay", Math.max(3, Math.min(delaySeconds, 60)));
+        try {
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
+            else ctx.startService(i);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private boolean goForeground() {
@@ -136,7 +153,10 @@ public class SosMonitorService extends Service implements SensorEventListener {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String a = intent == null ? null : intent.getAction();
-        if (ACT_OK.equals(a)) {
+        if (ACT_TEST.equals(a)) {
+            int delay = intent.getIntExtra("delay", 10);
+            main.postDelayed(() -> onFall(true), delay * 1000L);
+        } else if (ACT_OK.equals(a)) {
             cancelCountdown();
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_ALERT);
         } else if (ACT_NOW.equals(a)) {
@@ -159,6 +179,7 @@ public class SosMonitorService extends Service implements SensorEventListener {
         SensorManager sm = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         if (sm != null) sm.unregisterListener(this);
         cancelCountdown();
+        running = false;
         super.onDestroy();
     }
 
@@ -173,7 +194,7 @@ public class SosMonitorService extends Service implements SensorEventListener {
     public void onSensorChanged(SensorEvent e) {
         float x = e.values[0], y = e.values[1], z = e.values[2];
         double m = Math.sqrt(x * x + y * y + z * z);
-        if (detect(m, e.timestamp / 1_000_000L)) main.post(this::onFall);
+        if (detect(m, e.timestamp / 1_000_000L)) main.post(() -> onFall(false));
     }
 
     @Override
@@ -205,9 +226,9 @@ public class SosMonitorService extends Service implements SensorEventListener {
         return false;
     }
 
-    private void onFall() {
+    private void onFall(boolean test) {
         // Application à l'écran : c'est elle qui affiche « Tout va bien ? ».
-        if (MainActivity.deliverFall()) return;
+        if (MainActivity.deliverFall(test)) return;
         if (pendingSend != null) return;
         if (wake == null) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
@@ -216,13 +237,13 @@ public class SosMonitorService extends Service implements SensorEventListener {
         }
         wake.acquire(COUNTDOWN_MS + 90_000);
         final long deadline = System.currentTimeMillis() + COUNTDOWN_MS;
-        notifyCountdown(deadline);
+        notifyCountdown(deadline, test);
         pendingSend = () -> {
             pendingSend = null;
             stopBuzz();
             notifyAlert(getString(R.string.sos_sending_title),
                     getString(R.string.sos_sending_body, name()), true, null);
-            SosSender.send(this, (sent, uploadId, body) -> {
+            SosSender.send(this, test, (sent, uploadId, body) -> {
                 lastUploadId = uploadId;
                 if (sent) {
                     notifyAlert(getString(R.string.sos_sent_title, name()),
@@ -329,9 +350,9 @@ public class SosMonitorService extends Service implements SensorEventListener {
                 .build();
     }
 
-    private void notifyCountdown(long deadline) {
+    private void notifyCountdown(long deadline, boolean test) {
         Notification.Builder b = builder(CH_ALERT)
-                .setContentTitle(getString(R.string.sos_countdown_title))
+                .setContentTitle((test ? "SIMULATION – " : "") + getString(R.string.sos_countdown_title))
                 .setContentText(getString(R.string.sos_countdown_body, name()))
                 .setStyle(new Notification.BigTextStyle()
                         .bigText(getString(R.string.sos_countdown_body, name())))

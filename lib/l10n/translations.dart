@@ -1252,4 +1252,27 @@ const Map<String, Tr> kTranslations = {
       "تعذر الحذف. تحقق من اتصالك.",
       "Could not delete. Check your connection.",
       "删除失败，请检查网络连接。"),
+  'SIMULATION': Tr('محاكاة', 'SIMULATION', '模拟'),
+  'Simulation': Tr('محاكاة', 'Simulation', '模拟'),
+  "Le SMS envoyé commence par « TEST, rien de grave ». N'appelle pas les secours.": Tr(
+      'الرسالة المرسلة تبدأ بـ « TEST، لا شيء خطير ». لا تتصل بالنجدة.',
+      'The SMS sent starts with "TEST, nothing serious". Do not call emergency services.',
+      '发送的短信以“TEST，没事”开头。请勿拨打急救电话。'),
+  "Tester l'alerte": Tr('اختبار التنبيه', 'Test the alert', '测试警报'),
+  "Simule un choc sans faire tomber le téléphone. {name} reçoit un vrai SMS marqué « TEST, rien de grave ».": Tr(
+      'يحاكي صدمة دون إسقاط الهاتف. يتلقى {name} رسالة حقيقية مكتوب عليها « TEST، لا شيء خطير ».',
+      'Simulates a shock without dropping the phone. {name} gets a real SMS marked "TEST, nothing serious".',
+      '无需摔手机即可模拟撞击。{name}会收到一条标有“TEST，没事”的真实短信。'),
+  "Tester l'alerte (appli ouverte)": Tr('اختبار التنبيه (التطبيق مفتوح)',
+      'Test the alert (app open)', '测试警报（应用打开）'),
+  "Tester l'alerte appli fermée": Tr('اختبار التنبيه والتطبيق مغلق',
+      'Test the alert with the app closed', '测试警报（应用关闭）'),
+  "Ferme l'application maintenant : la notification d'alerte arrive dans 10 secondes.": Tr(
+      'أغلق التطبيق الآن: سيصل إشعار التنبيه خلال 10 ثوانٍ.',
+      'Close the app now: the alert notification will arrive in 10 seconds.',
+      '现在关闭应用：警报通知将在10秒后出现。'),
+  "La surveillance appli fermée n'est pas active. Vérifie les permissions (position, notifications).": Tr(
+      'المراقبة والتطبيق مغلق غير مفعّلة. تحقق من الأذونات (الموقع، الإشعارات).',
+      'Closed-app monitoring is not active. Check the permissions (location, notifications).',
+      '应用关闭监测未开启。请检查权限（位置、通知）。'),
 };

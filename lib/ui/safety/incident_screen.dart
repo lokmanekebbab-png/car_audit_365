@@ -29,6 +29,9 @@ class IncidentScreen extends StatefulWidget {
   final EmergencyContact? sosContact;
   final SosService? sosService;
 
+  /// Simulation : le SMS au contact est marqué TEST.
+  final bool sosTest;
+
   const IncidentScreen({
     super.key,
     this.initialType = IncidentType.theft,
@@ -39,6 +42,7 @@ class IncidentScreen extends StatefulWidget {
     this.debugLocation,
     this.sosContact,
     this.sosService,
+    this.sosTest = false,
   });
 
   @override
@@ -81,7 +85,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
       _sosRunning = true;
       _locating = widget.debugLocation == null;
     });
-    final r = await (widget.sosService ?? const SosService()).trigger(c);
+    final r = await (widget.sosService ?? const SosService())
+        .trigger(c, test: widget.sosTest);
     if (!mounted) return;
     setState(() {
       _sos = r;
@@ -265,6 +270,15 @@ class _IncidentScreenState extends State<IncidentScreen> {
               title: context.tr('Ce véhicule est signalé volé !'),
               body: context.tr(
                   "Ne t'approche pas du véhicule et ne confronte personne. Préviens la Police ou la Gendarmerie avec la position ci-dessous."),
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (widget.sosTest) ...[
+            Callout(
+              level: ReportLevel.unknown,
+              title: context.tr('Simulation'),
+              body: context.tr(
+                  "Le SMS envoyé commence par « TEST, rien de grave ». N'appelle pas les secours."),
             ),
             const SizedBox(height: 14),
           ],
