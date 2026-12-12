@@ -1377,6 +1377,11 @@ void main() {
       (t) => shot(
           t, '122_fiche_piece_arabe', PartAdScreen(ad: _pro.parts.first),
           user: luka, lang: AppLang.ar));
+  testWidgets('market 124 mon espace pro', (t) async {
+    setPro(_proAccount(ProStatus.pending));
+    await shot(t, '124_mon_espace_pro_en_verification', const MySpaceScreen(),
+        user: luka, scroll: 400);
+  });
   testWidgets(
       'market 123 pieces accueil',
       (t) => shot(t, '123_pieces_annonces', const PartsHomeScreen(),

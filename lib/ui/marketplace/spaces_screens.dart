@@ -167,7 +167,7 @@ class MySpaceScreen extends ConsumerWidget {
             MarketMenuRow(
                 icon: Icons.business_center_outlined,
                 label: 'Compte professionnel',
-                trailing: pro == null ? null : context.tr(pro.status.label),
+                subtitle: pro?.status.label,
                 onTap: () => marketPush(context, const ProSpaceScreen())),
             const Divider(height: 1),
             MarketMenuRow(
