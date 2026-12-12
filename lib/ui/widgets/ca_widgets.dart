@@ -215,3 +215,69 @@ class SmartImage extends StatelessWidget {
         : Image.network(src, fit: fit, errorBuilder: fallback);
   }
 }
+
+/// Logo de la marque (PNG) depuis le jeu de données libre
+/// github.com/filippofilip95/car-logos-dataset. Icône voiture si absent.
+class BrandLogo extends StatelessWidget {
+  final String? make;
+  final double size;
+  const BrandLogo(this.make, {super.key, this.size = 56});
+
+  static const _base =
+      'https://raw.githubusercontent.com/filippofilip95/car-logos-dataset/master/logos/optimized/';
+
+  /// Pour les captures d'écran hors ligne (tests) uniquement.
+  static ImageProvider Function(String slug)? debugProvider;
+
+  static const _aliases = {
+    'mercedes': 'mercedes-benz',
+    'vw': 'volkswagen',
+    'citroën': 'citroen',
+    'škoda': 'skoda',
+    'land rover': 'land-rover',
+    'alfa romeo': 'alfa-romeo',
+    'aston martin': 'aston-martin',
+    'rolls royce': 'rolls-royce',
+    'great wall': 'great-wall',
+    'mini': 'mini',
+    'ds': 'ds',
+  };
+
+  static String? slugFor(String? make) {
+    if (make == null || make.trim().isEmpty) return null;
+    final m = make.trim().toLowerCase();
+    final alias = _aliases[m];
+    if (alias != null) return alias;
+    return m
+        .replaceAll(RegExp('[éèê]'), 'e')
+        .replaceAll('ë', 'e')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-|-$'), '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slug = slugFor(make);
+    final fallback = Icon(Icons.directions_car, size: size * .55);
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * .14),
+      decoration: BoxDecoration(
+        // Fond blanc même en mode sombre : les logos sont faits pour.
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * .22),
+        border: Border.all(color: context.cs.outline),
+      ),
+      child: slug == null
+          ? fallback
+          : Image(
+              image: debugProvider?.call(slug) ??
+                  NetworkImage('$_base$slug.png'),
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) =>
+                  Icon(Icons.directions_car, size: size * .55, color: CaTheme.ink),
+            ),
+    );
+  }
+}

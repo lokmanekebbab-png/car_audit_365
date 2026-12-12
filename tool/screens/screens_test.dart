@@ -14,6 +14,7 @@ import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
+import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -85,6 +86,12 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     }
   });
   await tester.pumpAndSettle();
+  await tester.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      await precacheImage((e.widget as Image).image, e);
+    }
+  });
+  await tester.pumpAndSettle();
   if (scroll != 0) {
     final rs = find.byKey(const Key('report-scroll'));
     for (var left = scroll; left > 0; left -= 600) {
@@ -112,6 +119,8 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await _loadFonts();
+    BrandLogo.debugProvider = (slug) =>
+        MemoryImage(File('tool/screens/logos/$slug.png').readAsBytesSync());
   });
 
   final withReports = AccountState(

@@ -218,12 +218,23 @@ class _ReportScreenState extends State<ReportScreen> {
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.title,
-                style:
-                    const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(r.isSample ? r.maskedVin : r.vin,
-                style: TextStyle(color: context.muted, letterSpacing: .8)),
+            Row(children: [
+              BrandLogo(d.make, size: 48),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(r.title,
+                          style: const TextStyle(
+                              fontSize: 21, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(r.isSample ? r.maskedVin : r.vin,
+                          style: TextStyle(
+                              color: context.muted, letterSpacing: .8)),
+                    ]),
+              ),
+            ]),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (IconData i, String? v) in [

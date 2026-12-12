@@ -77,14 +77,7 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                              color: CaTheme.yellow.withOpacity(.25),
-                              borderRadius: BorderRadius.circular(12)),
-                          child: const Icon(Icons.directions_car, size: 30),
-                        ),
+                        BrandLogo(d.make, size: 60),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(

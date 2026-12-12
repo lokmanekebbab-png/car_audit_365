@@ -101,18 +101,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       CaCard(
                         onTap: () => _open(r),
                         child: Row(children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: SizedBox(
-                              width: 72,
-                              height: 54,
-                              child: r.photos.isEmpty
-                                  ? Container(
-                                      color: CaTheme.yellow.withOpacity(.2),
-                                      child: const Icon(Icons.directions_car))
-                                  : SmartImage(r.photos.first),
-                            ),
-                          ),
+                          BrandLogo(r.decode.make, size: 54),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -144,9 +133,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(sample.title,
-                              style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w700)),
+                          Row(children: [
+                            BrandLogo(sample.decode.make, size: 40),
+                            const SizedBox(width: 12),
+                            Text(sample.title,
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w700)),
+                          ]),
                           const SizedBox(height: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
