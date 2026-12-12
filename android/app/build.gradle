@@ -50,6 +50,15 @@ android {
     }
 
     signingConfigs {
+        // Clé de test fixe (versionnée) : même empreinte SHA-1 à chaque
+        // compilation GitHub, nécessaire pour la connexion Google (Firebase).
+        // Ne pas utiliser pour le Play Store.
+        caraudit {
+            storeFile file('caraudit-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
         release {
             keyAlias keystoreProperties['keyAlias']
             keyPassword keystoreProperties['keyPassword']
@@ -61,8 +70,11 @@ android {
     buildTypes {
         release {
             // Clé de publication si key.properties existe (poste du développeur),
-            // sinon clé de débogage : l'APK reste installable (compilation GitHub).
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            // sinon clé de test CarAudit365 (compilation GitHub).
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.caraudit
+        }
+        debug {
+            signingConfig signingConfigs.caraudit
         }
     }
 }
