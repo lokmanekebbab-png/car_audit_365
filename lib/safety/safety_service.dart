@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
 
 /// Position obtenue par le GPS du téléphone.
@@ -56,6 +57,10 @@ class SafetyService {
 
   /// Ouvre une page web (https) dans le navigateur, ou le composeur (tel:).
   Future<bool> openUrl(String url) => _bool('openUrl', {'url': url});
+
+  /// Ouvre un média privé (vidéo, photo) dans le lecteur du téléphone.
+  Future<bool> openMedia(List<int> bytes, String name, String mime) =>
+      _bool('openMedia', {'bytes': Uint8List.fromList(bytes), 'name': name, 'mime': mime});
 
   /// Ouvre WhatsApp avec le message pré-rempli (choix du contact dans WhatsApp).
   Future<bool> whatsapp(String text, {List<String> files = const []}) =>

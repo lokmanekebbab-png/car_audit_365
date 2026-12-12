@@ -150,6 +150,38 @@ function objToFields(o) {
   return f;
 }
 
+// ---------------------------------------------------------------- Médias
+// Photos et vidéos du carnet d'entretien, stockées dans Cloudflare R2.
+const MEDIA_LIMITS = { photo: 10 * 1024 * 1024, video: 60 * 1024 * 1024 };
+const MEDIA_TYPES = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic',
+  mp4: 'video/mp4', mov: 'video/quicktime', '3gp': 'video/3gpp', webm: 'video/webm',
+};
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function mediaKind(ext) {
+  const t = MEDIA_TYPES[String(ext || '').toLowerCase()];
+  return t ? (t.startsWith('video/') ? 'video' : 'photo') : null;
+}
+
+/** Clé R2 : m/{uid}/{vin}/{entrée}/{hash16}-{aléa}.{ext} */
+function buildMediaKey(uid, vin, entry, sha256, ext, rand) {
+  return `m/${uid}/${vin}/${entry}/${sha256.slice(0, 16)}-${rand}.${ext.toLowerCase()}`;
+}
+
+/** Retourne {uid, vin, entry} ou null si la clé n'est pas valide. */
+function parseMediaKey(key) {
+  const m = /^m\/([^/]{1,128})\/([A-HJ-NPR-Z0-9]{17})\/([A-Za-z0-9_-]{1,64})\/[a-f0-9]{16}-[a-z0-9]{6,16}\.[a-z0-9]{2,5}$/
+    .exec(String(key || ''));
+  return m ? { uid: m[1], vin: m[2], entry: m[3] } : null;
+}
+
+function validEntryId(id) { return ID_RE.test(String(id || '')); }
+
+async function sha256Hex(buf) {
+  return toHex(await crypto.subtle.digest('SHA-256', buf));
+}
+
 // Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
 //
 // - POST /checkout  : crée le paiement Chargily (prix fixés ici)
@@ -157,7 +189,11 @@ function objToFields(o) {
 // - POST /verify    : l'app demande l'état d'un paiement (secours du webhook)
 // - POST /unlock    : utilise 1 crédit pour un VIN (gratuit si déjà débloqué)
 // - GET  /me        : crédits et VIN débloqués
+// - PUT  /media      : envoie une photo/vidéo du carnet (R2, empreinte SHA-256)
+// - GET  /media/...  : lit un média (auteur ou administrateur seulement)
+// - DELETE /media/...: supprime un média (auteur)
 //
+// Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
 // Variable : FIREBASE_PROJECT_ID
 
@@ -321,6 +357,65 @@ async function credits(env, uid) {
 
 // --------------------------------------------------------------- Routes
 
+// --------------------------------------------------------------- Médias
+
+async function isAdmin(env, uid) {
+  return !!(await fs(env, 'GET', `${fsRoot(env)}/admins/${uid}`));
+}
+
+async function media(req, env, user, url) {
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  if (req.method === 'PUT' && url.pathname === '/media') {
+    const q = url.searchParams;
+    const vin = normalizeVin(q.get('vin'));
+    const entry = q.get('entry');
+    const ext = String(q.get('ext') || '').toLowerCase();
+    const kind = mediaKind(ext);
+    if (!vin || !validEntryId(entry) || !kind) throw new HttpError(400, 'bad_media');
+    const declared = Number(req.headers.get('content-length') || 0);
+    if (declared > MEDIA_LIMITS[kind]) throw new HttpError(413, 'too_large');
+    const buf = await req.arrayBuffer();
+    if (!buf.byteLength) throw new HttpError(400, 'empty');
+    if (buf.byteLength > MEDIA_LIMITS[kind]) throw new HttpError(413, 'too_large');
+    const sha256 = await sha256Hex(buf);
+    const rand = Math.random().toString(36).slice(2, 10).padEnd(6, '0');
+    const key = buildMediaKey(user.uid, vin, entry, sha256, ext, rand);
+    const meta = {
+      uid: user.uid, vin, entry, kind, sha256,
+      source: q.get('source') === 'live' ? 'live' : 'import',
+      phase: ['before', 'during', 'after', 'control'].includes(q.get('phase')) ? q.get('phase') : 'after',
+      uploadedAt: new Date().toISOString(),
+    };
+    await env.MEDIA.put(key, buf, {
+      httpMetadata: { contentType: MEDIA_TYPES[ext] },
+      customMetadata: meta,
+    });
+    return json({ key, sha256, size: buf.byteLength, kind });
+  }
+  const key = decodeURIComponent(url.pathname.slice('/media/'.length));
+  const k = parseMediaKey(key);
+  if (!k) throw new HttpError(400, 'bad_key');
+  const own = k.uid === user.uid;
+  if (req.method === 'GET') {
+    if (!own && !(await isAdmin(env, user.uid))) throw new HttpError(403, 'private');
+    const obj = await env.MEDIA.get(key);
+    if (!obj) throw new HttpError(404, 'not_found');
+    return new Response(obj.body, {
+      headers: {
+        'content-type': obj.httpMetadata?.contentType || 'application/octet-stream',
+        'cache-control': 'private, max-age=86400',
+        'x-sha256': obj.customMetadata?.sha256 || '',
+      },
+    });
+  }
+  if (req.method === 'DELETE') {
+    if (!own) throw new HttpError(403, 'not_yours');
+    await env.MEDIA.delete(key);
+    return json({ ok: true });
+  }
+  return json({ error: 'not_found' }, 404);
+}
+
 async function route(req, env) {
   const url = new URL(req.url);
   const p = url.pathname;
@@ -348,6 +443,8 @@ async function route(req, env) {
     const vins = (d?.documents || []).map((x) => x.name.split('/').pop());
     return json({ credits: await credits(env, user.uid), unlocked: vins });
   }
+
+  if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
 
   const body = await req.json().catch(() => ({}));
 

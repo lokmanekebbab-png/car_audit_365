@@ -8,3 +8,8 @@ FIREBASE_PROJECT_ID = "caraudit365"
 # Secrets (jamais dans ce fichier) :
 #   npx wrangler secret put CHARGILY_SECRET_KEY
 #   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT   (contenu du JSON du compte de service)
+
+# Photos et vidéos du carnet d'entretien (Cloudflare R2).
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "caraudit365-media"

@@ -85,6 +85,31 @@ public class MainActivity extends FlutterActivity {
                             result.success(whatsapp((String) call.argument("text"),
                                     call.argument("files")));
                             break;
+                        case "openMedia": {
+                            // Ouvre une vidéo/photo privée du carnet : copie en cache/media.
+                            byte[] data = call.argument("bytes");
+                            String name = call.argument("name");
+                            String mime = call.argument("mime");
+                            boolean ok = false;
+                            if (data != null && name != null && name.matches("[A-Za-z0-9_.-]{1,80}")) {
+                                try {
+                                    File dir = new File(getCacheDir(), "media");
+                                    dir.mkdirs();
+                                    File f = new File(dir, name);
+                                    try (OutputStream o = new FileOutputStream(f)) { o.write(data); }
+                                    Uri uri = FileProvider.getUriForFile(this,
+                                            getPackageName() + ".incident", f);
+                                    Intent v = new Intent(Intent.ACTION_VIEW);
+                                    v.setDataAndType(uri, mime == null ? "*/*" : mime);
+                                    v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    ok = start(v);
+                                } catch (IOException e) {
+                                    ok = false;
+                                }
+                            }
+                            result.success(ok);
+                            break;
+                        }
                         case "jingle":
                             playJingle();
                             result.success(null);

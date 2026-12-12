@@ -651,4 +651,287 @@ const Map<String, Tr> kTranslations = {
       Tr("تحقّق قبل الشراء", "Check before you buy", "买车之前先查询"),
   "Accidents":
       Tr("الحوادث", "Accidents", "事故"),
+  // Carnet phase 1
+  "Vidéo trop lourde (60 Mo maximum) : filme moins longtemps.":
+      Tr("الفيديو كبير جدًا (60 ميغا كحد أقصى): صوّر مدة أقصر.", "Video too large (60 MB max): film for less time.", "视频过大（最大60 MB）：请缩短拍摄时间。"),
+  "Photo trop lourde (10 Mo maximum).":
+      Tr("الصورة كبيرة جدًا (10 ميغا كحد أقصى).", "Photo too large (10 MB max).", "照片过大（最大10 MB）。"),
+  "Démarrage à froid":
+      Tr("التشغيل على البارد", "Cold start", "冷启动"),
+  "Extérieur":
+      Tr("الخارج", "Exterior", "外观"),
+  "Prise en direct":
+      Tr("التقاط مباشر", "Live capture", "现场拍摄"),
+  "Filmer une vidéo (60 s max)":
+      Tr("تصوير فيديو (60 ثانية كحد أقصى)", "Record a video (60 s max)", "录制视频（最长60秒）"),
+  "Importer une photo":
+      Tr("استيراد صورة", "Import a photo", "导入照片"),
+  "Marquée « Importé »":
+      Tr("موسومة « مستوردة »", "Marked “Imported”", "标记为“导入”"),
+  "Importer une vidéo":
+      Tr("استيراد فيديو", "Import a video", "导入视频"),
+  "Envoi des médias {i}/{n}…":
+      Tr("إرسال الوسائط {i}/{n}…", "Uploading media {i}/{n}…", "正在上传媒体 {i}/{n}…"),
+  "Enregistrement…":
+      Tr("جارٍ الحفظ…", "Saving…", "正在保存…"),
+  "Le stockage des photos n'est pas encore activé sur le serveur.":
+      Tr("تخزين الصور غير مفعّل بعد على الخادم.", "Photo storage is not enabled on the server yet.", "服务器尚未启用照片存储。"),
+  "Fichier trop lourd.":
+      Tr("الملف كبير جدًا.", "File too large.", "文件过大。"),
+  "Fichier altéré pendant l’envoi : réessaie.":
+      Tr("تغيّر الملف أثناء الإرسال: أعد المحاولة.", "File altered during upload: try again.", "文件在上传过程中被更改，请重试。"),
+  "Envoi des médias impossible. Vérifie ta connexion.":
+      Tr("تعذر إرسال الوسائط. تحقق من اتصالك.", "Could not upload media. Check your connection.", "媒体上传失败，请检查网络。"),
+  "Intervention":
+      Tr("التدخل", "Work", "作业"),
+  "Description des travaux":
+      Tr("وصف الأشغال", "Description of work", "作业说明"),
+  "Garage ou mécanicien":
+      Tr("الورشة أو الميكانيكي", "Garage or mechanic", "修理厂或技师"),
+  "Durée":
+      Tr("المدة", "Duration", "时长"),
+  "Pièces remplacées":
+      Tr("القطع المستبدلة", "Replaced parts", "更换的零件"),
+  "Ajouter une pièce":
+      Tr("إضافة قطعة", "Add a part", "添加零件"),
+  "Coûts et garantie":
+      Tr("التكاليف والضمان", "Costs and warranty", "费用与保修"),
+  "Main-d'œuvre":
+      Tr("اليد العاملة", "Labour", "工时费"),
+  "Garantie travaux":
+      Tr("ضمان الأشغال", "Work warranty", "作业保修"),
+  "mois":
+      Tr("شهر", "months", "个月"),
+  "Total : {t}":
+      Tr("المجموع: {t}", "Total: {t}", "合计：{t}"),
+  "Prochaine échéance":
+      Tr("الموعد القادم", "Next due", "下次到期"),
+  "À":
+      Tr("عند", "At", "于"),
+  "ou le":
+      Tr("أو في", "or on", "或在"),
+  "Photos et vidéos":
+      Tr("الصور والفيديوهات", "Photos and videos", "照片和视频"),
+  "Ajoute des preuves avant, pendant et après les travaux. Elles restent privées et servent uniquement à la vérification.":
+      Tr("أضف إثباتات قبل الأشغال وأثناءها وبعدها. تبقى خاصة وتُستعمل للتحقق فقط.", "Add proof before, during and after the work. It stays private and is used only for review.", "请添加作业前、中、后的证据。证据保持私密，仅用于审核。"),
+  "Ajouter la position GPS":
+      Tr("إضافة موقع GPS", "Add GPS position", "添加GPS位置"),
+  "Seulement pour les prises en direct, si tu l’autorises.":
+      Tr("فقط للالتقاط المباشر، إذا سمحت بذلك.", "Only for live captures, if you allow it.", "仅限现场拍摄，且需你授权。"),
+  "Ajouter photo ou vidéo ({phase})":
+      Tr("إضافة صورة أو فيديو ({phase})", "Add photo or video ({phase})", "添加照片或视频（{phase}）"),
+  "{p} photo(s), {v} vidéo(s) au total":
+      Tr("{p} صورة، {v} فيديو في المجموع", "{p} photo(s), {v} video(s) in total", "共 {p} 张照片，{v} 个视频"),
+  "Pièce remplacée":
+      Tr("القطعة المستبدلة", "Replaced part", "更换的零件"),
+  "Pièce (ex. filtre à huile)":
+      Tr("القطعة (مثلاً فلتر الزيت)", "Part (e.g. oil filter)", "零件（如机油滤清器）"),
+  "Référence (OEM)":
+      Tr("المرجع (OEM)", "Reference (OEM)", "零件号（OEM）"),
+  "Quantité":
+      Tr("الكمية", "Quantity", "数量"),
+  "Prix unitaire":
+      Tr("سعر الوحدة", "Unit price", "单价"),
+  "Garantie":
+      Tr("الضمان", "Warranty", "保修"),
+  "À remplacer à":
+      Tr("يُستبدل عند", "Replace at", "更换里程"),
+  "Valider":
+      Tr("تأكيد", "Confirm", "确认"),
+  "{n} pièce(s)":
+      Tr("{n} قطعة", "{n} part(s)", "{n} 个零件"),
+  "Direct":
+      Tr("مباشر", "Live", "现场"),
+  "Importé":
+      Tr("مستورد", "Imported", "导入"),
+  "Média indisponible pour le moment.":
+      Tr("الوسائط غير متاحة حاليًا.", "Media unavailable for now.", "媒体暂不可用。"),
+  "Lire la vidéo":
+      Tr("تشغيل الفيديو", "Play video", "播放视频"),
+  "Pris en direct dans l'application":
+      Tr("التُقط مباشرة في التطبيق", "Captured live in the app", "在应用内现场拍摄"),
+  "Fichier importé : la date est celle du fichier, pas une prise en direct":
+      Tr("ملف مستورد: التاريخ هو تاريخ الملف وليس التقاطًا مباشرًا", "Imported file: the date is the file's date, not a live capture", "导入文件：日期为文件日期，并非现场拍摄"),
+  "Phase":
+      Tr("المرحلة", "Stage", "阶段"),
+  "Date et heure":
+      Tr("التاريخ والساعة", "Date and time", "日期和时间"),
+  "Position GPS":
+      Tr("موقع GPS", "GPS position", "GPS位置"),
+  "Commentaire":
+      Tr("تعليق", "Comment", "备注"),
+  "Taille":
+      Tr("الحجم", "Size", "大小"),
+  "Empreinte SHA-256":
+      Tr("البصمة SHA-256", "SHA-256 fingerprint", "SHA-256指纹"),
+  "L'empreinte numérique change si le fichier est modifié : elle prouve que la photo ou la vidéo est l'originale.":
+      Tr("تتغير البصمة الرقمية إذا عُدّل الملف: فهي تثبت أن الصورة أو الفيديو أصلي.", "The digital fingerprint changes if the file is modified: it proves the photo or video is the original.", "文件一旦被修改，数字指纹就会改变，从而证明照片或视频为原件。"),
+  "Essence":
+      Tr("بنزين", "Petrol", "汽油"),
+  "Diesel":
+      Tr("ديزل", "Diesel", "柴油"),
+  "Hybride":
+      Tr("هجين", "Hybrid", "混动"),
+  "Électrique":
+      Tr("كهربائي", "Electric", "纯电"),
+  "Manuelle":
+      Tr("يدوية", "Manual", "手动"),
+  "Automatique":
+      Tr("أوتوماتيكية", "Automatic", "自动"),
+  "Face avant":
+      Tr("الواجهة الأمامية", "Front", "正面"),
+  "Arrière":
+      Tr("الخلف", "Rear", "后部"),
+  "Profil":
+      Tr("الجانب", "Side", "侧面"),
+  "Décodage du VIN impossible pour le moment.":
+      Tr("تعذر فك رمز VIN حاليًا.", "Could not decode the VIN for now.", "暂时无法解析VIN码。"),
+  "Fiche du véhicule":
+      Tr("بطاقة السيارة", "Vehicle card", "车辆档案"),
+  "Remplir depuis le VIN":
+      Tr("ملء من رقم VIN", "Fill from VIN", "根据VIN填写"),
+  "Année":
+      Tr("السنة", "Year", "年份"),
+  "Date de mise en circulation":
+      Tr("تاريخ أول سير", "First registration date", "首次上牌日期"),
+  "Immatriculation":
+      Tr("رقم الترقيم", "Registration plate", "车牌号"),
+  "Privée : jamais partagée ni publiée.":
+      Tr("خاصة: لا تُشارك ولا تُنشر أبدًا.", "Private: never shared or published.", "私密：绝不共享或公开。"),
+  "Motorisation":
+      Tr("المحرك", "Engine type", "动力类型"),
+  "Boîte de vitesses":
+      Tr("علبة السرعات", "Gearbox", "变速箱"),
+  "Couleur":
+      Tr("اللون", "Colour", "颜色"),
+  "Kilométrage actuel":
+      Tr("عدد الكيلومترات الحالي", "Current mileage", "当前里程"),
+  "Nombre de propriétaires":
+      Tr("عدد المالكين", "Number of owners", "车主数量"),
+  "Photos du véhicule":
+      Tr("صور السيارة", "Vehicle photos", "车辆照片"),
+  "Ajouter un véhicule":
+      Tr("إضافة سيارة", "Add a vehicle", "添加车辆"),
+  "Aucun véhicule dans ton carnet.":
+      Tr("لا توجد سيارة في دفترك.", "No vehicle in your logbook.", "你的保养记录中还没有车辆。"),
+  "Ajoute ta voiture puis enregistre chaque intervention avec ses preuves.":
+      Tr("أضف سيارتك ثم سجّل كل تدخل مع إثباتاته.", "Add your car, then record each job with its proof.", "添加你的车辆，然后记录每次作业及其证据。"),
+  "Tableau de bord":
+      Tr("لوحة القيادة", "Dashboard", "概览"),
+  "Pièces":
+      Tr("القطع", "Parts", "零件"),
+  "Dépenses":
+      Tr("المصاريف", "Expenses", "费用"),
+  "Carnet actif":
+      Tr("الدفتر مفعّل", "Logbook active", "记录已启用"),
+  "Entretiens enregistrés":
+      Tr("صيانات مسجلة", "Services recorded", "已记录保养"),
+  "Interventions mécaniques":
+      Tr("تدخلات ميكانيكية", "Mechanical jobs", "机械维修"),
+  "Photos enregistrées":
+      Tr("صور مسجلة", "Photos recorded", "已存照片"),
+  "Vidéos enregistrées":
+      Tr("فيديوهات مسجلة", "Videos recorded", "已存视频"),
+  "Prochain entretien":
+      Tr("الصيانة القادمة", "Next service", "下次保养"),
+  "Indique la prochaine échéance (km ou date) dans tes interventions pour être prévenu.":
+      Tr("حدّد الموعد القادم (كم أو تاريخ) في تدخلاتك ليتم تنبيهك.", "Set the next due mileage or date in your jobs to be reminded.", "在作业中填写下次到期里程或日期，以便提醒。"),
+  "Dernières interventions":
+      Tr("آخر التدخلات", "Latest jobs", "最近作业"),
+  "Dépenses totales":
+      Tr("مجموع المصاريف", "Total expenses", "总费用"),
+  "Aucune pièce enregistrée. Ajoute les pièces dans tes interventions.":
+      Tr("لا توجد قطع مسجلة. أضف القطع في تدخلاتك.", "No parts recorded. Add parts in your jobs.", "尚无零件记录，请在作业中添加零件。"),
+  "Garantie {n} mois":
+      Tr("ضمان {n} شهر", "{n}-month warranty", "保修 {n} 个月"),
+  "Prochain":
+      Tr("القادم", "Next", "下次"),
+  "Atelier":
+      Tr("الورشة", "Workshop", "维修"),
+  "Autres":
+      Tr("أخرى", "Other", "其他"),
+  "Coût d'entretien : {c} DA/km":
+      Tr("تكلفة الصيانة: {c} دج/كم", "Maintenance cost: {c} DA/km", "保养成本：{c} 第纳尔/公里"),
+  "Par année":
+      Tr("حسب السنة", "By year", "按年份"),
+  "Autres dépenses":
+      Tr("مصاريف أخرى", "Other expenses", "其他费用"),
+  "Carburant, assurance, péage, lavage…":
+      Tr("وقود، تأمين، طريق سيار، غسيل…", "Fuel, insurance, tolls, washing…", "燃油、保险、过路费、洗车…"),
+  "Nouvelle dépense":
+      Tr("مصروف جديد", "New expense", "新增费用"),
+  "Montant":
+      Tr("المبلغ", "Amount", "金额"),
+  "Note (facultatif)":
+      Tr("ملاحظة (اختياري)", "Note (optional)", "备注（可选）"),
+  "{n} mois":
+      Tr("{n} شهر", "{n} months", "{n} 个月"),
+  "Preuves : {p} photo(s), {v} vidéo(s).":
+      Tr("الإثباتات: {p} صورة، {v} فيديو.", "Proof: {p} photo(s), {v} video(s).", "证据：{p} 张照片，{v} 个视频。"),
+  "Filtration":
+      Tr("الفلاتر", "Filters", "滤清器"),
+  "Moteur":
+      Tr("المحرك", "Engine", "发动机"),
+  "Refroidissement":
+      Tr("التبريد", "Cooling", "冷却系统"),
+  "Transmission":
+      Tr("ناقل الحركة", "Transmission", "传动系统"),
+  "Suspension":
+      Tr("التعليق", "Suspension", "悬挂"),
+  "Climatisation":
+      Tr("التكييف", "Air conditioning", "空调"),
+  "Électricité":
+      Tr("الكهرباء", "Electrical", "电气"),
+  "Diagnostic":
+      Tr("التشخيص", "Diagnostics", "诊断"),
+  "Déclaré par le propriétaire":
+      Tr("مصرّح به من المالك", "Declared by the owner", "车主申报"),
+  "Vérifié par un professionnel":
+      Tr("موثّق من مهني", "Verified by a professional", "专业人员核实"),
+  "Avant":
+      Tr("قبل", "Before", "作业前"),
+  "Pendant":
+      Tr("أثناء", "During", "作业中"),
+  "Après":
+      Tr("بعد", "After", "作业后"),
+  "Vidéos de contrôle":
+      Tr("فيديوهات المراقبة", "Check videos", "检查视频"),
+  "Habitacle":
+      Tr("المقصورة", "Interior", "车内"),
+  "Compteur":
+      Tr("العدّاد", "Odometer", "里程表"),
+  "Pneumatiques":
+      Tr("الإطارات", "Tyres", "轮胎"),
+  "Freinage":
+      Tr("الفرامل", "Braking", "制动"),
+  "Dessous du véhicule":
+      Tr("أسفل السيارة", "Underbody", "底盘"),
+  "Documents":
+      Tr("الوثائق", "Documents", "文件"),
+  "Ralenti":
+      Tr("الدوران الخامل", "Idle", "怠速"),
+  "Bruit anormal":
+      Tr("صوت غير عادي", "Abnormal noise", "异响"),
+  "Fuite":
+      Tr("تسرب", "Leak", "泄漏"),
+  "Équipements":
+      Tr("التجهيزات", "Equipment", "设备"),
+  "Essai routier":
+      Tr("تجربة على الطريق", "Road test", "路试"),
+  "Kilométrage invalide.":
+      Tr("عدد كيلومترات غير صالح.", "Invalid mileage.", "里程无效。"),
+  "Date invalide.":
+      Tr("تاريخ غير صالح.", "Invalid date.", "日期无效。"),
+  "Texte trop long.":
+      Tr("النص طويل جدًا.", "Text too long.", "文字过长。"),
+  "Trop d'éléments.":
+      Tr("عناصر كثيرة جدًا.", "Too many items.", "项目过多。"),
+  "Carburant":
+      Tr("الوقود", "Fuel", "燃油"),
+  "Péage / stationnement":
+      Tr("طريق سيار / توقف", "Tolls / parking", "过路费/停车"),
+  "Lavage":
+      Tr("الغسيل", "Washing", "洗车"),
+  "Vignette / taxes":
+      Tr("القسيمة / الضرائب", "Road tax", "车船税"),
 };

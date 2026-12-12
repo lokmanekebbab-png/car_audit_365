@@ -6,6 +6,10 @@ rules_version = '2';
 //   vols). Toute nouvelle entrée est « pending » ; seul un administrateur
 //   (document admins/{uid}) peut la passer à « approved » ou « rejected ».
 // - .../files/invoice : justificatif PRIVÉ (auteur + administrateurs).
+// - users/{uid}/garage et users/{uid}/expenses : fiche (plaque) et dépenses, privées.
+// - Photos/vidéos : Cloudflare R2 via le serveur (privées, empreinte SHA-256).
+// - « verification » : 'owner' à la création ; seul un administrateur peut
+//   passer une intervention à 'pro' (vérifiée par un professionnel).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -27,17 +31,38 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Espace privé : fiches véhicules (avec plaque) et dépenses.
+    match /users/{uid}/garage/{vin} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.vin == vin
+        && request.resource.data.get('photos', []).size() <= 6;
+    }
+    match /users/{uid}/expenses/{id} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.amount is int && request.resource.data.amount > 0
+        && request.resource.data.amount < 100000000;
+      allow update: if false;
+    }
+
     match /vehicles/{vin}/maintenance/{id} {
       function validEntry(d) {
         return d.keys().hasOnly(['vin', 'uid', 'type', 'date', 'mileage', 'garage',
-                                 'cost', 'notes', 'hasInvoice', 'status', 'createdAt'])
+                                 'cost', 'notes', 'hasInvoice', 'status', 'createdAt',
+                                 'parts', 'labourCost', 'durationHours', 'warrantyMonths',
+                                 'nextDueKm', 'nextDueDate', 'media', 'verification'])
           && d.vin == vin && vin.matches('^[A-HJ-NPR-Z0-9]{17}$')
-          && d.type in ['oil', 'brakes', 'tires', 'timing', 'battery', 'service',
-                        'inspection', 'body', 'repair', 'accident', 'theft', 'other']
+          && d.type in ['oil', 'filters', 'brakes', 'tires', 'timing', 'engine', 'cooling',
+                        'transmission', 'suspension', 'battery', 'aircon', 'electrical',
+                        'body', 'diagnostic', 'service', 'inspection', 'repair',
+                        'accident', 'theft', 'other']
           && d.date is timestamp && d.date <= request.time + duration.value(1, 'd')
           && d.mileage is int && d.mileage >= 0 && d.mileage <= 2000000
           && (d.garage == null || (d.garage is string && d.garage.size() <= 80))
-          && (d.notes == null || (d.notes is string && d.notes.size() <= 500))
+          && (d.notes == null || (d.notes is string && d.notes.size() <= 1000))
+          && d.get('parts', []) is list && d.get('parts', []).size() <= 30
+          && d.get('media', []) is list && d.get('media', []).size() <= 40
           && (d.cost == null || (d.cost is int && d.cost >= 0))
           && d.hasInvoice is bool;
       }
@@ -48,10 +73,12 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
+        && request.resource.data.get('verification', 'owner') == 'owner'
         && validEntry(request.resource.data);
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['pending', 'approved', 'rejected'];
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'verification'])
+        && request.resource.data.status in ['pending', 'approved', 'rejected']
+        && request.resource.data.get('verification', 'owner') in ['owner', 'pro'];
       allow delete: if (signedIn() && resource.data.uid == request.auth.uid) || isAdmin();
 
       match /files/{file} {

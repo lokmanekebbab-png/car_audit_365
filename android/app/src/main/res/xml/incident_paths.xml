@@ -2,4 +2,5 @@
 <!-- Photos / vidéos de signalement partagées vers WhatsApp ou une autre app. -->
 <paths>
     <cache-path name="incident" path="incident/" />
+    <cache-path name="media" path="media/" />
 </paths>

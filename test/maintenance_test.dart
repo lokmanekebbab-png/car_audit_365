@@ -1,5 +1,8 @@
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
+import 'dart:io';
+
+import 'package:caraudit/maintenance/media_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 MaintenanceEntry e(String id, DateTime d, int km,
@@ -17,7 +20,7 @@ void main() {
     expect(MaintenanceEntry.validate(mileage: 3000000, date: now), isNotNull);
     expect(MaintenanceEntry.validate(mileage: 1000, date: now.add(const Duration(days: 5))),
         isNotNull);
-    expect(MaintenanceEntry.validate(mileage: 1000, date: now, notes: 'x' * 501), isNotNull);
+    expect(MaintenanceEntry.validate(mileage: 1000, date: now, notes: 'x' * 1001), isNotNull);
     expect(MaintenanceEntry.validate(mileage: 1000, date: now, garage: 'g' * 81), isNotNull);
     expect(MaintenanceEntry.validate(mileage: 120000, date: now, notes: 'ok'), isNull);
   });
@@ -36,8 +39,12 @@ void main() {
         hasInvoice: true);
     final m = x.toMap();
     expect(m.keys.toSet(), {
-      'vin', 'uid', 'type', 'date', 'mileage', 'garage', 'cost', 'notes', 'hasInvoice', 'status'
+      'vin', 'uid', 'type', 'date', 'mileage', 'garage', 'cost', 'notes', 'hasInvoice', 'status',
+      'parts', 'labourCost', 'durationHours', 'warrantyMonths', 'nextDueKm', 'nextDueDate',
+      'media', 'verification'
     });
+    expect(m.containsKey('plate'), isFalse);
+    expect(m.containsKey('owner'), isFalse);
     final y = MaintenanceEntry.fromMap('a', m);
     expect(y.type, MaintenanceType.accident);
     expect(y.type.isIncident, isTrue);
@@ -71,5 +78,113 @@ void main() {
     expect((await repo.mine('u2')).length, 2);
     await repo.delete(added);
     expect((await repo.mine('u2')).length, 1);
+  });
+
+  test('parts, media and verification survive a round trip', () {
+    final x = MaintenanceEntry(
+      id: 'p',
+      vin: 'VF1BB05CF26012345',
+      uid: 'u1',
+      type: MaintenanceType.brakes,
+      date: DateTime(2026, 10, 15),
+      mileage: 78000,
+      parts: [
+        Part(name: 'Plaquettes avant', brand: 'Bosch', ref: '0986494', qty: 1, unitPrice: 6500,
+            nextDueKm: 108000),
+        const Part(name: 'Liquide de frein', qty: 2, unitPrice: 900),
+      ],
+      labourCost: 3000,
+      media: [
+        MediaItem(
+            key: 'm/u1/VF1BB05CF26012345/p/abcdef0123456789-aaaaaa.jpg',
+            video: false,
+            phase: MediaPhase.before,
+            category: 'Freinage',
+            capturedAt: DateTime(2026, 10, 15, 9, 30),
+            live: true,
+            sha256: 'ab' * 32,
+            size: 1000,
+            lat: 36.36,
+            lng: 6.61),
+        MediaItem(
+            key: 'm/u1/VF1BB05CF26012345/p/abcdef0123456789-bbbbbb.mp4',
+            video: true,
+            phase: MediaPhase.control,
+            category: 'Bruit anormal',
+            capturedAt: DateTime(2026, 10, 14),
+            live: false,
+            sha256: 'cd' * 32,
+            size: 5000),
+      ],
+    );
+    expect(x.partsCost, 6500 + 1800);
+    expect(x.totalCost, 6500 + 1800 + 3000);
+    final y = MaintenanceEntry.fromMap('p', x.toMap());
+    expect(y.parts.length, 2);
+    expect(y.parts.first.nextDueKm, 108000);
+    expect(y.media.first.live, isTrue);
+    expect(y.media.first.phase, MediaPhase.before);
+    expect(y.media.last.video, isTrue);
+    expect(y.media.last.live, isFalse);
+    expect(y.photoCount, 1);
+    expect(y.videoCount, 1);
+    expect(y.verification, Verification.owner);
+    expect(y.totalCost, 11300);
+  });
+
+  test('computeStats: counts, expenses, cost per km and next due', () {
+    final now = DateTime(2026, 12, 12);
+    final entries = [
+      MaintenanceEntry(id: '1', vin: 'V', uid: 'u', type: MaintenanceType.oil, date: DateTime(2025, 12, 1),
+          mileage: 70000, cost: 9000, nextDueKm: 80000),
+      MaintenanceEntry(id: '2', vin: 'V', uid: 'u', type: MaintenanceType.brakes, date: DateTime(2026, 10, 15),
+          mileage: 78000, labourCost: 3000,
+          parts: const [Part(name: 'Plaquettes', unitPrice: 6500, nextDueKm: 108000)]),
+      MaintenanceEntry(id: '3', vin: 'V', uid: 'u', type: MaintenanceType.oil, date: DateTime(2026, 12, 1),
+          mileage: 80000, cost: 10000, nextDueKm: 90000, nextDueDate: DateTime(2027, 12, 1)),
+      MaintenanceEntry(id: '4', vin: 'V', uid: 'u', type: MaintenanceType.accident, date: DateTime(2026, 3, 1),
+          mileage: 74000),
+    ];
+    final exp = [
+      Expense(id: 'a', vin: 'V', kind: ExpenseKind.fuel, date: DateTime(2026, 11, 1), amount: 4000),
+    ];
+    final s = computeStats(entries, exp, currentKm: 81000, today: now);
+    expect(s.routine, 2);
+    expect(s.mechanical, 1);
+    expect(s.incidents, 1);
+    expect(s.lastKm, 81000);
+    expect(s.totalWorkshop, 9000 + 9500 + 10000);
+    expect(s.totalExpenses, 4000);
+    expect(s.byCategory['Vidange'], 19000);
+    expect(s.byCategory['Carburant'], 4000);
+    expect(s.byYear[2026], 9500 + 10000 + 4000);
+    // La vidange la plus récente remplace l'ancienne échéance.
+    expect(s.due.first.label, 'Vidange');
+    expect(s.due.first.kmLeft, 9000);
+    expect(s.due.map((d) => d.label), containsAll(['Vidange', 'Plaquettes']));
+    expect(s.costPerKm(70000), closeTo(28500 / 11000, 1e-9));
+  });
+
+  test('memory media service: sha256 matches the file content', () async {
+    final dir = await Directory.systemTemp.createTemp('mnt');
+    final f = File('${dir.path}/a.jpg')..writeAsBytesSync([1, 2, 3, 4]);
+    final svc = MemoryMediaService();
+    final m = await svc.upload(
+        PendingMedia(
+            file: f,
+            video: false,
+            live: false,
+            phase: MediaPhase.after,
+            category: 'Documents',
+            capturedAt: DateTime(2026)),
+        vin: 'VF1BB05CF26012345',
+        entryId: 'e1',
+        mileage: 1000);
+    expect(m.sha256, sha256Of([1, 2, 3, 4]));
+    expect(m.sha256,
+        '9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a');
+    expect(m.live, isFalse);
+    expect(await svc.download(m.key), [1, 2, 3, 4]);
+    await dir.delete(recursive: true);
   });
 }

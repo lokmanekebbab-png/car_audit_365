@@ -30,6 +30,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
+import 'package:caraudit/maintenance/media_service.dart';
+import 'package:caraudit/ui/maintenance/vehicle_form_screen.dart';
+import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
 import 'package:caraudit/ui/splash_screen.dart';
 import 'package:caraudit/ui/maintenance/add_maintenance_screen.dart';
@@ -84,6 +87,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       authServiceProvider.overrideWithValue(_StaticAuth(user)),
       authUserProvider.overrideWith((ref) => Stream.value(user)),
       maintenanceRepositoryProvider.overrideWithValue(_sampleCarnet()),
+      garageRepositoryProvider.overrideWithValue(_sampleGarage()),
+      mediaServiceProvider.overrideWithValue(_media),
       vinPreviewProvider.overrideWith(
           (ref, vin) async => sampleReport().decode),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
@@ -158,27 +163,96 @@ ButtonStyle? _fbButton(ButtonStyle? s) {
           ts.copyWith(fontFamilyFallback: _fallback)));
 }
 
+const _va = 'JN1BAAB10Z0012345', _vb = 'VF1BB05CF26012345';
+final _media = MemoryMediaService();
+
+MediaItem _mi(String key, String file, MediaPhase ph, String cat, DateTime at,
+    {bool video = false, bool live = true, double? lat, double? lng}) {
+  final bytes = File(file).readAsBytesSync();
+  _media.files[key] = bytes;
+  return MediaItem(
+      key: key,
+      video: video,
+      phase: ph,
+      category: cat,
+      capturedAt: at,
+      mileage: 112300,
+      live: live,
+      sha256: sha256Of(bytes),
+      size: bytes.length,
+      lat: lat,
+      lng: lng);
+}
+
 MaintenanceRepository _sampleCarnet() {
   MaintenanceEntry m(String id, String vin, MaintenanceType t, DateTime d, int km,
           {String? garage, int? cost, String? notes, bool inv = false,
-          ModerationStatus s = ModerationStatus.approved}) =>
+          ModerationStatus s = ModerationStatus.approved,
+          List<Part> parts = const [], int? labour, int? nextKm, DateTime? nextDate,
+          List<MediaItem> media = const [], Verification v = Verification.owner}) =>
       MaintenanceEntry(id: id, vin: vin, uid: 'u1', type: t, date: d, mileage: km,
-          garage: garage, cost: cost, notes: notes, hasInvoice: inv, status: s);
-  const a = 'JN1BAAB10Z0012345', b = 'VF1BB05CF26012345';
+          garage: garage, cost: cost, notes: notes, hasInvoice: inv, status: s,
+          parts: parts, labourCost: labour, nextDueKm: nextKm, nextDueDate: nextDate,
+          media: media, verification: v);
+  const n = 'assets/nissan_samples', x = 'assets/nissan_accidents';
   return MemoryMaintenanceRepository([
-    m('1', a, MaintenanceType.oil, DateTime(2024, 2, 10), 81200,
+    m('1', _va, MaintenanceType.oil, DateTime(2024, 2, 10), 81200,
         garage: 'Garage El Khroub', cost: 9500, notes: 'Huile 5W30 + filtre', inv: true),
-    m('2', a, MaintenanceType.brakes, DateTime(2024, 9, 3), 88900,
-        garage: 'Auto Service Constantine', cost: 14000),
-    m('3', a, MaintenanceType.inspection, DateTime(2025, 4, 22), 95400),
-    m('4', a, MaintenanceType.accident, DateTime(2025, 7, 5), 98100,
-        cost: 45000, notes: 'Pare-choc avant, constat amiable', inv: true),
-    m('5', a, MaintenanceType.service, DateTime(2026, 11, 2), 112300,
-        garage: 'Garage El Khroub', cost: 18000, s: ModerationStatus.pending),
-    m('6', b, MaintenanceType.timing, DateTime(2026, 6, 14), 140000,
-        garage: 'Garage Sidi Mabrouk', cost: 32000, inv: true),
+    m('2', _va, MaintenanceType.brakes, DateTime(2024, 9, 3), 88900,
+        garage: 'Auto Service Constantine', v: Verification.pro, labour: 4000,
+        parts: const [
+          Part(name: 'Plaquettes avant', brand: 'Bosch', ref: '0986494', unitPrice: 6500, warrantyMonths: 12, nextDueKm: 118900),
+          Part(name: 'Liquide de frein DOT4', qty: 2, unitPrice: 900),
+        ]),
+    m('3', _va, MaintenanceType.inspection, DateTime(2025, 4, 22), 95400),
+    m('4', _va, MaintenanceType.accident, DateTime(2025, 7, 5), 98100,
+        cost: 45000, notes: 'Pare-choc avant, constat amiable', inv: true,
+        media: [
+          _mi('k/acc1', '$x/n1.jpg', MediaPhase.before, 'Carrosserie', DateTime(2025, 7, 5, 18, 2), lat: 36.36502, lng: 6.61471),
+          _mi('k/acc2', '$x/n2.jpg', MediaPhase.after, 'Carrosserie', DateTime(2025, 7, 20, 11, 15)),
+        ]),
+    m('5', _va, MaintenanceType.service, DateTime(2026, 11, 2), 112300,
+        garage: 'Garage El Khroub', s: ModerationStatus.pending, labour: 6000,
+        notes: 'Révision complète : vidange, filtres air/huile/habitacle, contrôle freins.',
+        nextKm: 122300, nextDate: DateTime(2027, 11, 2),
+        parts: const [
+          Part(name: 'Huile moteur 5W30', brand: 'Total', qty: 4, unitPrice: 1500, nextDueKm: 122300),
+          Part(name: 'Filtre à huile', brand: 'Mann', ref: 'W 610/3', unitPrice: 1200, nextDueKm: 122300),
+          Part(name: 'Filtre à air', brand: 'Mann', ref: 'C 2433', unitPrice: 1800, nextDueKm: 127300),
+        ],
+        media: [
+          _mi('k/s1', '$n/1.jpeg', MediaPhase.before, 'Compteur', DateTime(2026, 11, 2, 9, 5)),
+          _mi('k/s2', '$n/2.jpeg', MediaPhase.before, 'Extérieur', DateTime(2026, 11, 2, 9, 6)),
+          _mi('k/s3', '$n/3.jpeg', MediaPhase.during, 'Moteur', DateTime(2026, 11, 2, 9, 40)),
+          _mi('k/s4', '$n/4.jpeg', MediaPhase.after, 'Pièces remplacées', DateTime(2026, 11, 2, 10, 20), live: false),
+          _mi('k/s5', '$n/1.jpeg', MediaPhase.control, 'Démarrage à froid', DateTime(2026, 11, 2, 10, 30), video: true),
+        ]),
+    m('6', _vb, MaintenanceType.timing, DateTime(2026, 6, 14), 140000,
+        garage: 'Garage Sidi Mabrouk', cost: 32000, inv: true, nextKm: 230000),
   ]);
 }
+
+GarageRepository _sampleGarage() => MemoryGarageRepository(vehicles: [
+      VehicleCard(
+          vin: _va,
+          createdAt: DateTime(2024, 1, 1),
+          make: 'Nissan',
+          model: 'Sunny',
+          version: 'Almera B10',
+          year: 2007,
+          plate: '01234-107-25',
+          fuel: 'Essence',
+          displacement: '1.6',
+          powerHp: 107,
+          gearbox: 'Manuelle',
+          color: 'Gris',
+          currentKm: 113000,
+          owners: 2),
+    ], expenses: [
+      Expense(id: 'x1', vin: _va, kind: ExpenseKind.fuel, date: DateTime(2026, 12, 5), amount: 4000, note: 'Plein'),
+      Expense(id: 'x2', vin: _va, kind: ExpenseKind.insurance, date: DateTime(2026, 1, 10), amount: 18500),
+      Expense(id: 'x3', vin: _va, kind: ExpenseKind.washing, date: DateTime(2026, 11, 20), amount: 600),
+    ]);
 
 class _StaticAuth implements AuthService {
   _StaticAuth(this.currentUser);
@@ -288,6 +362,26 @@ void main() {
       testWidgets('video $f', (t) => splash(t, 'video/f${f.toString().padLeft(3, '0')}', f / 30));
     }
   }
+  testWidgets('50 carnet tableau', (t) => shot(t, '50_carnet_tableau_de_bord', const VehicleCarnetScreen(vin: _va), user: luka));
+  testWidgets('51 carnet chrono', (t) => shot(t, '51_carnet_chronologie', const VehicleCarnetScreen(vin: _va), user: luka, tap: 'Chronologie'));
+  testWidgets('52 carnet pieces', (t) => shot(t, '52_carnet_pieces', const VehicleCarnetScreen(vin: _va), user: luka, tap: 'Pièces'));
+  testWidgets('53 carnet depenses', (t) => shot(t, '53_carnet_depenses', const VehicleCarnetScreen(vin: _va), user: luka, tap: 'Dépenses'));
+  testWidgets('54 fiche intervention', (t) async {
+    final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '5');
+    await shot(t, '54_carnet_intervention_detail', EntryDetailScreen(e: e), user: luka);
+  });
+  testWidgets('55 fiche intervention bas', (t) async {
+    final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '5');
+    await shot(t, '55_carnet_photos_avant_apres', EntryDetailScreen(e: e), user: luka, scroll: 700);
+  });
+  testWidgets('56 media', (t) async {
+    final e = (await _sampleCarnet().mine('u1')).firstWhere((e) => e.id == '4');
+    await shot(t, '56_carnet_photo_preuve', MediaViewerScreen(m: e.media.first), user: luka);
+  });
+  testWidgets('57 fiche vehicule', (t) => shot(t, '57_fiche_vehicule', const VehicleFormScreen(vin: _va), user: luka));
+  testWidgets('58 ajout pieces', (t) => shot(t, '58_carnet_ajout_pieces_photos',
+      const AddMaintenanceScreen(vin: _va), user: luka, scroll: 1100));
+  testWidgets('59 carnet arabe', (t) => shot(t, '59_carnet_tableau_arabe', const VehicleCarnetScreen(vin: _va), user: luka, lang: AppLang.ar));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }

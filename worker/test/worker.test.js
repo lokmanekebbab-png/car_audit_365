@@ -187,3 +187,64 @@ test('montant trafiqué : pas de crédit', async () => {
   const v = await call('/verify', { body: { id: co.data.id }, token: tok });
   assert.equal(v.data.credits, 0);
 });
+
+// ------------------------------------------------------- médias (R2)
+function fakeBucket() {
+  const m = new Map();
+  return {
+    m,
+    async put(k, v, o) { m.set(k, { body: new Uint8Array(v), ...o }); },
+    async get(k) {
+      const o = m.get(k);
+      return o ? { body: o.body, httpMetadata: o.httpMetadata, customMetadata: o.customMetadata } : null;
+    },
+    async delete(k) { m.delete(k); },
+  };
+}
+
+test('médias : envoi, empreinte, accès privé, suppression', async () => {
+  const w = fakeWorld();
+  const bucket = fakeBucket();
+  const menv = { ...env, MEDIA: bucket };
+  const t1 = await idToken(goodClaims('u1'));
+  const t2 = await idToken(goodClaims('u2'));
+  const vin = 'VF1BB05CF26012345';
+  const bytes = new TextEncoder().encode('photo-test-123');
+  const put = (q, tok, body = bytes, e = menv) => worker.fetch(new Request(`https://api.test/media?${q}`, {
+    method: 'PUT', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/octet-stream' }, body,
+  }), e);
+  const get = (key, tok, method = 'GET') => worker.fetch(new Request(
+    `https://api.test/media/${encodeURIComponent(key)}`, { method, headers: { authorization: `Bearer ${tok}` } }), menv);
+
+  assert.equal((await put(`vin=${vin}&entry=e1&ext=jpg`, t1, bytes, env)).status, 503);
+  assert.equal((await put(`vin=${vin}&entry=e1&ext=exe`, t1)).status, 400);
+  assert.equal((await put(`vin=BAD&entry=e1&ext=jpg`, t1)).status, 400);
+  assert.equal((await put(`vin=${vin}&entry=../x&ext=jpg`, t1)).status, 400);
+  assert.equal((await put(`vin=${vin}&entry=e1&ext=jpg`, t1, new Uint8Array(11 * 1024 * 1024))).status, 413);
+
+  const r = await put(`vin=${vin}&entry=e1&ext=jpg&source=live&phase=before`, t1);
+  assert.equal(r.status, 200);
+  const up = await r.json();
+  const expected = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+  assert.equal(up.sha256, expected);
+  assert.equal(up.kind, 'photo');
+  assert.ok(up.key.startsWith(`m/u1/${vin}/e1/${expected.slice(0, 16)}-`));
+  const stored = bucket.m.get(up.key);
+  assert.equal(stored.customMetadata.source, 'live');
+  assert.equal(stored.customMetadata.phase, 'before');
+  assert.equal(stored.httpMetadata.contentType, 'image/jpeg');
+
+  const g = await get(up.key, t1);
+  assert.equal(g.status, 200);
+  assert.equal(g.headers.get('x-sha256'), expected);
+  assert.equal(new TextDecoder().decode(await g.arrayBuffer()), 'photo-test-123');
+
+  assert.equal((await get(up.key, t2)).status, 403);          // autre utilisateur
+  w.docs.set('admins/u2', { at: 1 });
+  assert.equal((await get(up.key, t2)).status, 200);          // administrateur
+  assert.equal((await get(up.key, t2, 'DELETE')).status, 403); // seul l'auteur supprime
+  assert.equal((await get('m/../secret', t1)).status, 400);
+  assert.equal((await get(up.key, t1, 'DELETE')).status, 200);
+  assert.equal(bucket.m.size, 0);
+});

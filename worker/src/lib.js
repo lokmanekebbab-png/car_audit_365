@@ -146,3 +146,35 @@ export function objToFields(o) {
   for (const [k, v] of Object.entries(o)) f[k] = toFs(v);
   return f;
 }
+
+// ---------------------------------------------------------------- Médias
+// Photos et vidéos du carnet d'entretien, stockées dans Cloudflare R2.
+export const MEDIA_LIMITS = { photo: 10 * 1024 * 1024, video: 60 * 1024 * 1024 };
+export const MEDIA_TYPES = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic',
+  mp4: 'video/mp4', mov: 'video/quicktime', '3gp': 'video/3gpp', webm: 'video/webm',
+};
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function mediaKind(ext) {
+  const t = MEDIA_TYPES[String(ext || '').toLowerCase()];
+  return t ? (t.startsWith('video/') ? 'video' : 'photo') : null;
+}
+
+/** Clé R2 : m/{uid}/{vin}/{entrée}/{hash16}-{aléa}.{ext} */
+export function buildMediaKey(uid, vin, entry, sha256, ext, rand) {
+  return `m/${uid}/${vin}/${entry}/${sha256.slice(0, 16)}-${rand}.${ext.toLowerCase()}`;
+}
+
+/** Retourne {uid, vin, entry} ou null si la clé n'est pas valide. */
+export function parseMediaKey(key) {
+  const m = /^m\/([^/]{1,128})\/([A-HJ-NPR-Z0-9]{17})\/([A-Za-z0-9_-]{1,64})\/[a-f0-9]{16}-[a-z0-9]{6,16}\.[a-z0-9]{2,5}$/
+    .exec(String(key || ''));
+  return m ? { uid: m[1], vin: m[2], entry: m[3] } : null;
+}
+
+export function validEntryId(id) { return ID_RE.test(String(id || '')); }
+
+export async function sha256Hex(buf) {
+  return toHex(await crypto.subtle.digest('SHA-256', buf));
+}
