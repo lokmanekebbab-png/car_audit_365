@@ -27,6 +27,7 @@ import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/widgets/radar_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -61,6 +62,20 @@ Future<void> _loadFonts() async {
 
   await fam('Roboto',
       ['assets/fonts/Roboto-Regular.ttf', 'assets/fonts/Roboto-Bold.ttf']);
+  await fam('SpaceGrotesk', [
+    'assets/fonts/SpaceGrotesk-Regular.ttf',
+    'assets/fonts/SpaceGrotesk-Medium.ttf',
+    'assets/fonts/SpaceGrotesk-Bold.ttf'
+  ]);
+  await fam('JetBrainsMono', [
+    'assets/fonts/JetBrainsMono-Regular.ttf',
+    'assets/fonts/JetBrainsMono-Medium.ttf',
+    'assets/fonts/JetBrainsMono-Bold.ttf'
+  ]);
+  await fam('NotoNaskhArabic', [
+    'assets/fonts/NotoNaskhArabic-Regular.ttf',
+    'assets/fonts/NotoNaskhArabic-Bold.ttf'
+  ]);
   final mi = '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}'
       '/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
   await fam('MaterialIcons', [mi]);
@@ -474,6 +489,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await _loadFonts();
     FallWatcher.debugDisabled = true;
+    VehiclePreviewScreen.minScan = Duration.zero;
+    SearchSound.enabled = false;
     BrandLogo.debugProvider = (slug) {
       final f = File('tool/screens/logos/$slug.png');
       // Logo absent du jeu de données : image transparente.
@@ -775,4 +792,21 @@ void main() {
       '12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()),
           mode: ThemeMode.dark, scroll: 1500));
+
+  // ---- Design Radar : clair + sombre
+  for (final (m, tag) in [(ThemeMode.light, 'clair'), (ThemeMode.dark, 'sombre')]) {
+    testWidgets('radar accueil $tag',
+        (t) => shot(t, 'radar_${tag}_1_accueil', const MainScreen(), mode: m, account: withReports));
+    testWidgets('radar rapport $tag',
+        (t) => shot(t, 'radar_${tag}_2_rapport', ReportScreen(report: sampleReport()), mode: m, scroll: 900));
+    testWidgets('radar carnet $tag',
+        (t) => shot(t, 'radar_${tag}_3_carnet', const MainScreen(initialTab: 2), mode: m, account: withReports));
+    testWidgets('radar compte $tag',
+        (t) => shot(t, 'radar_${tag}_4_compte', const AccountScreen(), mode: m, account: withReports));
+    testWidgets('radar recherche $tag', (t) async {
+      RadarScanView.debugFreezeAt = 1.35;
+      await shot(t, 'radar_${tag}_5_recherche', const Scaffold(body: SafeArea(child: RadarScanView(vin: 'VF15R0J0H62012345'))), mode: m);
+      RadarScanView.debugFreezeAt = null;
+    });
+  }
 }

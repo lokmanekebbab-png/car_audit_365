@@ -123,8 +123,9 @@ class _ReportScreenState extends State<ReportScreen> {
                     selectedColor: CaTheme.yellow,
                     labelStyle: TextStyle(
                         color: _current == s ? CaTheme.ink : null,
-                        fontWeight: FontWeight.w500),
-                    shape: const StadiumBorder(),
+                        fontWeight: FontWeight.w600),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                     onSelected: (_) => _jump(s),
                   ),
                 ),
@@ -133,6 +134,7 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
       ),
       body: Stack(children: [
+        const Positioned.fill(child: RadarBackdrop(child: SizedBox.expand())),
         SingleChildScrollView(
           key: const Key('report-scroll'),
           controller: _scroll,
@@ -244,8 +246,10 @@ class _ReportScreenState extends State<ReportScreen> {
                               fontSize: 21, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
                       Text(r.isSample ? r.maskedVin : r.vin,
-                          style: TextStyle(
-                              color: context.muted, letterSpacing: .8)),
+                          style: CaTheme.mono(
+                              size: 12.5,
+                              color: context.muted,
+                              letterSpacing: 1)),
                     ]),
               ),
             ]),
@@ -304,61 +308,125 @@ class _ReportScreenState extends State<ReportScreen> {
   // --------------------------------------------------------------- Résumé
   Widget _summary(BuildContext context) {
     final rollbacks = r.mileageRollbacks.length;
-    Widget tile(String t, ReportLevel l, String body) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: CaCard(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(context.tr(t),
-                  style: const TextStyle(
-                      fontSize: 15.5, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              StatusBadge(
-                  level: l,
-                  text: context.tr(switch (l) {
-                    ReportLevel.ok => 'Aucun problème détecté',
-                    ReportLevel.warning => 'Attention',
-                    ReportLevel.unknown => 'Aucune donnée trouvée',
-                  })),
-              const SizedBox(height: 8),
-              Text(body, style: TextStyle(color: context.muted)),
-            ]),
-          ),
-        );
+    final checks = <(String, ReportLevel, String)>[
+      (
+        'Kilométrage',
+        r.mileageLevel,
+        r.mileage.isEmpty
+            ? context.tr('Aucun relevé kilométrique trouvé.')
+            : rollbacks > 0
+                ? context.tr('Possible fraude au kilométrage détectée.')
+                : context.tr('{n} relevés, dernier : {km}.',
+                    {'n': r.mileage.length, 'km': formatKm(r.lastMileage!)})
+      ),
+      (
+        'Dommage',
+        r.damageLevel,
+        r.accidents.isNotEmpty
+            ? context.tr('Nous avons trouvé {n} entrée(s) pour ce véhicule.',
+                {'n': r.accidents.length})
+            : context.tr('Aucun dommage enregistré dans les bases consultées.')
+      ),
+      (
+        'Vol',
+        r.theftLevel,
+        r.stolen == null
+            ? context.tr('Contrôle de vol indisponible.')
+            : r.stolen!.stolen
+                ? context.tr('Ce véhicule est signalé volé !')
+                : context.tr('Aucune trace de vol trouvée.')
+      ),
+      (
+        'Rappels constructeur',
+        r.recallsLevel,
+        r.recalls.isEmpty
+            ? context.tr('Aucun rappel constructeur trouvé.')
+            : context.tr('{n} rappel(s) de sécurité.', {'n': r.recalls.length})
+      ),
+    ];
+    final ok = checks.where((c) => c.$2 == ReportLevel.ok).length;
+    final warn = checks.where((c) => c.$2 == ReportLevel.warning).length;
+    final verdictColor = warn > 0 ? CaTheme.warning : CaTheme.success;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _title(context, 'Résumé du rapport'),
-      tile(
-          'Kilométrage',
-          r.mileageLevel,
-          r.mileage.isEmpty
-              ? context.tr('Aucun relevé kilométrique trouvé.')
-              : rollbacks > 0
-                  ? context.tr('Possible fraude au kilométrage détectée.')
-                  : context.tr('{n} relevés, dernier : {km}.',
-                      {'n': r.mileage.length, 'km': formatKm(r.lastMileage!)})),
-      tile(
-          'Dommage',
-          r.damageLevel,
-          r.accidents.isNotEmpty
-              ? context.tr('Nous avons trouvé {n} entrée(s) pour ce véhicule.',
-                  {'n': r.accidents.length})
-              : context
-                  .tr('Aucun dommage enregistré dans les bases consultées.')),
-      tile(
-          'Vol',
-          r.theftLevel,
-          r.stolen == null
-              ? context.tr('Contrôle de vol indisponible.')
-              : r.stolen!.stolen
-                  ? context.tr('Ce véhicule est signalé volé !')
-                  : context.tr('Aucune trace de vol trouvée.')),
-      tile(
-          'Rappels constructeur',
-          r.recallsLevel,
-          r.recalls.isEmpty
-              ? context.tr('Aucun rappel constructeur trouvé.')
-              : context
-                  .tr('{n} rappel(s) de sécurité.', {'n': r.recalls.length})),
+      CaCard(
+        child: Row(children: [
+          SizedBox(
+            width: 86,
+            height: 86,
+            child: CustomPaint(
+              painter: _RingPainter(ok / checks.length, context.cs.outline),
+              child: Center(
+                child: Text('$ok/${checks.length}',
+                    style: CaTheme.mono(size: 20, weight: FontWeight.w700)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              RadarLabel(context.tr('Contrôles sans problème')),
+              const SizedBox(height: 6),
+              Text(
+                  context.tr(warn > 0
+                      ? 'Points à vérifier'
+                      : 'Aucun problème détecté'),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              ScanTag(
+                  warn > 0
+                      ? context.tr('{n} ALERTE(S)', {'n': warn})
+                      : context.tr('TOUT EST OK'),
+                  color: verdictColor),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      CaCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(children: [
+          for (final (t, l, body) in checks)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                  border: t == checks.last.$1
+                      ? null
+                      : Border(bottom: BorderSide(color: context.cs.outline))),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: GlowDot(levelColor(context, l)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.tr(t),
+                            style: const TextStyle(
+                                fontSize: 15.5, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 3),
+                        Text(body,
+                            style:
+                                CaTheme.mono(size: 12, color: context.muted)),
+                      ]),
+                ),
+                const SizedBox(width: 8),
+                ScanTag(
+                    switch (l) {
+                      ReportLevel.ok => 'OK',
+                      ReportLevel.warning => '!',
+                      ReportLevel.unknown => '?',
+                    },
+                    color: levelColor(context, l)),
+              ]),
+            ),
+        ]),
+      ),
     ]);
   }
 
@@ -849,4 +917,37 @@ class _Gallery extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// Anneau de progression jaune lumineux (résumé du rapport).
+class _RingPainter extends CustomPainter {
+  final double value;
+  final Color track;
+  _RingPainter(this.value, this.track);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(5);
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, 0, 6.2832, false, base..color = track);
+    if (value <= 0) return;
+    final sweep = 6.2832 * value;
+    canvas.drawArc(
+        rect,
+        -1.5708,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 9
+          ..color = CaTheme.yellow.withOpacity(.35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawArc(rect, -1.5708, sweep, false, base..color = CaTheme.yellow);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.value != value;
 }

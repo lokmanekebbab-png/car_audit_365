@@ -15,16 +15,18 @@ class CaLogoTitle extends StatelessWidget {
           const SizedBox(width: 8),
           Text.rich(
               TextSpan(children: [
-                const TextSpan(
+                TextSpan(
                     text: 'CAR',
                     style: TextStyle(
-                        color: CaTheme.yellow, fontWeight: FontWeight.w700)),
+                        color: context.isDark ? CaTheme.yellow : CaTheme.ink,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 2.5)),
                 TextSpan(
                     text: 'AUDIT365',
                     style: TextStyle(
                         color: context.cs.onSurface,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 1.5)),
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 2.5)),
               ]),
               style: TextStyle(fontSize: height * .62)),
         ],
@@ -37,19 +39,26 @@ class CreditsChip extends StatelessWidget {
   const CreditsChip({super.key, required this.credits});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: CaTheme.yellow.withOpacity(context.isDark ? .2 : .35),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.description_outlined,
-              size: 18, color: context.cs.onSurface),
-          const SizedBox(width: 6),
-          Text('$credits', style: const TextStyle(fontWeight: FontWeight.w700)),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final c = context.isDark ? CaTheme.yellow : CaTheme.ink;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: context.isDark ? Colors.transparent : CaTheme.yellow,
+        border: Border.all(
+            color: context.isDark
+                ? CaTheme.yellow.withOpacity(.45)
+                : CaTheme.yellow),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.radar, size: 16, color: c),
+        const SizedBox(width: 6),
+        Text('$credits',
+            style: CaTheme.mono(size: 14, weight: FontWeight.w700, color: c)),
+      ]),
+    );
+  }
 }
 
 /// Bouton jaune compact (« Acheter des rapports »).
@@ -61,16 +70,17 @@ class PillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: CaTheme.yellow,
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: InkWell(
-          customBorder: const StadiumBorder(),
+          customBorder:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
             child: Text(label,
                 style: const TextStyle(
                     color: CaTheme.ink,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     fontSize: 14)),
           ),
         ),
@@ -282,4 +292,103 @@ class BrandLogo extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Fond « Radar » : couleur du thème + grille de points discrète.
+class RadarBackdrop extends StatelessWidget {
+  final Widget child;
+  const RadarBackdrop({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _DotGrid(context.isDark
+            ? Colors.white.withOpacity(.07)
+            : Colors.black.withOpacity(.07)),
+        child: child,
+      );
+}
+
+class _DotGrid extends CustomPainter {
+  final Color color;
+  _DotGrid(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color;
+    const step = 22.0;
+    for (var y = step / 2; y < size.height; y += step) {
+      for (var x = step / 2; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), .9, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotGrid old) => old.color != color;
+}
+
+/// Étiquette « instrument » : petites capitales espacées en police mono.
+class RadarLabel extends StatelessWidget {
+  final String text;
+  final Color? color;
+  const RadarLabel(this.text, {super.key, this.color});
+
+  @override
+  Widget build(BuildContext context) => Text(text.toUpperCase(),
+      style: CaTheme.mono(
+          size: 11,
+          letterSpacing: 1.8,
+          color: color ?? context.muted,
+          weight: FontWeight.w500));
+}
+
+/// Point lumineux d'état (vert / orange / gris).
+class GlowDot extends StatelessWidget {
+  final Color color;
+  final double size;
+  const GlowDot(this.color, {super.key, this.size = 8});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(color: color.withOpacity(.7), blurRadius: size)
+          ],
+        ),
+      );
+}
+
+/// Couleur d'un niveau de rapport.
+Color levelColor(BuildContext context, ReportLevel l) => switch (l) {
+      ReportLevel.ok => CaTheme.success,
+      ReportLevel.warning => CaTheme.warning,
+      ReportLevel.unknown => context.muted,
+    };
+
+/// Petite étiquette mono encadrée : « OK », « ! », « 3 »…
+class ScanTag extends StatelessWidget {
+  final String text;
+  final Color color;
+  const ScanTag(this.text, {super.key, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withOpacity(.10),
+          border: Border.all(color: color.withOpacity(.35)),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Text(text,
+            style: CaTheme.mono(
+                size: 11,
+                weight: FontWeight.w700,
+                color: context.isDark || color != CaTheme.warning
+                    ? color
+                    : const Color(0xFF8A5A00))),
+      );
 }

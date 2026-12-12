@@ -53,6 +53,9 @@ class AccountState {
   final bool fallDetection;
   final bool startupSound;
 
+  /// Effet sonore radar pendant la recherche d'une voiture.
+  final bool searchSound;
+
   /// VIN déjà payés sur le compte (serveur), même sans rapport sur ce téléphone.
   final Set<String> serverUnlocked;
   final bool loaded;
@@ -65,6 +68,7 @@ class AccountState {
     this.lang,
     this.fallDetection = true,
     this.startupSound = true,
+    this.searchSound = true,
     this.serverUnlocked = const {},
     this.loaded = false,
   });
@@ -78,6 +82,7 @@ class AccountState {
     bool clearLang = false,
     bool? fallDetection,
     bool? startupSound,
+    bool? searchSound,
     Set<String>? serverUnlocked,
     bool? loaded,
   }) =>
@@ -89,6 +94,7 @@ class AccountState {
         lang: clearLang ? null : (lang ?? this.lang),
         fallDetection: fallDetection ?? this.fallDetection,
         startupSound: startupSound ?? this.startupSound,
+        searchSound: searchSound ?? this.searchSound,
         serverUnlocked: serverUnlocked ?? this.serverUnlocked,
         loaded: loaded ?? this.loaded,
       );
@@ -114,6 +120,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
   static const _kLang = 'acc_lang';
   static const _kFall = 'acc_fall_detection';
   static const kStartupSoundPref = 'acc_startup_sound';
+  static const kSearchSoundPref = 'acc_search_sound';
 
   AccountNotifier({bool autoLoad = true}) : super(const AccountState()) {
     if (autoLoad) load();
@@ -145,6 +152,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
           .firstOrNull,
       fallDetection: p.getBool(_kFall) ?? true,
       startupSound: p.getBool(kStartupSoundPref) ?? true,
+      searchSound: p.getBool(kSearchSoundPref) ?? true,
       loaded: true,
     );
   }
@@ -159,6 +167,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
     await p.setString(_kTheme, state.themeMode.name);
     await p.setBool(_kFall, state.fallDetection);
     await p.setBool(kStartupSoundPref, state.startupSound);
+    await p.setBool(kSearchSoundPref, state.searchSound);
     if (state.lang == null) {
       await p.remove(_kLang);
     } else {
@@ -224,6 +233,11 @@ class AccountNotifier extends StateNotifier<AccountState> {
 
   Future<void> setStartupSound(bool on) async {
     state = state.copyWith(startupSound: on);
+    await _save();
+  }
+
+  Future<void> setSearchSound(bool on) async {
+    state = state.copyWith(searchSound: on);
     await _save();
   }
 

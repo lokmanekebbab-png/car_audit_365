@@ -32,26 +32,29 @@ class AccountScreen extends ConsumerWidget {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
     Widget group({String? label, required List<Widget> children}) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: CaCard(
-            padding: EdgeInsets.zero,
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (label != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                  child: Text(context.tr(label),
-                      style: TextStyle(color: context.muted, fontSize: 13)),
-                ),
-              ...children,
-            ]),
-          ),
+          padding: const EdgeInsets.only(bottom: 16),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (label != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: RadarLabel(context.tr(label)),
+              ),
+            CaCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: children),
+            ),
+          ]),
         );
 
     Widget tile(IconData? icon, String title,
             {Widget? trailing, VoidCallback? onTap, Color? color}) =>
         ListTile(
-          leading: icon == null ? null : Icon(icon, color: color),
+          leading: icon == null
+              ? null
+              : Icon(icon, color: color ?? context.muted, size: 22),
           title: Text(context.tr(title),
               style: TextStyle(fontWeight: FontWeight.w600, color: color)),
           trailing: trailing ?? const Icon(Icons.chevron_right),
@@ -60,18 +63,17 @@ class AccountScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Compte'))),
-      body: ListView(
+      body: RadarBackdrop(
+          child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           _ProfileCard(user: user),
           const SizedBox(height: 14),
-          group(children: [
-            tile(Icons.shopping_cart_outlined, 'Acheter des rapports',
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  CreditsChip(credits: account.credits),
-                  const Icon(Icons.chevron_right),
-                ]),
-                onTap: () => push(const OffersScreen())),
+          _BalanceCard(
+              credits: account.credits,
+              onBuy: () => push(const OffersScreen())),
+          const SizedBox(height: 16),
+          group(label: 'Rapports', children: [
             tile(Icons.receipt_long_outlined, 'Facturation',
                 onTap: () => push(const _InvoicesScreen())),
             tile(Icons.bar_chart, "Historique d'utilisation",
@@ -107,13 +109,20 @@ class AccountScreen extends ConsumerWidget {
               value: account.startupSound,
               onChanged: notifier.setStartupSound,
             ),
+            SwitchListTile(
+              key: const Key('search-sound-switch'),
+              secondary: const Icon(Icons.radar),
+              title: Text(context.tr('Son radar pendant la recherche'),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(context.tr(
+                  "Joue l'effet sonore radar quand tu lances la recherche d'une voiture.")),
+              value: account.searchSound,
+              onChanged: notifier.setSearchSound,
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: SegmentedButton<ThemeMode>(
                 showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                    selectedBackgroundColor: CaTheme.yellow,
-                    selectedForegroundColor: CaTheme.ink),
                 segments: [
                   ButtonSegment(
                       value: ThemeMode.system,
@@ -177,7 +186,7 @@ class AccountScreen extends ConsumerWidget {
                   style: TextStyle(color: context.muted, fontSize: 12))),
           const SizedBox(height: 20),
         ],
-      ),
+      )),
     );
   }
 
@@ -326,6 +335,106 @@ class _Empty extends StatelessWidget {
 }
 
 /// Compte Google connecté, ou invitation à se connecter.
+/// Solde de rapports + les 3 offres, façon « instrument ».
+class _BalanceCard extends StatelessWidget {
+  final int credits;
+  final VoidCallback onBuy;
+  const _BalanceCard({required this.credits, required this.onBuy});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.isDark ? CaTheme.yellow : CaTheme.ink;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: context.cs.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: CaTheme.yellow.withOpacity(.55)),
+        ),
+        child: Row(children: [
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              RadarLabel(context.tr('Solde')),
+              const SizedBox(height: 6),
+              Text.rich(TextSpan(children: [
+                TextSpan(
+                    text: '$credits',
+                    style: CaTheme.mono(
+                        size: 32, weight: FontWeight.w700, color: accent)),
+                TextSpan(
+                    text: '  ${context.tr('rapports')}',
+                    style: CaTheme.mono(size: 14, color: context.muted)),
+              ])),
+            ]),
+          ),
+          PillButton(label: context.tr('Recharger'), onPressed: onBuy),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        child: RadarLabel(context.tr('Offres · Edahabia / CIB')),
+      ),
+      Row(children: [
+        for (final o in kReportOffers) ...[
+          if (o != kReportOffers.first) const SizedBox(width: 8),
+          Expanded(
+            child: InkWell(
+              onTap: onBuy,
+              borderRadius: BorderRadius.circular(16),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    color: context.cs.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: o.popular ? CaTheme.yellow : context.cs.outline,
+                        width: o.popular ? 1.6 : 1),
+                  ),
+                  child: Column(children: [
+                    Text('${o.reports}',
+                        style: CaTheme.mono(
+                            size: 22,
+                            weight: FontWeight.w700,
+                            color: o.popular ? accent : null)),
+                    const SizedBox(height: 4),
+                    Text(formatDa(o.totalPrice),
+                        style: CaTheme.mono(size: 12, color: context.muted)),
+                  ]),
+                ),
+                if (o.discountPercent != null)
+                  Positioned(
+                    top: -9,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: CaTheme.yellow,
+                            borderRadius: BorderRadius.circular(5)),
+                        child: Text('-${o.discountPercent}%',
+                            style: CaTheme.mono(
+                                size: 10,
+                                weight: FontWeight.w700,
+                                color: CaTheme.ink)),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ],
+      ]),
+    ]);
+  }
+}
+
 class _ProfileCard extends StatelessWidget {
   final AppUser? user;
   const _ProfileCard({required this.user});

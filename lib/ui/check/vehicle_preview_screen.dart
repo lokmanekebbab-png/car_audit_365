@@ -14,6 +14,7 @@ import 'package:caraudit/providers/vehicle_history_provider.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/safety/wanted_alert.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/widgets/radar_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,6 +22,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class VehiclePreviewScreen extends ConsumerStatefulWidget {
   final String vin;
   const VehiclePreviewScreen({super.key, required this.vin});
+
+  /// Durée minimale de l'écran radar (0 dans les captures d'écran).
+  static Duration minScan = const Duration(milliseconds: 1800);
 
   @override
   ConsumerState<VehiclePreviewScreen> createState() =>
@@ -30,6 +34,20 @@ class VehiclePreviewScreen extends ConsumerStatefulWidget {
 class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
   bool _building = false;
   bool _wantedShown = false;
+
+  /// Le radar reste visible au moins ce temps, pour que l'effet (animation
+  /// + son) soit perçu même quand la réponse est immédiate.
+  bool _scanning = VehiclePreviewScreen.minScan > Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_scanning) {
+      Future.delayed(VehiclePreviewScreen.minScan, () {
+        if (mounted) setState(() => _scanning = false);
+      });
+    }
+  }
 
   Future<void> _getReport(VinDecodeResult decoded) async {
     final account = ref.read(accountProvider);
@@ -104,140 +122,145 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
     });
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Aperçu du véhicule'))),
-      body: preview.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Padding(
-          padding: const EdgeInsets.all(24),
-          child: Callout(
-              level: ReportLevel.warning,
-              title: context.tr('Impossible de décoder ce VIN'),
-              body: '$e'),
-        ),
-        data: (d) => Stack(children: [
-          ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (stolen?.stolen == true) ...[
-                WantedBanner(
-                    vin: d.vin,
-                    vehicle: vehicleName(d),
-                    countries: stolenIn(stolen!)),
-                const SizedBox(height: 14),
-              ],
-              CaCard(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        BrandLogo(d.make, size: 60),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                    [d.make, d.model, d.modelYear?.toString()]
-                                            .whereType<String>()
-                                            .join(' ')
-                                            .isEmpty
-                                        ? context.tr('Véhicule')
-                                        : [
+      body: _scanning || preview.isLoading
+          ? RadarScanView(vin: widget.vin)
+          : preview.when(
+              loading: () => RadarScanView(vin: widget.vin),
+              error: (e, _) => Padding(
+                padding: const EdgeInsets.all(24),
+                child: Callout(
+                    level: ReportLevel.warning,
+                    title: context.tr('Impossible de décoder ce VIN'),
+                    body: '$e'),
+              ),
+              data: (d) => Stack(children: [
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    if (stolen?.stolen == true) ...[
+                      WantedBanner(
+                          vin: d.vin,
+                          vehicle: vehicleName(d),
+                          countries: stolenIn(stolen!)),
+                      const SizedBox(height: 14),
+                    ],
+                    CaCard(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              BrandLogo(d.make, size: 60),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                          [
                                             d.make,
                                             d.model,
                                             d.modelYear?.toString()
-                                          ].whereType<String>().join(' '),
-                                    style: const TextStyle(
-                                        fontSize: 19,
-                                        fontWeight: FontWeight.w700)),
-                                const SizedBox(height: 4),
-                                Text('VIN : ${d.vin}',
-                                    style: TextStyle(
-                                        color: context.muted,
-                                        letterSpacing: .5)),
-                              ]),
-                        ),
-                      ]),
-                      const SizedBox(height: 12),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        for (final v in [
-                          d.fuelType,
-                          d.transmission,
-                          d.bodyClass,
-                          d.engineLabel
+                                          ]
+                                                  .whereType<String>()
+                                                  .join(' ')
+                                                  .isEmpty
+                                              ? context.tr('Véhicule')
+                                              : [
+                                                  d.make,
+                                                  d.model,
+                                                  d.modelYear?.toString()
+                                                ].whereType<String>().join(' '),
+                                          style: const TextStyle(
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.w700)),
+                                      const SizedBox(height: 4),
+                                      Text('VIN : ${d.vin}',
+                                          style: TextStyle(
+                                              color: context.muted,
+                                              letterSpacing: .5)),
+                                    ]),
+                              ),
+                            ]),
+                            const SizedBox(height: 12),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              for (final v in [
+                                d.fuelType,
+                                d.transmission,
+                                d.bodyClass,
+                                d.engineLabel
+                              ])
+                                if (v != null && v.isNotEmpty) _Chip(v),
+                            ]),
+                          ]),
+                    ),
+                    const SizedBox(height: 16),
+                    _BaseInfo(d),
+                    _CommunityTeaser(d, onUnlock: () => _getReport(d)),
+                    const SizedBox(height: 20),
+                    Text(context.tr('Ce que contient le rapport complet'),
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 10),
+                    CaCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(children: [
+                        for (final (IconData i, String t) in [
+                          (Icons.photo_library_outlined, 'Photos'),
+                          (Icons.speed, 'Historique du kilométrage'),
+                          (Icons.car_crash_outlined, 'Dommages et sinistres'),
+                          (Icons.local_police_outlined, 'Vérification de vol'),
+                          (Icons.campaign_outlined, 'Rappels constructeur'),
+                          (Icons.timeline, 'Chronologie'),
+                          (Icons.tune, 'Spécifications complètes'),
+                          (
+                            Icons.picture_as_pdf_outlined,
+                            'Rapport PDF téléchargeable'
+                          ),
                         ])
-                          if (v != null && v.isNotEmpty) _Chip(v),
+                          ListTile(
+                            onTap: _building ? null : () => _getReport(d),
+                            leading: Icon(i),
+                            title: Text(context.tr(t)),
+                            trailing: Icon(
+                                account.reportFor(d.vin) != null
+                                    ? Icons.lock_open
+                                    : Icons.lock_outline,
+                                size: 20,
+                                color: context.muted),
+                          ),
                       ]),
-                    ]),
-              ),
-              const SizedBox(height: 16),
-              _BaseInfo(d),
-              _CommunityTeaser(d, onUnlock: () => _getReport(d)),
-              const SizedBox(height: 20),
-              Text(context.tr('Ce que contient le rapport complet'),
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
-              CaCard(
-                padding: EdgeInsets.zero,
-                child: Column(children: [
-                  for (final (IconData i, String t) in [
-                    (Icons.photo_library_outlined, 'Photos'),
-                    (Icons.speed, 'Historique du kilométrage'),
-                    (Icons.car_crash_outlined, 'Dommages et sinistres'),
-                    (Icons.local_police_outlined, 'Vérification de vol'),
-                    (Icons.campaign_outlined, 'Rappels constructeur'),
-                    (Icons.timeline, 'Chronologie'),
-                    (Icons.tune, 'Spécifications complètes'),
-                    (
-                      Icons.picture_as_pdf_outlined,
-                      'Rapport PDF téléchargeable'
                     ),
-                  ])
-                    ListTile(
-                      onTap: _building ? null : () => _getReport(d),
-                      leading: Icon(i),
-                      title: Text(context.tr(t)),
-                      trailing: Icon(
-                          account.reportFor(d.vin) != null
-                              ? Icons.lock_open
-                              : Icons.lock_outline,
-                          size: 20,
-                          color: context.muted),
+                    const SizedBox(height: 100),
+                  ],
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: SafeArea(
+                    child: ElevatedButton(
+                      onPressed: _building ? null : () => _getReport(d),
+                      child: Text(account.isPaid(d.vin)
+                          ? context.tr('Ouvrir le rapport')
+                          : account.credits > 0
+                              ? context.tr('Obtenir le rapport (1 crédit)')
+                              : context.tr('Acheter le rapport complet')),
                     ),
-                ]),
-              ),
-              const SizedBox(height: 100),
-            ],
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: SafeArea(
-              child: ElevatedButton(
-                onPressed: _building ? null : () => _getReport(d),
-                child: Text(account.isPaid(d.vin)
-                    ? context.tr('Ouvrir le rapport')
-                    : account.credits > 0
-                        ? context.tr('Obtenir le rapport (1 crédit)')
-                        : context.tr('Acheter le rapport complet')),
-              ),
+                  ),
+                ),
+                if (_building)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: RadarScanView(
+                          vin: d.vin,
+                          title: context
+                              .tr('Recherche dans les bases de données…')),
+                    ),
+                  ),
+              ]),
             ),
-          ),
-          if (_building)
-            Container(
-              color: Colors.black45,
-              alignment: Alignment.center,
-              child: CaCard(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 14),
-                  Text(context.tr('Recherche dans les bases de données…')),
-                ]),
-              ),
-            ),
-        ]),
-      ),
     );
   }
 }
