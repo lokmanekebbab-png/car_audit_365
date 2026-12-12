@@ -769,10 +769,15 @@ const Map<String, Tr> kTranslations = {
   "Immatriculation": Tr("رقم الترقيم", "Registration plate", "车牌号"),
   "Privée : jamais partagée ni publiée.": Tr("خاصة: لا تُشارك ولا تُنشر أبدًا.",
       "Private: never shared or published.", "私密：绝不共享或公开。"),
-  "Plaque incomplète : 5 chiffres, puis 3, puis 2.": Tr(
-      "لوحة غير مكتملة: 5 أرقام، ثم 3، ثم 2.",
-      "Incomplete plate: 5 digits, then 3, then 2.",
-      "车牌不完整：先5位，再3位，再2位数字。"),
+  "Plaque incomplète : 3 à 6 chiffres, puis 3, puis 2.": Tr(
+      "لوحة غير مكتملة: من 3 إلى 6 أرقام، ثم 3، ثم 2.",
+      "Incomplete plate: 3 to 6 digits, then 3, then 2.",
+      "车牌不完整：先3至6位，再3位，再2位数字。"),
+  "Numéro VIN invalide : exactement 17 caractères (lettres et chiffres, sans I, O ni Q).":
+      Tr(
+          "رقم VIN غير صالح: 17 حرفًا بالضبط (حروف وأرقام، دون I وO وQ).",
+          "Invalid VIN: exactly 17 characters (letters and digits, no I, O or Q).",
+          "VIN无效：必须正好17位（字母和数字，不含I、O、Q）。"),
   "Motorisation": Tr("المحرك", "Engine type", "动力类型"),
   "Boîte de vitesses": Tr("علبة السرعات", "Gearbox", "变速箱"),
   "Couleur": Tr("اللون", "Colour", "颜色"),
@@ -1083,16 +1088,21 @@ const Map<String, Tr> kTranslations = {
   'Nom du contact': Tr('اسم جهة الاتصال', 'Contact name', '联系人姓名'),
   'Indique un nom.': Tr('أدخل اسمًا.', 'Enter a name.', '请输入姓名。'),
   'Numéro de téléphone': Tr('رقم الهاتف', 'Phone number', '电话号码'),
-  'Numéro invalide (ex. 0661 23 45 67).': Tr('رقم غير صالح (مثال: 0661 23 45 67).',
-      'Invalid number (e.g. 0661 23 45 67).', '号码无效（例如 0661 23 45 67）。'),
-  'Envoyer le SMS automatiquement': Tr('إرسال الرسالة تلقائيًا',
-      'Send the SMS automatically', '自动发送短信'),
-  "Sinon, l'application SMS s'ouvre avec le message et il faut appuyer sur Envoyer.": Tr(
-      'وإلا يُفتح تطبيق الرسائل مع النص ويجب الضغط على إرسال.',
-      'Otherwise the SMS app opens with the message and you must tap Send.',
-      '否则会打开短信应用并填好内容，需要手动点击发送。'),
-  'Joindre les photos avant et arrière': Tr('إرفاق صور الكاميرا الأمامية والخلفية',
-      'Attach front and back photos', '附上前后摄像头照片'),
+  'Numéro invalide (ex. 0661 23 45 67).': Tr(
+      'رقم غير صالح (مثال: 0661 23 45 67).',
+      'Invalid number (e.g. 0661 23 45 67).',
+      '号码无效（例如 0661 23 45 67）。'),
+  'Envoyer le SMS automatiquement':
+      Tr('إرسال الرسالة تلقائيًا', 'Send the SMS automatically', '自动发送短信'),
+  "Sinon, l'application SMS s'ouvre avec le message et il faut appuyer sur Envoyer.":
+      Tr(
+          'وإلا يُفتح تطبيق الرسائل مع النص ويجب الضغط على إرسال.',
+          'Otherwise the SMS app opens with the message and you must tap Send.',
+          '否则会打开短信应用并填好内容，需要手动点击发送。'),
+  'Joindre les photos avant et arrière': Tr(
+      'إرفاق صور الكاميرا الأمامية والخلفية',
+      'Attach front and back photos',
+      '附上前后摄像头照片'),
   'Nécessite un compte Google connecté et Internet. Photos visibles par lien privé, supprimées après 7 jours.': Tr(
       'يتطلب حساب Google متصلًا والإنترنت. الصور متاحة عبر رابط خاص وتُحذف بعد 7 أيام.',
       'Requires a signed-in Google account and Internet. Photos are visible through a private link and deleted after 7 days.',
@@ -1101,10 +1111,12 @@ const Map<String, Tr> kTranslations = {
       'أوافق على أنه في حالة تنبيه بدون رد، يُرسل موقعي وهذه الصور إلى جهة الاتصال هذه فقط (القانون 18-07). لقد أبلغت هذا الشخص.',
       'I agree that, in case of an unanswered alert, my position and these photos are sent only to this contact (Law 18-07). I have informed this person.',
       '我同意在无人回应的警报中，仅将我的位置和这些照片发送给该联系人（第18-07号法律）。我已告知此人。'),
-  'Coche la case de consentement pour continuer.': Tr('ضع علامة على خانة الموافقة للمتابعة.',
-      'Tick the consent box to continue.', '请勾选同意框以继续。'),
-  "Contact d'urgence enregistré.": Tr('تم حفظ جهة اتصال الطوارئ.',
-      'Emergency contact saved.', '紧急联系人已保存。'),
+  'Coche la case de consentement pour continuer.': Tr(
+      'ضع علامة على خانة الموافقة للمتابعة.',
+      'Tick the consent box to continue.',
+      '请勾选同意框以继续。'),
+  "Contact d'urgence enregistré.":
+      Tr('تم حفظ جهة اتصال الطوارئ.', 'Emergency contact saved.', '紧急联系人已保存。'),
   'Contact enregistré, mais permission refusée : {p}. Tu peux la donner dans les réglages du téléphone.': Tr(
       'تم الحفظ، لكن الإذن مرفوض: {p}. يمكنك منحه من إعدادات الهاتف.',
       'Contact saved, but permission denied: {p}. You can grant it in the phone settings.',
@@ -1112,12 +1124,14 @@ const Map<String, Tr> kTranslations = {
   'SMS': Tr('الرسائل', 'SMS', '短信'),
   'caméra': Tr('الكاميرا', 'camera', '相机'),
   'position': Tr('الموقع', 'location', '位置'),
-  'Prévenir {name} par SMS': Tr('إبلاغ {name} برسالة SMS', 'Let {name} know by SMS', '短信通知{name}'),
-  'SMS envoyé à {name}.': Tr('تم إرسال الرسالة إلى {name}.', 'SMS sent to {name}.', '短信已发送给{name}。'),
+  'Prévenir {name} par SMS':
+      Tr('إبلاغ {name} برسالة SMS', 'Let {name} know by SMS', '短信通知{name}'),
+  'SMS envoyé à {name}.': Tr(
+      'تم إرسال الرسالة إلى {name}.', 'SMS sent to {name}.', '短信已发送给{name}。'),
   'Supprimer le contact et mon consentement': Tr('حذف جهة الاتصال وموافقتي',
       'Delete the contact and my consent', '删除联系人和我的同意'),
-  "Contact d'urgence supprimé.": Tr('تم حذف جهة اتصال الطوارئ.',
-      'Emergency contact deleted.', '紧急联系人已删除。'),
+  "Contact d'urgence supprimé.": Tr(
+      'تم حذف جهة اتصال الطوارئ.', 'Emergency contact deleted.', '紧急联系人已删除。'),
   'Sans réponse, {name} recevra un SMS avec ta position et les photos des caméras avant et arrière.': Tr(
       'بدون رد، سيتلقى {name} رسالة SMS بموقعك وصور الكاميرا الأمامية والخلفية.',
       'Without an answer, {name} will receive an SMS with your position and the front and back camera photos.',
@@ -1130,25 +1144,38 @@ const Map<String, Tr> kTranslations = {
       'جارٍ إرسال التنبيه إلى {name} (الموقع والصور)…',
       'Sending the alert to {name} (position and photos)…',
       '正在向{name}发送警报（位置和照片）…'),
-  'Alerte envoyée à {name}': Tr('تم إرسال التنبيه إلى {name}', 'Alert sent to {name}', '警报已发送给{name}'),
-  'SMS envoyé avec ta position et le lien des photos (supprimées après 7 jours).': Tr(
-      'تم إرسال الرسالة بموقعك ورابط الصور (تُحذف بعد 7 أيام).',
-      'SMS sent with your position and the photo link (deleted after 7 days).',
-      '短信已发送，包含你的位置和照片链接（7天后删除）。'),
-  'SMS envoyé avec ta position.': Tr('تم إرسال الرسالة بموقعك.', 'SMS sent with your position.', '短信已发送，包含你的位置。'),
-  'Appuie sur Envoyer dans ton application SMS': Tr('اضغط على إرسال في تطبيق الرسائل',
-      'Tap Send in your SMS app', '请在短信应用中点击发送'),
+  'Alerte envoyée à {name}':
+      Tr('تم إرسال التنبيه إلى {name}', 'Alert sent to {name}', '警报已发送给{name}'),
+  'SMS envoyé avec ta position et le lien des photos (supprimées après 7 jours).':
+      Tr(
+          'تم إرسال الرسالة بموقعك ورابط الصور (تُحذف بعد 7 أيام).',
+          'SMS sent with your position and the photo link (deleted after 7 days).',
+          '短信已发送，包含你的位置和照片链接（7天后删除）。'),
+  'SMS envoyé avec ta position.': Tr('تم إرسال الرسالة بموقعك.',
+      'SMS sent with your position.', '短信已发送，包含你的位置。'),
+  'Appuie sur Envoyer dans ton application SMS': Tr(
+      'اضغط على إرسال في تطبيق الرسائل',
+      'Tap Send in your SMS app',
+      '请在短信应用中点击发送'),
   "Le message d'alerte pour {name} est prêt. L'envoi automatique n'est pas autorisé sur ce téléphone.": Tr(
       'رسالة التنبيه إلى {name} جاهزة. الإرسال التلقائي غير مسموح على هذا الهاتف.',
       'The alert message for {name} is ready. Automatic sending is not allowed on this phone.',
       '给{name}的警报短信已准备好。此手机不允许自动发送。'),
-  "L'alerte n'a pas pu partir": Tr('تعذر إرسال التنبيه', 'The alert could not be sent', '警报发送失败'),
-  'Appelle toi-même les secours ou {name}.': Tr('اتصل بنفسك بالنجدة أو بـ {name}.',
-      'Call emergency services or {name} yourself.', '请自行拨打急救电话或联系{name}。'),
+  "L'alerte n'a pas pu partir":
+      Tr('تعذر إرسال التنبيه', 'The alert could not be sent', '警报发送失败'),
+  'Appelle toi-même les secours ou {name}.': Tr(
+      'اتصل بنفسك بالنجدة أو بـ {name}.',
+      'Call emergency services or {name} yourself.',
+      '请自行拨打急救电话或联系{name}。'),
   "Renvoyer l'alerte": Tr('إعادة إرسال التنبيه', 'Resend the alert', '重新发送警报'),
-  'Je vais bien, prévenir {name}': Tr('أنا بخير، أبلغ {name}', "I'm fine, tell {name}", '我没事，通知{name}'),
-  'Message « je vais bien » envoyé à {name}.': Tr('تم إرسال رسالة « أنا بخير » إلى {name}.',
-      '"I\'m fine" message sent to {name}.', '已向{name}发送“我没事”消息。'),
-  "Le message « je vais bien » n'a pas pu partir.": Tr('تعذر إرسال رسالة « أنا بخير ».',
-      'The "I\'m fine" message could not be sent.', '“我没事”消息发送失败。'),
+  'Je vais bien, prévenir {name}':
+      Tr('أنا بخير، أبلغ {name}', "I'm fine, tell {name}", '我没事，通知{name}'),
+  'Message « je vais bien » envoyé à {name}.': Tr(
+      'تم إرسال رسالة « أنا بخير » إلى {name}.',
+      '"I\'m fine" message sent to {name}.',
+      '已向{name}发送“我没事”消息。'),
+  "Le message « je vais bien » n'a pas pu partir.": Tr(
+      'تعذر إرسال رسالة « أنا بخير ».',
+      'The "I\'m fine" message could not be sent.',
+      '“我没事”消息发送失败。'),
 };

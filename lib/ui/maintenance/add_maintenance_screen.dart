@@ -281,6 +281,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
             controller: _vin,
             enabled: widget.vin == null,
             textCapitalization: TextCapitalization.characters,
+            inputFormatters: [VinInputFormatter()],
+            maxLength: 17,
             decoration: InputDecoration(
               labelText: 'VIN',
               suffixIcon: widget.vin == null

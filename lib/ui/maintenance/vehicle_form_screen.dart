@@ -246,8 +246,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     }
     if (_plate.text.isNotEmpty && !DzPlateField.isComplete(_plate.text)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-              context.tr('Plaque incomplète : 5 chiffres, puis 3, puis 2.'))));
+          content: Text(context
+              .tr('Plaque incomplète : 3 à 6 chiffres, puis 3, puis 2.'))));
       return;
     }
     final vin = VinUtils.normalize(_vin.text);
@@ -338,9 +338,10 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
               controller: _vin,
               enabled: i == null && widget.vin == null,
               textCapitalization: TextCapitalization.characters,
-              onChanged: (_) {
-                if (_vinError) setState(() => _vinError = false);
-              },
+              inputFormatters: [VinInputFormatter()],
+              maxLength: 17,
+              style: const TextStyle(letterSpacing: 1.2),
+              onChanged: (_) => setState(() => _vinError = false),
               decoration: InputDecoration(
                 labelText: '${context.tr('Numéro VIN')} *',
                 helperText: context.tr(
@@ -348,7 +349,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                 helperMaxLines: 2,
                 errorText: _vinError
                     ? context.tr(
-                        'Numéro VIN invalide : 17 caractères, lettres et chiffres.')
+                        'Numéro VIN invalide : exactement 17 caractères (lettres et chiffres, sans I, O ni Q).')
                     : null,
                 errorMaxLines: 2,
                 suffixIcon: i == null && widget.vin == null

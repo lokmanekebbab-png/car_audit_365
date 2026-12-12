@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:caraudit/helpers/dz_plate.dart';
 import 'package:caraudit/helpers/vin_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,5 +81,16 @@ void main() {
       expect(DzPlate.validateWilaya('0'), isNotNull);
       expect(DzPlate.validateCategoryYear('12'), isNotNull);
     });
+  });
+
+  test('saisie VIN : 17 caractères ISO 3779 maximum, sans I/O/Q', () {
+    final f = VinInputFormatter();
+    String type(String t) => f
+        .formatEditUpdate(TextEditingValue.empty, TextEditingValue(text: t))
+        .text;
+    expect(type('uudjr3827ckfokdkfkdllllll'), 'UUDJR3827CKFKDKFK');
+    expect(type('vf1-5r 440'), 'VF15R440');
+    expect(type('IOQ'), '');
+    expect(VinUtils.validate('UUDJR3827CKF'), isNotNull);
   });
 }

@@ -243,11 +243,13 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                   TextField(
                     controller: _vin,
                     textCapitalization: TextCapitalization.characters,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(
-                          RegExp('[A-Za-z0-9 /-]')),
-                      LengthLimitingTextInputFormatter(_usePlate ? 14 : 17),
-                    ],
+                    inputFormatters: _usePlate
+                        ? [
+                            FilteringTextInputFormatter.allow(
+                                RegExp('[A-Za-z0-9 /-]')),
+                            LengthLimitingTextInputFormatter(14),
+                          ]
+                        : [VinInputFormatter()],
                     style: CaTheme.mono(
                         size: 17, weight: FontWeight.w500, letterSpacing: 2),
                     onSubmitted: (_) => _submit(),

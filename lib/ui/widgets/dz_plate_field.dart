@@ -3,7 +3,8 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Saisie d'une plaque algérienne en 3 cases : (XXXXX)-(XXX)-(XX).
+/// Saisie d'une plaque algérienne en 3 cases : (XXXXXX)-(XXX)-(XX),
+/// la 1re case accepte 3 à 6 chiffres.
 /// Le curseur passe tout seul à la case suivante ; « effacer » dans une case
 /// vide revient à la précédente. [controller] reçoit « 01250-115-25 ».
 class DzPlateField extends StatefulWidget {
@@ -16,7 +17,7 @@ class DzPlateField extends StatefulWidget {
       this.label = 'Immatriculation',
       this.helper});
 
-  static const sizes = [5, 3, 2];
+  static const sizes = [6, 3, 2];
 
   /// « 01250-115-25 », « 01250 115 25 » ou « 0125011525 » → 3 morceaux.
   static List<String> split(String? v) {
@@ -25,14 +26,16 @@ class DzPlateField extends StatefulWidget {
         s.split(RegExp(r'[\s-]+')).where((p) => p.isNotEmpty).toList();
     if (parts.length == 3) return parts;
     final d = s.replaceAll(RegExp(r'\D'), '');
-    if (d.length == 10)
-      return [d.substring(0, 5), d.substring(5, 8), d.substring(8)];
-    return [d.length > 5 ? d.substring(0, 5) : d, '', ''];
+    if (d.length >= 8 && d.length <= 11) {
+      final n = d.length - 5;
+      return [d.substring(0, n), d.substring(n, n + 3), d.substring(n + 3)];
+    }
+    return [d.length > 6 ? d.substring(0, 6) : d, '', ''];
   }
 
   /// Plaque complète (5-3-2 chiffres), vide, ou incomplète (null).
   static bool isComplete(String v) =>
-      RegExp(r'^\d{5}-\d{3}-\d{2}$').hasMatch(v);
+      RegExp(r'^\d{3,6}-\d{3}-\d{2}$').hasMatch(v);
 
   @override
   State<DzPlateField> createState() => _DzPlateFieldState();
@@ -124,13 +127,14 @@ class _DzPlateFieldState extends State<DzPlateField> {
       // Une plaque se lit toujours de gauche à droite, même en arabe.
       Directionality(
         textDirection: TextDirection.ltr,
-        child: Row(children: [box(0, 5), dash, box(1, 3), dash, box(2, 2)]),
+        child: Row(children: [box(0, 6), dash, box(1, 3), dash, box(2, 2)]),
       ),
       if (partial || widget.helper != null) ...[
         const SizedBox(height: 4),
         Text(
             partial
-                ? context.tr('Plaque incomplète : 5 chiffres, puis 3, puis 2.')
+                ? context
+                    .tr('Plaque incomplète : 3 à 6 chiffres, puis 3, puis 2.')
                 : context.tr(widget.helper!),
             style: TextStyle(
                 color: partial ? CaTheme.danger : context.muted, fontSize: 12)),
