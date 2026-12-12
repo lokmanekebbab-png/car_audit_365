@@ -1186,4 +1186,24 @@ const Map<String, Tr> kTranslations = {
       '监测开启时会显示一条低调的通知（Android要求）。手机重启后，请打开一次应用。'),
   "Autoriser l'appli en arrière-plan (batterie)": Tr('السماح للتطبيق بالعمل في الخلفية (البطارية)',
       'Allow the app in the background (battery)', '允许应用在后台运行（电池）'),
+  // Scan de la carte grise
+  "Scanner la carte grise": Tr("مسح البطاقة الرمادية", "Scan the registration card", "扫描行驶证"),
+  "Prendre la carte grise en photo": Tr("التقاط صورة للبطاقة الرمادية", "Take a photo of the registration card", "拍摄行驶证"),
+  "Choisir une photo": Tr("اختيار صورة", "Choose a photo", "选择照片"),
+  "Carte grise illisible": Tr("البطاقة الرمادية غير مقروءة", "Registration card unreadable", "行驶证无法识别"),
+  "Pose la carte bien à plat, sans reflet, avec tout le cadre du véhicule visible, puis réessaie.": Tr(
+      "ضع البطاقة مسطحة دون انعكاس مع ظهور إطار المركبة كاملًا، ثم أعد المحاولة.",
+      "Lay the card flat, without glare, with the whole vehicle section visible, then try again.",
+      "请将行驶证平放、避免反光并完整显示车辆信息栏，然后重试。"),
+  "Lu sur la carte grise": Tr("ما تمت قراءته من البطاقة الرمادية", "Read from the registration card", "从行驶证读取"),
+  "Non trouvé": Tr("غير موجود", "Not found", "未找到"),
+  "Remplir la fiche": Tr("ملء البطاقة", "Fill in the form", "填写资料"),
+  "Seules les données du véhicule sont lues. Nom, prénom, date de naissance et adresse sont ignorés, et la photo est supprimée. Vérifie avant d’enregistrer.": Tr(
+      "تُقرأ بيانات المركبة فقط. يتم تجاهل الاسم واللقب وتاريخ الميلاد والعنوان، وتُحذف الصورة. تحقق قبل الحفظ.",
+      "Only vehicle data is read. Name, date of birth and address are ignored, and the photo is deleted. Check before saving.",
+      "仅读取车辆信息。姓名、出生日期和地址会被忽略，照片会被删除。保存前请核对。"),
+  "Le VIN de la carte grise ne correspond pas à ce véhicule.": Tr(
+      "رقم VIN في البطاقة الرمادية لا يطابق هذه المركبة.",
+      "The VIN on the registration card does not match this vehicle.",
+      "行驶证上的VIN与该车辆不符。"),
 };

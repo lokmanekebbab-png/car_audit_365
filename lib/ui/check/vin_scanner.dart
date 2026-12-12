@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:caraudit/helpers/carte_grise_ocr.dart';
 import 'package:caraudit/helpers/vin_ocr.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -64,4 +67,113 @@ Future<String?> scanVinWithCamera(BuildContext context) async {
       ]),
     ),
   );
+}
+
+/// Photo de la carte grise algérienne → VIN, immatriculation, année de
+/// 1re mise en circulation et énergie. Lecture ML Kit sur le téléphone, sans
+/// Internet. Le nom, l'adresse, la date de naissance et la filiation ne sont
+/// jamais extraits ; la photo prise est supprimée après la lecture.
+Future<CarteGriseData?> scanCarteGrise(BuildContext context) async {
+  final source = await showModalBottomSheet<ImageSource>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(c.tr('Prendre la carte grise en photo')),
+            onTap: () => Navigator.pop(c, ImageSource.camera)),
+        ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(c.tr('Choisir une photo')),
+            onTap: () => Navigator.pop(c, ImageSource.gallery)),
+      ]),
+    ),
+  );
+  if (source == null || !context.mounted) return null;
+  final photo = await ImagePicker()
+      .pickImage(source: source, maxWidth: 2400, imageQuality: 92);
+  if (photo == null || !context.mounted) return null;
+
+  final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+  var data = const CarteGriseData();
+  try {
+    final text =
+        await recognizer.processImage(InputImage.fromFilePath(photo.path));
+    data = parseCarteGrise(text.text);
+  } catch (_) {
+  } finally {
+    recognizer.close();
+    // Copie temporaire (cache de l'app) : jamais gardée.
+    try {
+      await File(photo.path).delete();
+    } catch (_) {}
+  }
+  if (!context.mounted) return null;
+
+  if (data.isEmpty) {
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.document_scanner_outlined, size: 40),
+        title: Text(c.tr('Carte grise illisible')),
+        content: Text(c.tr(
+            'Pose la carte bien à plat, sans reflet, avec tout le cadre du véhicule visible, puis réessaie.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))
+        ],
+      ),
+    );
+    return null;
+  }
+
+  String two(int n) => n.toString().padLeft(2, '0');
+  final reg = data.firstRegistration;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) {
+      Widget row(String label, String? v) => ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(c.tr(label)),
+            subtitle: Text(v ?? c.tr('Non trouvé'),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                    color: v == null ? Theme.of(c).colorScheme.error : null)),
+          );
+      return AlertDialog(
+        icon: const Icon(Icons.document_scanner_outlined, size: 40),
+        title: Text(c.tr('Lu sur la carte grise')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            row('Numéro VIN', data.vin),
+            row('Immatriculation', data.plate),
+            row(
+                'Date de mise en circulation',
+                reg == null
+                    ? null
+                    : '${two(reg.day)}-${two(reg.month)}-${reg.year}'),
+            if (data.fuel != null) row('Carburant', c.tr(data.fuel!)),
+            const SizedBox(height: 8),
+            Text(
+                c.tr(
+                    'Seules les données du véhicule sont lues. Nom, prénom, date de naissance et adresse sont ignorés, et la photo est supprimée. Vérifie avant d’enregistrer.'),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(c).colorScheme.onSurfaceVariant)),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(c.tr('Annuler'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(c.tr('Remplir la fiche'))),
+        ],
+      );
+    },
+  );
+  return ok == true ? data : null;
 }

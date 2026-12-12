@@ -66,10 +66,25 @@ class _DzPlateFieldState extends State<DzPlateField> {
           return KeyEventResult.ignored;
         })
     ];
+    widget.controller.addListener(_external);
+  }
+
+  /// Plaque remplie de l'extérieur (scan de la carte grise) : on redécoupe.
+  void _external() {
+    final v = widget.controller.text;
+    final all = _c.map((c) => c.text).toList();
+    final joined = all.every((x) => x.isEmpty) ? '' : all.join('-');
+    if (v == joined || !mounted) return;
+    final p = DzPlateField.split(v);
+    for (var i = 0; i < 3; i++) {
+      _c[i].text = i < p.length ? p[i] : '';
+    }
+    setState(() {});
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_external);
     for (final c in _c) {
       c.dispose();
     }

@@ -69,6 +69,31 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
   int? _n(TextEditingController c) =>
       int.tryParse(c.text.replaceAll(RegExp(r'\D'), ''));
 
+  Future<void> _fromCarteGrise() async {
+    final d = await scanCarteGrise(context);
+    if (d == null || !mounted) return;
+    setState(() {
+      final vinEditable = i == null && widget.vin == null;
+      if (d.vin != null && vinEditable) {
+        _vin.text = d.vin!;
+        _vinError = false;
+      }
+      if (d.plate != null) _plate.text = d.plate!;
+      if (d.firstYear != null) {
+        _year.text = '${d.firstYear}';
+        _firstReg = d.firstRegistration;
+      }
+      if (d.fuel != null && _fuels.contains(d.fuel)) _fuel = d.fuel;
+    });
+    if (d.vin != null &&
+        !(i == null && widget.vin == null) &&
+        VinUtils.normalize(d.vin!) != VinUtils.normalize(_vin.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.tr(
+              'Le VIN de la carte grise ne correspond pas à ce véhicule.'))));
+    }
+  }
+
   Future<void> _fromVin() async {
     if (VinUtils.validate(_vin.text) != null) {
       return setState(() =>
@@ -362,6 +387,13 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                         })
                     : null,
               ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('veh-scan-cg'),
+              onPressed: _fromCarteGrise,
+              icon: const Icon(Icons.badge_outlined, size: 20),
+              label: Text(context.tr('Scanner la carte grise')),
             ),
             Align(
               alignment: AlignmentDirectional.centerStart,
