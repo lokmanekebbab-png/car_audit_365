@@ -281,3 +281,108 @@ ${photos ? `<div class="card">${photos}</div>` : ''}
 <p><small>Lien privé : ne le partage qu'avec les secours. Photos et position supprimées automatiquement le ${escapeHtml(until)}. – CarAudit365</small></p>
 </main></body></html>`;
 }
+
+/** Conversation du Marketplace : « {annonce}_{acheteur} ». */
+const THREAD_RE = /^[A-Za-z0-9_-]{3,160}$/;
+export function validThreadId(id) { return typeof id === 'string' && THREAD_RE.test(id); }
+
+/** Média chiffré d'une conversation : x/{conversation}/{sha16}-{aléa}.bin */
+export function buildChatKey(thread, sha256, rand) {
+  return `x/${thread}/${sha256.slice(0, 16)}-${rand}.bin`;
+}
+export function parseChatKey(key) {
+  const m = /^x\/([A-Za-z0-9_-]{3,160})\/[a-f0-9]{16}-[a-z0-9]{6,16}\.bin$/.exec(String(key || ''));
+  return m ? { thread: m[1] } : null;
+}
+/** Taille maximale d'un média chiffré de la messagerie (vidéo comprise). */
+export const CHAT_MEDIA_LIMIT = 30 * 1024 * 1024;
+
+// ------------------------------------------------ Comptes professionnels
+/** Abonnement professionnel Marketplace : 5000 DA pour 30 jours. */
+export const PRO_PRICE = 5000;
+export const PRO_DAYS = 30;
+
+/** Nouvelle échéance : +[days] jours depuis l'échéance en cours si elle
+ *  n'est pas passée, sinon depuis maintenant. */
+export function extendExpiry(prev, days, now = new Date()) {
+  const p = prev ? new Date(prev) : null;
+  const base = p && !Number.isNaN(p.getTime()) && p > now ? p : now;
+  return new Date(base.getTime() + days * 86400000);
+}
+
+export const PRO_DOC_KINDS = ['rc', 'nif', 'nis'];
+export const PRO_DOC_TYPES = { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' };
+export const PRO_DOC_LIMIT = 8 * 1024 * 1024;
+
+/** Vérifie le contenu réel du fichier (JPEG, PNG ou PDF). */
+export function proDocMatches(ext, bytes) {
+  const b = new Uint8Array(bytes);
+  if (ext === 'jpg') return isJpeg(b);
+  if (ext === 'png') return b.length > 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+  if (ext === 'pdf') return b.length > 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
+  return false;
+}
+
+/** Document fiscal PRIVÉ : pro/{uid}/{type}-{sha16}-{aléa}.{ext} */
+export function buildProDocKey(uid, kind, sha256, ext, rand) {
+  return `pro/${uid}/${kind}-${sha256.slice(0, 16)}-${rand}.${ext}`;
+}
+export function parseProDocKey(key) {
+  const m = /^pro\/([A-Za-z0-9]{1,128})\/(rc|nif|nis)-[a-f0-9]{16}-[a-z0-9]{6,16}\.(jpg|png|pdf)$/
+    .exec(String(key || ''));
+  return m ? { uid: m[1], kind: m[2], ext: m[3] } : null;
+}
+
+/** Média d'une annonce Marketplace (photo JPEG ou vidéo MP4) :
+ *  mp/{uid}/{sha16}-{aléa}.{jpg|mp4} */
+export function buildListingPhotoKey(uid, sha256, rand, ext = 'jpg') {
+  return `mp/${uid}/${sha256.slice(0, 16)}-${rand}.${ext}`;
+}
+export function parseListingPhotoKey(key) {
+  const m = /^mp\/([A-Za-z0-9]{1,128})\/[a-f0-9]{16}-[a-z0-9]{6,16}\.(jpg|mp4)$/.exec(String(key || ''));
+  return m ? { uid: m[1], ext: m[2] } : null;
+}
+export const LISTING_VIDEO_LIMIT = 50 * 1024 * 1024;
+/** Vidéo MP4/3GP : boîte « ftyp » au début du fichier. */
+export function isMp4(bytes) {
+  const b = new Uint8Array(bytes);
+  return b.length > 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
+}
+export const LISTING_PHOTO_LIMIT = 3 * 1024 * 1024;
+
+// ---------------------------------------------- Achat de pièces (commission)
+/** Commission CarAudit365 par catégorie (en %), sur le prix de l'article. */
+export const COMMISSION_RATES = {
+  spareParts: 5, oils: 5, consumables: 3, accessories: 3, tyres: 3, tools: 3,
+};
+export function commissionOf(category, price) {
+  const rate = COMMISSION_RATES[category];
+  if (rate === undefined) return null;
+  return { rate, amount: Math.round((Number(price) * rate) / 100) };
+}
+export const DELIVERY_MODES = ['home', 'stopdesk'];
+export const DELIVERY_FEE_MAX = 5000;
+
+/** Mobile algérien : 05, 06 ou 07 + 8 chiffres (ou +213…). */
+export function normalizeDzPhone(s) {
+  const d = String(s || '').replace(/[\s.-]/g, '').replace(/^\+213/, '0').replace(/^00213/, '0');
+  return /^0[5-7][0-9]{8}$/.test(d) ? d : null;
+}
+
+/** Adresse de livraison saisie par l'acheteur. null si incomplète. */
+export function cleanShipping(delivery, s) {
+  const t = (v, max) => String(v || '').trim().slice(0, max);
+  const o = {
+    name: t(s?.name, 60), phone: normalizeDzPhone(s?.phone), wilaya: t(s?.wilaya, 40),
+    commune: t(s?.commune, 60), address: t(s?.address, 200), stopdesk: t(s?.stopdesk, 120),
+  };
+  if (o.name.length < 2 || !o.phone || !o.wilaya) return null;
+  if (delivery === 'home' && (o.address.length < 4 || !o.commune)) return null;
+  if (delivery === 'stopdesk' && o.stopdesk.length < 2) return null;
+  return o;
+}
+
+export function newOrderId() {
+  const b = crypto.getRandomValues(new Uint8Array(12));
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}

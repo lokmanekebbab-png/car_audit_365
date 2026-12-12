@@ -15,6 +15,7 @@ import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -54,6 +55,12 @@ public class MainActivity extends FlutterActivity {
     private static final int REQ_LOCATION = 4210;
     private static final int REQ_NOTIF = 4211;
     private static final int REQ_SOS = 4212;
+    private static final int REQ_MIC = 4214;
+    private MethodChannel.Result pendingMic;
+    private MediaRecorder recorder;
+    private File recFile;
+    private long recStartedAt;
+    private MediaPlayer voicePlayer;
     private static final long FRESH_MS = 2 * 60 * 1000;
     private static final long FIX_TIMEOUT_MS = 12000;
 
@@ -161,6 +168,23 @@ public class MainActivity extends FlutterActivity {
                                     && start(new Intent(Intent.ACTION_VIEW, Uri.parse(u))));
                             break;
                         }
+                        case "recStart":
+                            recStart(result);
+                            break;
+                        case "recStop":
+                            result.success(recStop(false));
+                            break;
+                        case "recCancel":
+                            recStop(true);
+                            result.success(true);
+                            break;
+                        case "playAudio":
+                            result.success(playAudio((byte[]) call.argument("bytes")));
+                            break;
+                        case "stopAudio":
+                            stopAudio();
+                            result.success(true);
+                            break;
                         case "location":
                             location(result);
                             break;
@@ -494,6 +518,92 @@ public class MainActivity extends FlutterActivity {
         }
     }
 
+    // ---------------------------------------------- Messages vocaux (chat)
+
+    /** Démarre l'enregistrement d'un message vocal (AAC, fichier du cache). */
+    private void recStart(MethodChannel.Result result) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (pendingMic != null) pendingMic.success(false);
+            pendingMic = result;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            return;
+        }
+        recStop(true);
+        try {
+            recFile = new File(getCacheDir(), "voice_" + System.currentTimeMillis() + ".m4a");
+            MediaRecorder r = Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(this) : new MediaRecorder();
+            r.setAudioSource(MediaRecorder.AudioSource.MIC);
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            r.setAudioEncodingBitRate(64000);
+            r.setAudioSamplingRate(44100);
+            r.setMaxDuration(5 * 60 * 1000);
+            r.setOutputFile(recFile.getAbsolutePath());
+            r.prepare();
+            r.start();
+            recorder = r;
+            recStartedAt = System.currentTimeMillis();
+            result.success(true);
+        } catch (Exception e) {
+            recorder = null;
+            result.success(false);
+        }
+    }
+
+    /** Arrête l'enregistrement ; renvoie {path, ms} ou null (annulé / trop court). */
+    private Map<String, Object> recStop(boolean cancel) {
+        MediaRecorder r = recorder;
+        recorder = null;
+        if (r == null) return null;
+        long ms = System.currentTimeMillis() - recStartedAt;
+        boolean ok = true;
+        try {
+            r.stop();
+        } catch (RuntimeException e) {
+            ok = false; // enregistrement trop court
+        }
+        r.release();
+        if (cancel || !ok || ms < 700 || recFile == null) {
+            if (recFile != null) recFile.delete();
+            return null;
+        }
+        Map<String, Object> m = new HashMap<>();
+        m.put("path", recFile.getAbsolutePath());
+        m.put("ms", (int) ms);
+        return m;
+    }
+
+    /** Lit un message vocal déchiffré (copie temporaire dans le cache privé). */
+    private boolean playAudio(byte[] data) {
+        stopAudio();
+        if (data == null) return false;
+        try {
+            File f = new File(getCacheDir(), "voice_play.m4a");
+            try (OutputStream o = new FileOutputStream(f)) { o.write(data); }
+            MediaPlayer p = new MediaPlayer();
+            p.setDataSource(f.getAbsolutePath());
+            p.setOnCompletionListener(mp -> stopAudio());
+            p.prepare();
+            p.start();
+            voicePlayer = p;
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private void stopAudio() {
+        MediaPlayer p = voicePlayer;
+        voicePlayer = null;
+        if (p != null) {
+            try {
+                p.stop();
+            } catch (RuntimeException ignored) {
+            }
+            p.release();
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] grants) {
         super.onRequestPermissionsResult(code, perms, grants);
@@ -504,6 +614,16 @@ public class MainActivity extends FlutterActivity {
                 launchCapture(captureVideo, captureMaxSeconds, r);
             } else {
                 r.error("denied", "camera permission denied", null);
+            }
+            return;
+        }
+        if (code == REQ_MIC && pendingMic != null) {
+            MethodChannel.Result r = pendingMic;
+            pendingMic = null;
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                recStart(r);
+            } else {
+                r.success(false);
             }
             return;
         }

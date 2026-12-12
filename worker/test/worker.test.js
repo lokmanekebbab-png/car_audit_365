@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   b64url, chargilySignature, verifyChargilySignature, verifyFirebaseIdToken,
-  normalizeVin, toFs, fromFs, fieldsToObj, objToFields, signServiceJwt, OFFERS, enc, GARAGE_PRICE, extendGarageExpiry,
+  normalizeVin, toFs, fromFs, fieldsToObj, objToFields, signServiceJwt, OFFERS, enc, GARAGE_PRICE, extendGarageExpiry, PRO_PRICE, extendExpiry, commissionOf, cleanShipping,
 } from '../src/lib.js';
 import worker from '../src/index.js';
 
@@ -430,4 +430,147 @@ test('carnet : 3e véhicule payé 500 DA, +1 an, échéance cumulée', async () 
   c2.amount = 50;
   await call('/verify', { body: { id: co2.data.id }, token: tok });
   assert.equal(w.docs.get('users/g1/vehicleSubs/WVWZZZ1JZXW000001'), undefined);
+});
+
+test('messagerie : médias chiffrés réservés aux participants', async () => {
+  const w = fakeWorld();
+  const bucket = fakeBucket();
+  const menv = { ...env, MEDIA: bucket };
+  const t1 = await idToken(goodClaims('u1'));
+  const t2 = await idToken(goodClaims('u2'));
+  const t3 = await idToken(goodClaims('u3'));
+  w.docs.set('market_threads/L1_u1', { participants: ['u1', 'u2'] });
+  const bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const put = (q, tok, body = bytes) => worker.fetch(new Request(`https://api.test/chat?${q}`, {
+    method: 'PUT', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/octet-stream' }, body,
+  }), menv);
+  const get = (key, tok) => worker.fetch(new Request(
+    `https://api.test/chat/${encodeURIComponent(key)}`, { headers: { authorization: `Bearer ${tok}` } }), menv);
+
+  assert.equal((await put('thread=../x', t1)).status, 400);
+  assert.equal((await put('thread=L1_u1', t3)).status, 403);
+  assert.equal((await put('thread=L9_u1', t1)).status, 403);
+  const r = await put('thread=L1_u1', t1);
+  assert.equal(r.status, 200);
+  const up = await r.json();
+  assert.ok(up.key.startsWith('x/L1_u1/'));
+  const g = await get(up.key, t2);
+  assert.equal(g.status, 200);
+  assert.deepEqual([...new Uint8Array(await g.arrayBuffer())], [...bytes]);
+  assert.equal((await get(up.key, t3)).status, 403);
+  assert.equal((await get('x/../y', t1)).status, 400);
+});
+
+test('compte pro : documents privés, abonnement 5000 DA / 30 jours', async () => {
+  const w = fakeWorld();
+  const bucket = fakeBucket();
+  const menv = { ...env, MEDIA: bucket };
+  const tp = await idToken(goodClaims('p1'));
+  const tx = await idToken(goodClaims('x9'));
+  const ta = await idToken(goodClaims('ad'));
+  w.docs.set('admins/ad', { at: 1 });
+  const pdf = new TextEncoder().encode('%PDF-1.4 registre');
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const req = (path, tok, init = {}) => worker.fetch(new Request(`https://api.test${path}`, {
+    ...init, headers: { authorization: `Bearer ${tok}`, ...(init.headers || {}) },
+  }), menv);
+
+  assert.equal((await req('/pro/doc?kind=rc&ext=pdf', tp, { method: 'PUT', body: jpg })).status, 400);
+  assert.equal((await req('/pro/doc?kind=xx&ext=pdf', tp, { method: 'PUT', body: pdf })).status, 400);
+  const r = await req('/pro/doc?kind=rc&ext=pdf', tp, { method: 'PUT', body: pdf });
+  assert.equal(r.status, 200);
+  const { key } = await r.json();
+  assert.ok(key.startsWith('pro/p1/rc-'));
+  const path = `/pro/doc/${encodeURIComponent(key)}`;
+  assert.equal((await req(path, tp)).status, 200);
+  assert.equal((await req(path, ta)).status, 200);
+  assert.equal((await req(path, tx)).status, 403);
+
+  // Paiement refusé tant que l'administrateur n'a pas validé.
+  assert.equal((await call('/pro/checkout', { body: {}, token: tp })).status, 403);
+  w.docs.set('market_pro/p1', { status: 'pending' });
+  assert.equal((await call('/pro/checkout', { body: {}, token: tp })).status, 403);
+  w.docs.set('market_pro/p1', { status: 'approved' });
+  const co = await call('/pro/checkout', { body: { method: 'edahabia' }, token: tp });
+  assert.equal(co.status, 200);
+  assert.equal(co.data.amount, PRO_PRICE);
+  assert.equal(PRO_PRICE, 5000);
+  const c = w.checkouts.get(co.data.id);
+  assert.deepEqual(c.metadata, { uid: 'p1', kind: 'pro' });
+  c.status = 'paid';
+  const v = await call('/verify', { body: { id: co.data.id }, token: tp });
+  assert.equal(v.data.kind, 'pro');
+  const until = new Date(w.docs.get('market_pro/p1').paidUntil);
+  assert.ok(Math.abs(until - Date.now() - 30 * 86400000) < 60000);
+  assert.equal(w.docs.get('market_pro/p1').status, 'approved');
+  await call('/verify', { body: { id: co.data.id }, token: tp });
+  assert.equal(new Date(w.docs.get('market_pro/p1').paidUntil).getTime(), until.getTime());
+  const n = new Date('2026-12-12T00:00:00Z');
+  assert.equal(extendExpiry('2026-12-20T00:00:00Z', 30, n).toISOString(), '2027-01-19T00:00:00.000Z');
+
+  // Photos d'annonces : JPEG seulement, visibles par les connectés.
+  assert.equal((await req('/mp/photo', tp, { method: 'PUT', body: pdf })).status, 400);
+  const ph = await (await req('/mp/photo', tp, { method: 'PUT', body: jpg })).json();
+  assert.ok(ph.key.startsWith('mp/p1/'));
+  assert.equal((await req(`/${ph.key}`, tx)).status, 200);
+  assert.equal((await req(`/${ph.key}`, tx, { method: 'DELETE' })).status, 403);
+  const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32, 0, 0]);
+  assert.equal((await req('/mp/video', tp, { method: 'PUT', body: jpg })).status, 400);
+  const vd = await (await req('/mp/video', tp, { method: 'PUT', body: mp4 })).json();
+  assert.ok(vd.key.endsWith('.mp4'));
+  const gv = await req(`/${vd.key}`, tx);
+  assert.equal(gv.headers.get('content-type'), 'video/mp4');
+  assert.equal((await req(`/${vd.key}`, tp, { method: 'DELETE' })).status, 200);
+});
+
+test('achat de pièce : paiement sur la plateforme, commission, anonymat, livraison', async () => {
+  const w = fakeWorld();
+  const tb = await idToken(goodClaims('b1'));
+  const ts = await idToken(goodClaims('s1'));
+  const tc = await idToken(goodClaims('c1'));
+  assert.deepEqual(commissionOf('spareParts', 10000), { rate: 5, amount: 500 });
+  assert.deepEqual(commissionOf('tyres', 10000), { rate: 3, amount: 300 });
+  assert.equal(commissionOf('voiture', 10000), null);
+  assert.equal(cleanShipping('home', { name: 'Ali', phone: '0555 12 34 56', wilaya: 'Oran' }), null);
+  assert.equal(cleanShipping('stopdesk', { name: 'Ali', phone: '+213555123456', wilaya: 'Oran', stopdesk: 'Bir El Djir' }).phone, '0555123456');
+
+  w.docs.set('market_parts/P1', {
+    ownerUid: 's1', status: 'published', title: 'Rétroviseur Clio 4', price: 8000,
+    category: 'spareParts', homeFee: 700, stopDeskFee: 400, photos: [],
+  });
+  w.docs.set('market_parts/P1/private/contact', { name: 'Karim', phone: '0661000000' });
+  const ship = { name: 'Luka B', phone: '0555123456', wilaya: 'Constantine', commune: 'El Khroub', address: 'Cité 500 logts' };
+
+  assert.equal((await call('/order/checkout', { body: { partId: 'P1', delivery: 'home', shipping: ship }, token: ts })).status, 400);
+  assert.equal((await call('/order/checkout', { body: { partId: 'P1', delivery: 'drone', shipping: ship }, token: tb })).status, 400);
+  assert.equal((await call('/order/checkout', { body: { partId: 'P1', delivery: 'home', shipping: { ...ship, phone: '12' } }, token: tb })).status, 400);
+  const co = await call('/order/checkout', { body: { partId: 'P1', delivery: 'home', shipping: ship, method: 'cib' }, token: tb });
+  assert.equal(co.status, 200);
+  assert.equal(co.data.amount, 8700);
+  const o = w.docs.get(`market_orders/${co.data.orderId}`);
+  assert.equal(o.status, 'awaitingPayment');
+  assert.equal(o.commission, 400);
+  assert.equal(o.sellerNet, 8000 - 400 + 700);
+  assert.equal(o.sellerContact, undefined);
+  assert.equal(w.docs.get('market_threads/P1_b1'), undefined);
+
+  // Un 2e acheteur commande aussi, mais paie après le premier.
+  const co2 = await call('/order/checkout', { body: { partId: 'P1', delivery: 'stopdesk', shipping: { ...ship, stopdesk: 'Yalidine Khroub' } }, token: tc });
+  assert.equal(co2.data.amount, 8400);
+
+  w.checkouts.get(co.data.id).status = 'paid';
+  const v = await call('/verify', { body: { id: co.data.id }, token: tb });
+  assert.equal(v.data.order, 'paid');
+  const paid = w.docs.get(`market_orders/${co.data.orderId}`);
+  assert.deepEqual(paid.sellerContact, { name: 'Karim', phone: '0661000000' });
+  assert.equal(w.docs.get('market_parts/P1').status, 'sold');
+  assert.deepEqual(w.docs.get('market_threads/P1_b1').participants, ['b1', 's1']);
+  assert.equal(w.docs.get('market_threads/P1_b1').kind, 'part');
+
+  w.checkouts.get(co2.data.id).status = 'paid';
+  await call('/verify', { body: { id: co2.data.id }, token: tc });
+  assert.equal(w.docs.get(`market_orders/${co2.data.orderId}`).status, 'refundDue');
+  assert.equal(w.docs.get('market_threads/P1_c1'), undefined);
+  // Nouvelle commande impossible : article vendu.
+  assert.equal((await call('/order/checkout', { body: { partId: 'P1', delivery: 'home', shipping: ship }, token: tc })).status, 409);
 });

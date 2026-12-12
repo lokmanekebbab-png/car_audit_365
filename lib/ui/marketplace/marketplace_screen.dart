@@ -2,10 +2,13 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/market_models.dart';
 import 'package:caraudit/marketplace/market_repository.dart';
+import 'package:caraudit/marketplace/market_cloud.dart';
 import 'package:caraudit/ui/marketplace/cars_screens.dart';
+import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/parts_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
+import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +30,7 @@ class MarketplaceScreen extends StatelessWidget {
               Row(children: [
                 const CaLogoTitle(height: 26),
                 const Spacer(),
+                const MessagesIconButton(),
                 IconButton(
                   tooltip: context.tr('Mon espace'),
                   onPressed: () => marketPush(context, const MySpaceScreen()),
@@ -189,8 +193,10 @@ class _MarketSearchState extends ConsumerState<MarketSearchScreen> {
     final q = _q.text.trim();
     final parts =
         q.isEmpty ? <PartProduct>[] : repo.searchParts(PartFilter(query: q));
-    final cars =
-        q.isEmpty ? <CarListing>[] : repo.searchCars(CarFilter(query: q));
+    final cars = q.isEmpty
+        ? <CarListing>[]
+        : repo.searchCars(CarFilter(query: q),
+            from: ref.watch(allListingsProvider));
     final now = repo.clock();
     return Scaffold(
       appBar: AppBar(
