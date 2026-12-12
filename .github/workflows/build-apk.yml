@@ -43,8 +43,9 @@ jobs:
       # Secrets facultatifs AUTO_DEV_KEY (auto.dev), CARSXE_KEY (CarsXE),
       # SINOAUTO_KEY (SinoAuto360) et VEHICLEAPI_KEY (vehicleapi.dev).
       # Sans secret, la source correspondante est simplement ignorée.
-      # Paiement Chargily Pay : secret CHARGILY_SECRET_KEY (test_sk_… ou
-      # live_sk_…). Sans secret, le paiement CIB/Edahabia affiche un message.
+      # Paiement Chargily Pay : la clé secrète n'est PLUS dans l'APK. Elle est
+      # gardée par le serveur CarAudit365 (Cloudflare Worker, dossier worker/),
+      # qui crée les paiements, vérifie Chargily et gère les crédits.
       # Recherche par plaque étrangère (RegCheck) : secrets REGCHECK_USERNAME
       # et REGCHECK_API_KEY (authentification Basic de l'API REST).
       - name: Build APK
@@ -57,10 +58,8 @@ jobs:
           --dart-define=SINOAUTO_KEY=${{ secrets.SINOAUTO_KEY }}
           --dart-define=VEHICLEAPI_KEY=${{ secrets.VEHICLEAPI_KEY }}
           --dart-define=CARDOG_KEY=${{ secrets.CARDOG_KEY }}
-          --dart-define=CHARGILY_SECRET_KEY=${{ secrets.CHARGILY_SECRET_KEY }}
           --dart-define=REGCHECK_USERNAME=${{ secrets.REGCHECK_USERNAME }}
           --dart-define=REGCHECK_API_KEY=${{ secrets.REGCHECK_API_KEY }}
-          --dart-define=CARAUDIT_API_URL=${{ secrets.CARAUDIT_API_URL }}
 
       - uses: actions/upload-artifact@v4
         with:

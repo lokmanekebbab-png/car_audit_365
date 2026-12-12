@@ -4,11 +4,12 @@ import 'package:caraudit/auth/auth_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-/// Adresse du serveur CarAudit365 (Cloudflare Worker), injectée au build :
-///   --dart-define=CARAUDIT_API_URL=https://caraudit365-api.xxx.workers.dev
-/// Vide = ancien mode (crédits sur le téléphone, clé Chargily dans l'app).
-const kCarauditApiUrl =
-    String.fromEnvironment('CARAUDIT_API_URL', defaultValue: '');
+/// Adresse du serveur CarAudit365 (Cloudflare Worker). Elle n'est pas
+/// secrète. On peut la remplacer au build :
+///   --dart-define=CARAUDIT_API_URL=https://…
+/// Une valeur vide repasse à l'ancien mode (crédits sur le téléphone).
+const kCarauditApiUrl = String.fromEnvironment('CARAUDIT_API_URL',
+    defaultValue: 'https://caraudit365-api.lokmanekebbab.workers.dev');
 
 class CreditsApiException implements Exception {
   /// Code renvoyé par le serveur : login_required, no_credits, bad_offer…
