@@ -54,8 +54,13 @@ class SafetyService {
   Future<bool> sms(String body, {String? number}) =>
       _bool('sms', {'body': body, 'number': number});
 
+  /// Ouvre WhatsApp avec le message pré-rempli (choix du contact dans WhatsApp).
+  Future<bool> whatsapp(String text, {List<String> files = const []}) =>
+      _bool('whatsapp', {'text': text, 'files': files});
+
   /// Ouvre la feuille de partage Android (WhatsApp, Messenger, mail…).
-  Future<bool> share(String text) => _bool('share', {'text': text});
+  Future<bool> share(String text, {List<String> files = const []}) =>
+      _bool('share', {'text': text, 'files': files});
 
   Future<GeoResult> location() async {
     try {
@@ -152,4 +157,61 @@ String buildIncidentMessage({
   }
   b.write('— CarAudit365');
   return b.toString();
+}
+
+/// Version courte pour SMS : texte simple sans accents ni arabe, 160
+/// caractères maximum, pour partir en SMS classique et non en MMS.
+String buildIncidentSms({
+  required IncidentType type,
+  GeoFix? fix,
+  String? vin,
+  String? plate,
+  String? details,
+  DateTime? now,
+}) {
+  final t = now ?? DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final head = switch (type) {
+    IncidentType.wanted => 'ALERTE vehicule vole',
+    IncidentType.theft => 'VOL',
+    IncidentType.accident => 'ACCIDENT',
+    IncidentType.other => 'INCIDENT',
+  };
+  final parts = <String>[
+    '$head ${two(t.day)}/${two(t.month)} ${two(t.hour)}:${two(t.minute)}',
+    if (vin != null && vin.isNotEmpty) 'VIN $vin',
+    if (plate != null && plate.trim().isNotEmpty) 'Imm ${plate.trim()}',
+    if (fix != null)
+      'maps.google.com/?q=${fix.lat.toStringAsFixed(5)},${fix.lng.toStringAsFixed(5)}'
+    else
+      'position inconnue',
+  ];
+  var msg = parts.join(' - ');
+  final d = _gsmSafe(details ?? '').trim();
+  if (d.isNotEmpty) {
+    final room = 160 - msg.length - 3;
+    if (room > 10) msg = '$msg - ${d.length > room ? '${d.substring(0, room - 1)}.' : d}';
+  }
+  return msg.length > 160 ? msg.substring(0, 160) : msg;
+}
+
+const _gsmAllowed =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,;:!?\'"()+-/@%&*=\n';
+
+/// Retire accents et caractères hors alphabet SMS de base.
+String _gsmSafe(String s) {
+  const map = {
+    'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ç': 'c', 'é': 'e', 'è': 'e',
+    'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i', 'í': 'i', 'ô': 'o', 'ö': 'o',
+    'ó': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ú': 'u', 'ÿ': 'y', 'œ': 'oe',
+    'À': 'A', 'Â': 'A', 'Ç': 'C', 'É': 'E', 'È': 'E', 'Ê': 'E', 'Î': 'I',
+    'Ô': 'O', 'Ù': 'U', 'Û': 'U', '’': "'", '‘': "'", '«': '"', '»': '"',
+    '–': '-', '—': '-', '…': '...',
+  };
+  final b = StringBuffer();
+  for (final ch in s.split('')) {
+    final m = map[ch] ?? ch;
+    if (m.split('').every(_gsmAllowed.contains)) b.write(m);
+  }
+  return b.toString().replaceAll(RegExp(r'\s+'), ' ');
 }

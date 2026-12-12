@@ -497,4 +497,16 @@ const Map<String, Tr> kTranslations = {
       Tr('تسجيل الدخول مطلوب', 'Sign-in required', '需要登录'),
   'Connecte-toi avec Google pour acheter des rapports : tes crédits seront gardés sur ton compte, même si tu changes de téléphone.':
       Tr('سجّل الدخول عبر Google لشراء التقارير: سيتم حفظ رصيدك في حسابك حتى لو غيّرت هاتفك.', 'Sign in with Google to buy reports: your credits stay on your account, even if you change phones.', '使用Google登录后购买报告：即使更换手机，额度也会保留在你的账户中。'),
+  'Envoyer sur WhatsApp':
+      Tr('إرسال عبر واتساب', 'Send on WhatsApp', '通过WhatsApp发送'),
+  'Impossible d\'ouvrir la caméra.':
+      Tr('تعذر فتح الكاميرا.', 'Could not open the camera.', '无法打开相机。'),
+  'Photos / vidéos de la scène':
+      Tr('صور / فيديوهات المكان', 'Photos / videos of the scene', '现场照片/视频'),
+  'Les photos et vidéos sont jointes à WhatsApp et au partage (pas au SMS).':
+      Tr('تُرفق الصور والفيديوهات مع واتساب والمشاركة (وليس مع SMS).', 'Photos and videos are attached to WhatsApp and sharing (not SMS).', '照片和视频会附在WhatsApp和分享中（短信不含）。'),
+  'Photo':
+      Tr('صورة', 'Photo', '照片'),
+  'Vidéo':
+      Tr('فيديو', 'Video', '视频'),
 };

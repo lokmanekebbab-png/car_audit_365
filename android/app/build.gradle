@@ -84,6 +84,11 @@ flutter {
     source '../..'
 }
 
+dependencies {
+    // FileProvider : partage des photos / vidéos de signalement.
+    implementation "androidx.core:core:1.13.1"
+}
+
 // Firebase : activé dès que google-services.json est présent dans android/app.
 if (file('google-services.json').exists()) {
     apply plugin: 'com.google.gms.google-services'

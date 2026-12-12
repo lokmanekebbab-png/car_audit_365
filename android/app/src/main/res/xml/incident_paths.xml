@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photos / vidéos de signalement partagées vers WhatsApp ou une autre app. -->
+<paths>
+    <cache-path name="incident" path="incident/" />
+</paths>

@@ -73,6 +73,22 @@ void main() {
       expect(msg, contains('12/12/2026 09:05'));
     });
 
+    test('SMS court : 160 caractères, sans accents ni arabe', () {
+      final sms = buildIncidentSms(
+        type: IncidentType.theft,
+        fix: GeoFix(36.35688, 6.64475, 22, DateTime(2026, 12, 12)),
+        plate: '25-108-01750',
+        details: "ils m’ont braqué et ils ont volé ma voiture près de la gare, une Clio grise, fuyant vers l'autoroute est-ouest à grande vitesse",
+        now: DateTime(2026, 12, 12, 13, 4),
+      );
+      expect(sms.length, lessThanOrEqualTo(160));
+      expect(sms, startsWith('VOL 12/12 13:04'));
+      expect(sms, contains('Imm 25-108-01750'));
+      expect(sms, contains('maps.google.com/?q=36.35688,6.64475'));
+      expect(sms, contains("ils m'ont braque"));
+      expect(RegExp(r'[^\x20-\x7E]').hasMatch(sms), isFalse);
+    });
+
     test('sans position', () {
       final msg = buildIncidentMessage(type: IncidentType.accident);
       expect(msg, contains('indisponible'));
@@ -105,6 +121,19 @@ void main() {
       await tester.pump();
       expect(calls.single.method, 'dial');
       expect(calls.single.arguments['number'], '17');
+
+      await tester.scrollUntilVisible(find.byKey(const Key('send-sms')), 300,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(const Key('send-whatsapp')));
+      await tester.pump();
+      expect(calls.last.method, 'whatsapp');
+      expect(calls.last.arguments['text'], contains('maps.google.com'));
+      expect(calls.last.arguments['files'], isEmpty);
+
+      await tester.tap(find.byKey(const Key('send-sms')));
+      await tester.pump();
+      expect(calls.last.method, 'sms');
+      expect((calls.last.arguments['body'] as String).length, lessThanOrEqualTo(160));
     });
   });
 }

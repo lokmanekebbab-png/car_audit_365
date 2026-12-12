@@ -236,6 +236,8 @@ void main() {
   testWidgets('31 compte connecte', (t) => shot(t, '31_compte_connecte', const AccountScreen(), account: withReports, user: luka));
   testWidgets('32 compte invite', (t) => shot(t, '32_compte_sans_compte', const AccountScreen(), account: withReports));
   testWidgets('33 connexion arabe', (t) => shot(t, '33_connexion_arabe', const LoginScreen(), lang: AppLang.ar));
+  testWidgets('34 signalement bas', (t) => shot(t, '34_signalement_whatsapp_photos',
+      IncidentScreen(debugLocation: fix), scroll: 900));
   testWidgets('12 sombre rapport',
       (t) => shot(t, '12_sombre_rapport', ReportScreen(report: sampleReport()), mode: ThemeMode.dark, scroll: 1500));
 }

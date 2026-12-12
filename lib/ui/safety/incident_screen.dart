@@ -3,7 +3,10 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 /// Signaler un vol, un accident, un autre incident ou un véhicule recherché.
 /// L'utilisateur appelle lui-même les secours ou envoie le message pré-rempli
@@ -42,6 +45,10 @@ class _IncidentScreenState extends State<IncidentScreen> {
   GeoResult? _geo;
   bool _locating = false;
 
+  /// Photos et vidéos de la scène (fichiers locaux).
+  final List<SceneMedia> _media = [];
+  static const _maxMedia = 6;
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +86,37 @@ class _IncidentScreenState extends State<IncidentScreen> {
         details: _details.text,
         stolenCountries: widget.stolenCountries,
       );
+
+  String _sms() => buildIncidentSms(
+        type: _type,
+        fix: _geo?.fix,
+        vin: widget.vin,
+        plate: _plate.text.trim(),
+        details: _details.text,
+      );
+
+  List<String> get _files => [for (final m in _media) m.path];
+
+  Future<void> _capture(bool video) async {
+    if (_media.length >= _maxMedia) return;
+    try {
+      final picker = ImagePicker();
+      final f = video
+          ? await picker.pickVideo(
+              source: ImageSource.camera,
+              maxDuration: const Duration(minutes: 1))
+          : await picker.pickImage(
+              source: ImageSource.camera, imageQuality: 80, maxWidth: 1920);
+      if (f != null && mounted) {
+        setState(() => _media.add(SceneMedia(f.path, video)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.tr("Impossible d'ouvrir la caméra."))));
+      }
+    }
+  }
 
   Future<void> _run(Future<bool> Function() action) async {
     final ok = await action();
@@ -189,16 +227,47 @@ class _IncidentScreenState extends State<IncidentScreen> {
                 labelText: context.tr('Que se passe-t-il ? (facultatif)')),
           ),
           const SizedBox(height: 18),
+          Text(context.tr('Photos / vidéos de la scène'),
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          _MediaStrip(
+            media: _media,
+            canAdd: _media.length < _maxMedia,
+            onPhoto: () => _capture(false),
+            onVideo: () => _capture(true),
+            onRemove: (m) => setState(() => _media.remove(m)),
+          ),
+          if (_media.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+                context.tr(
+                    'Les photos et vidéos sont jointes à WhatsApp et au partage (pas au SMS).'),
+                style: TextStyle(color: context.muted, fontSize: 12.5)),
+          ],
+          const SizedBox(height: 18),
           ElevatedButton.icon(
+            key: const Key('send-whatsapp'),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF25D366),
+                foregroundColor: Colors.white),
+            icon: const Icon(Icons.chat),
+            label: Text(context.tr('Envoyer sur WhatsApp')),
+            onPressed: () =>
+                _run(() => _safety.whatsapp(_message(), files: _files)),
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            key: const Key('send-sms'),
             icon: const Icon(Icons.sms_outlined),
             label: Text(context.tr('Envoyer par SMS')),
-            onPressed: () => _run(() => _safety.sms(_message())),
+            onPressed: () => _run(() => _safety.sms(_sms())),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             icon: const Icon(Icons.share_outlined),
             label: Text(context.tr('Partager le signalement')),
-            onPressed: () => _run(() => _safety.share(_message())),
+            onPressed: () =>
+                _run(() => _safety.share(_message(), files: _files)),
           ),
           const SizedBox(height: 16),
           Text(
@@ -268,6 +337,93 @@ class _LocationCard extends StatelessWidget {
               tooltip: context.tr('Actualiser'),
               onPressed: onRetry,
               icon: const Icon(Icons.refresh)),
+      ]),
+    );
+  }
+}
+
+/// Photo ou vidéo prise pour le signalement.
+class SceneMedia {
+  final String path;
+  final bool video;
+  const SceneMedia(this.path, this.video);
+}
+
+class _MediaStrip extends StatelessWidget {
+  final List<SceneMedia> media;
+  final bool canAdd;
+  final VoidCallback onPhoto;
+  final VoidCallback onVideo;
+  final ValueChanged<SceneMedia> onRemove;
+  const _MediaStrip({
+    required this.media,
+    required this.canAdd,
+    required this.onPhoto,
+    required this.onVideo,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget addButton(Key key, IconData icon, String label, VoidCallback onTap) =>
+        InkWell(
+          key: key,
+          onTap: canAdd ? onTap : null,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: CaTheme.yellow.withOpacity(context.isDark ? .18 : .25),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: CaTheme.yellow),
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 28),
+              const SizedBox(height: 4),
+              Text(context.tr(label),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        );
+
+    return SizedBox(
+      height: 84,
+      child: ListView(scrollDirection: Axis.horizontal, children: [
+        addButton(const Key('add-photo'), Icons.photo_camera, 'Photo', onPhoto),
+        const SizedBox(width: 8),
+        addButton(const Key('add-video'), Icons.videocam, 'Vidéo', onVideo),
+        for (final m in media) ...[
+          const SizedBox(width: 8),
+          Stack(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 84,
+                height: 84,
+                color: Colors.black,
+                child: m.video
+                    ? const Icon(Icons.play_circle_fill,
+                        color: Colors.white, size: 36)
+                    : Image.file(File(m.path),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            const Icon(Icons.image, color: Colors.white54)),
+              ),
+            ),
+            Positioned(
+              top: 2,
+              right: 2,
+              child: InkWell(
+                onTap: () => onRemove(m),
+                child: const CircleAvatar(
+                    radius: 12,
+                    backgroundColor: Colors.black54,
+                    child: Icon(Icons.close, size: 16, color: Colors.white)),
+              ),
+            ),
+          ]),
+        ],
       ]),
     );
   }

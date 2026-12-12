@@ -19,6 +19,17 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -62,12 +73,15 @@ public class MainActivity extends FlutterActivity {
                             break;
                         }
                         case "share": {
-                            Intent i = new Intent(Intent.ACTION_SEND);
-                            i.setType("text/plain");
-                            i.putExtra(Intent.EXTRA_TEXT, (String) call.argument("text"));
+                            Intent i = sendIntent((String) call.argument("text"),
+                                    call.argument("files"));
                             result.success(start(Intent.createChooser(i, null)));
                             break;
                         }
+                        case "whatsapp":
+                            result.success(whatsapp((String) call.argument("text"),
+                                    call.argument("files")));
+                            break;
                         case "location":
                             location(result);
                             break;
@@ -116,6 +130,72 @@ public class MainActivity extends FlutterActivity {
         } catch (ActivityNotFoundException e) {
             return false;
         }
+    }
+
+    /**
+     * Intention d'envoi : texte seul, ou texte + photos / vidéos copiées dans
+     * le cache (dossier incident/) et partagées via FileProvider.
+     */
+    private Intent sendIntent(String text, List<String> files) {
+        ArrayList<Uri> uris = new ArrayList<>();
+        boolean video = false, image = false;
+        if (files != null) {
+            File dir = new File(getCacheDir(), "incident");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            for (String path : files) {
+                try {
+                    File src = new File(path);
+                    File dst = new File(dir, src.getName());
+                    if (!dst.getCanonicalPath().equals(src.getCanonicalPath())) copy(src, dst);
+                    uris.add(FileProvider.getUriForFile(this, getPackageName() + ".incident", dst));
+                    String n = src.getName().toLowerCase(Locale.ROOT);
+                    if (n.endsWith(".mp4") || n.endsWith(".3gp") || n.endsWith(".mov") || n.endsWith(".webm")) {
+                        video = true;
+                    } else {
+                        image = true;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        Intent i;
+        if (uris.isEmpty()) {
+            i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+        } else if (uris.size() == 1) {
+            i = new Intent(Intent.ACTION_SEND);
+            i.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        } else {
+            i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+            i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        }
+        if (!uris.isEmpty()) {
+            i.setType(video && image ? "*/*" : video ? "video/*" : "image/*");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
+        i.putExtra(Intent.EXTRA_TEXT, text);
+        return i;
+    }
+
+    private static void copy(File src, File dst) throws IOException {
+        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dst)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+    }
+
+    /** Ouvre WhatsApp (ou WhatsApp Business) avec le message et les médias. */
+    private boolean whatsapp(String text, List<String> files) {
+        for (String pkg : new String[]{"com.whatsapp", "com.whatsapp.w4b"}) {
+            Intent i = sendIntent(text, files);
+            i.setPackage(pkg);
+            if (start(i)) return true;
+        }
+        // WhatsApp absent : lien wa.me (navigateur ou WhatsApp Web).
+        return start(new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://wa.me/?text=" + Uri.encode(text))));
     }
 
     private boolean hasLocationPermission() {
