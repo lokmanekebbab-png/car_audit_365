@@ -769,4 +769,86 @@ const Map<String, Tr> kMarketTranslations = {
   'Manuelle': Tr('يدوية', 'Manual', '手动'),
   'Automatique': Tr('أوتوماتيكية', 'Automatic', '自动'),
   'Autre': Tr('أخرى', 'Other', '其他'),
+  // Messagerie chiffrée
+  'Envoyer un message': Tr('إرسال رسالة', 'Send a message', '发送消息'),
+  'Voir les messages reçus': Tr('عرض الرسائل الواردة', 'See received messages', '查看收到的消息'),
+  "Le vendeur doit ouvrir l'application une fois pour activer la messagerie chiffrée.": Tr(
+      'يجب أن يفتح البائع التطبيق مرة واحدة لتفعيل المراسلة المشفرة.',
+      'The seller must open the app once to activate encrypted messaging.',
+      '卖家需打开一次应用以启用加密消息。'),
+  'Fichier trop lourd (25 Mo au maximum).': Tr(
+      'الملف كبير جدًا (25 ميغابايت كحد أقصى).',
+      'File too large (25 MB maximum).',
+      '文件过大（最大25MB）。'),
+  'Message trop long (2 000 caractères au maximum).': Tr(
+      'الرسالة طويلة جدًا (2000 حرف كحد أقصى).',
+      'Message too long (2,000 characters maximum).',
+      '消息过长（最多2000字）。'),
+  'Envoi impossible pour le moment. Vérifie ta connexion puis réessaie.': Tr(
+      'تعذر الإرسال حاليًا. تحقق من اتصالك ثم أعد المحاولة.',
+      'Cannot send right now. Check your connection and try again.',
+      '暂时无法发送，请检查网络后重试。'),
+  'Message vocal': Tr('رسالة صوتية', 'Voice message', '语音消息'),
+  'Position partagée': Tr('موقع تمت مشاركته', 'Shared location', '共享位置'),
+  'Message': Tr('رسالة', 'Message', '消息'),
+  'Connecte-toi pour écrire aux vendeurs et recevoir les messages des acheteurs.': Tr(
+      'سجّل الدخول لمراسلة البائعين واستقبال رسائل المشترين.',
+      'Sign in to write to sellers and receive messages from buyers.',
+      '登录后即可联系卖家并接收买家消息。'),
+  'Messagerie indisponible pour le moment.': Tr(
+      'المراسلة غير متاحة حاليًا.', 'Messaging unavailable right now.', '消息功能暂不可用。'),
+  'Vérifie ta connexion puis réessaie.': Tr(
+      'تحقق من اتصالك ثم أعد المحاولة.', 'Check your connection and try again.', '请检查网络后重试。'),
+  'Aucune conversation. Ouvre une annonce et touche « Envoyer un message ».': Tr(
+      'لا توجد محادثات. افتح إعلانًا ثم المس « إرسال رسالة ».',
+      'No conversations. Open a listing and tap "Send a message".',
+      '暂无对话。打开广告并点击“发送消息”。'),
+  'Nouvelle conversation': Tr('محادثة جديدة', 'New conversation', '新对话'),
+  'Message chiffré': Tr('رسالة مشفرة', 'Encrypted message', '加密消息'),
+  'Utilisateur': Tr('مستخدم', 'User', '用户'),
+  'Acheteur': Tr('المشتري', 'Buyer', '买家'),
+  'Messages, photos, vidéos, vocaux et positions sont chiffrés de bout en bout. Personne en dehors de cette conversation, pas même CarAudit365, ne peut les lire.': Tr(
+      'الرسائل والصور والفيديوهات والرسائل الصوتية والمواقع مشفرة من طرف إلى طرف. لا يمكن لأحد خارج هذه المحادثة، ولا حتى CarAudit365، قراءتها.',
+      'Messages, photos, videos, voice notes and locations are end-to-end encrypted. No one outside this conversation, not even CarAudit365, can read them.',
+      '消息、照片、视频、语音和位置均为端到端加密。对话之外的任何人（包括CarAudit365）都无法读取。'),
+  'Partager ma position ?': Tr('مشاركة موقعي؟', 'Share my location?', '分享我的位置？'),
+  'Ta position actuelle sera envoyée, chiffrée, à ton interlocuteur uniquement. Pour un premier rendez-vous, préfère un lieu public.': Tr(
+      'سيُرسل موقعك الحالي مشفرًا إلى محاورك فقط. في أول لقاء، فضّل مكانًا عامًا.',
+      'Your current location will be sent, encrypted, to the other person only. For a first meeting, choose a public place.',
+      '您的当前位置将加密发送给对方。首次见面请选择公共场所。'),
+  'Position indisponible. Active la localisation.': Tr(
+      'الموقع غير متاح. فعّل تحديد الموقع.', 'Location unavailable. Turn on location.', '无法获取位置，请开启定位。'),
+  'Annuler': Tr('إلغاء', 'Cancel', '取消'),
+  'Prendre une photo': Tr('التقاط صورة', 'Take a photo', '拍照'),
+  'Photo de la galerie': Tr('صورة من المعرض', 'Photo from gallery', '从相册选择'),
+  'Vidéo (2 min max.)': Tr('فيديو (دقيقتان كحد أقصى)', 'Video (2 min max.)', '视频（最长2分钟）'),
+  'Ma position': Tr('موقعي', 'My location', '我的位置'),
+  'Micro indisponible. Autorise le micro pour CarAudit365.': Tr(
+      'الميكروفون غير متاح. اسمح لـ CarAudit365 باستعمال الميكروفون.',
+      'Microphone unavailable. Allow the microphone for CarAudit365.',
+      '麦克风不可用，请允许CarAudit365使用麦克风。'),
+  'Enregistrement…': Tr('جارٍ التسجيل…', 'Recording…', '录音中…'),
+  'Chiffrement de bout en bout': Tr('التشفير من طرف إلى طرف', 'End-to-end encryption', '端到端加密'),
+  "Compare ce code de sécurité avec celui affiché sur le téléphone de ton interlocuteur. S'ils sont identiques, personne ne peut lire vos échanges.": Tr(
+      'قارن رمز الأمان هذا بالرمز الظاهر على هاتف محاورك. إذا كانا متطابقين، فلا أحد يستطيع قراءة محادثتكما.',
+      "Compare this security code with the one shown on the other person's phone. If they match, no one can read your exchanges.",
+      '将此安全码与对方手机上显示的进行比对。若一致，则无人能读取你们的对话。'),
+  'Conseil de sécurité': Tr('نصيحة أمان', 'Safety tip', '安全提示'),
+  "Ne verse jamais d'acompte avant d'avoir vu le véhicule, ses papiers et son rapport CarAudit365. Rencontre le vendeur dans un lieu public.": Tr(
+      'لا تدفع أي عربون قبل رؤية السيارة ووثائقها وتقرير CarAudit365. التقِ بالبائع في مكان عام.',
+      'Never pay a deposit before seeing the vehicle, its papers and its CarAudit365 report. Meet the seller in a public place.',
+      '在看到车辆、证件及CarAudit365报告之前，切勿支付定金。请在公共场所与卖家见面。'),
+  'Joindre': Tr('إرفاق', 'Attach', '附件'),
+  'Envoyer': Tr('إرسال', 'Send', '发送'),
+  'Message illisible sur cet appareil': Tr(
+      'رسالة غير قابلة للقراءة على هذا الجهاز', 'Message unreadable on this device', '此设备无法读取该消息'),
+  'Ouvrir dans Maps': Tr('فتح في الخرائط', 'Open in Maps', '在地图中打开'),
+  'Connecte-toi pour déposer une annonce : ton compte Marketplace reçoit les messages des acheteurs et suit la vérification.': Tr(
+      'سجّل الدخول لنشر إعلان: يستقبل حسابك في السوق رسائل المشترين ويتابع الفحص.',
+      'Sign in to post a listing: your Marketplace account receives buyers\' messages and tracks verification.',
+      '登录后即可发布广告：您的商城账户将接收买家消息并跟踪验证进度。'),
+  "Téléphone (facultatif, affiché sur l'annonce)": Tr(
+      'الهاتف (اختياري، يظهر في الإعلان)', 'Phone (optional, shown on the listing)', '电话（可选，显示在广告上）'),
+  'Annonce introuvable ou retirée.': Tr('الإعلان غير موجود أو تم سحبه.',
+      'Listing not found or removed.', '广告不存在或已下架。'),
 };

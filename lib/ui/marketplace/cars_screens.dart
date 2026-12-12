@@ -1,7 +1,9 @@
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/maintenance/car_catalog_dz.dart';
+import 'package:caraudit/marketplace/market_cloud.dart';
 import 'package:caraudit/marketplace/market_models.dart';
+import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/marketplace/market_repository.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
@@ -33,8 +35,9 @@ class _CarsHomeState extends ConsumerState<CarsHomeScreen> {
     final favs = ref.watch(marketFavoritesProvider);
     final now = repo.clock();
     final f = _space == null ? _f : _f.forSpace(_space!);
-    final items =
-        _space == CarSpace.showroom ? <CarListing>[] : repo.searchCars(f);
+    final items = _space == CarSpace.showroom
+        ? <CarListing>[]
+        : repo.searchCars(f, from: ref.watch(allListingsProvider));
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('Vente automobile')),
@@ -504,7 +507,21 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final repo = ref.watch(marketRepositoryProvider);
-    final l = repo.listing(widget.id)!;
+    final found = ref
+        .watch(allListingsProvider)
+        .where((x) => x.id == widget.id)
+        .firstOrNull;
+    if (found == null) {
+      final loading = ref.watch(cloudListingsProvider).isLoading;
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+            child: loading
+                ? const CircularProgressIndicator()
+                : Text(context.tr('Annonce introuvable ou retirée.'))),
+      );
+    }
+    final l = found;
     final fav = ref.watch(marketFavoritesProvider).contains(l.id);
     final now = repo.clock();
     final insp = l.inspection;
@@ -535,8 +552,19 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-          child:
-              ContactButtons(phone: l.phone, whatsapp: l.phone, message: msg),
+          child: l.ownerUid != null
+              ? Row(children: [
+                  if (l.phone.isNotEmpty) ...[
+                    IconButton.outlined(
+                      tooltip: context.tr('Appeler'),
+                      onPressed: () => const SafetyService().dial(l.phone),
+                      icon: const Icon(Icons.call_outlined),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(child: MessageSellerButton(listing: l)),
+                ])
+              : ContactButtons(phone: l.phone, whatsapp: l.phone, message: msg),
         ),
       ),
       body: ListView(

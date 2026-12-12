@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 // Captures d'écran pour relecture (hors CI) :
 //   flutter test tool/screens/screens_test.dart --update-goldens
@@ -29,6 +30,10 @@ import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/parts_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
 import 'package:caraudit/marketplace/market_models.dart';
+import 'package:caraudit/marketplace/market_cloud.dart';
+import 'package:caraudit/marketplace/chat_crypto.dart';
+import 'package:caraudit/marketplace/chat_service.dart';
+import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
@@ -143,6 +148,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       vinPreviewProvider.overrideWith(
           (ref, vin) async => vin == _va ? _clioDecode : sampleReport().decode),
       catalogRepositoryProvider.overrideWithValue(_sampleCatalog()),
+      marketCloudProvider.overrideWithValue(_market),
+      keyVaultProvider.overrideWithValue(_vault),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
           stolen: stolen,
           countries: stolen
@@ -221,6 +228,65 @@ ButtonStyle? _fbButton(ButtonStyle? s) {
 }
 
 const _va = 'VF15R0J0H62012345', _vb = 'WVWZZZCDZMW012345';
+
+// Marketplace : annonce en ligne + conversation chiffrée de démonstration.
+final _market = MemoryMarketCloud();
+final _vault = MemoryKeyVault();
+late ChatThread _thread;
+
+Future<void> _seedMarket() async {
+  final now = DateTime.now();
+  _market.listings.add(CarListing.fromMap('cloud1', {
+    'space': 'used',
+    'make': 'Hyundai',
+    'model': 'Accent',
+    'version': 'GLS 1.6',
+    'maskedVin': 'KMH••••••••••2345',
+    'year': 2019,
+    'mileage': 76000,
+    'fuel': 'petrol',
+    'displacement': '1.6',
+    'gearbox': 'automatic',
+    'body': 'sedan',
+    'powerHp': 123,
+    'price': 2900000,
+    'wilaya': 'Constantine',
+    'commune': 'El Khroub',
+    'sellerType': 'individual',
+    'sellerName': 'Samir',
+    'ownerUid': 'u2',
+    'status': 'published',
+    'documentsChecked': true,
+    'sellerVerified': true,
+    'condition': 'Bon état général',
+    'photoCount': 22,
+    'videoCount': 2,
+    'createdAt': now.millisecondsSinceEpoch,
+    'inspection': {
+      'date': now.subtract(const Duration(days: 5)).millisecondsSinceEpoch,
+      'mileage': 76000,
+      'center': 'Centre partenaire Constantine',
+    },
+  }));
+  final seller = ChatService(_market, ChatCrypto(_vault));
+  final buyer = ChatService(_market, ChatCrypto(_vault));
+  await seller.ensureKey('u2');
+  _thread = await buyer.open(
+      listing: _market.listings.first, me: 'u1', myName: 'Luka');
+  await buyer.sendText(_thread, 'u1',
+      'Bonjour Samir, l\'Accent est toujours disponible ? Le rapport CarAudit365 est très clair.');
+  await seller.sendText(_thread, 'u2',
+      'Bonjour, oui elle est disponible. Je vous envoie une photo du compteur.');
+  await seller.sendMedia(_thread, 'u2', MsgType.photo,
+      File('tool/screens/samples/clio3.jpg').readAsBytesSync(),
+      ext: 'jpg');
+  await buyer.sendMedia(_thread, 'u1', MsgType.voice,
+      Uint8List.fromList(List.filled(2000, 7)),
+      ext: 'm4a', durationMs: 14000);
+  await seller.sendLocation(_thread, 'u2', lat: 36.26389, lng: 6.69389);
+  await seller.sendText(_thread, 'u2',
+      'Je suis à El Khroub, on peut se voir samedi devant le centre de contrôle.');
+}
 final _media = MemoryMediaService();
 
 MediaItem _mi(String key, String file, MediaPhase ph, String cat, DateTime at,
@@ -537,6 +603,7 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await _loadFonts();
+    await _seedMarket();
     FallWatcher.debugDisabled = true;
     VehiclePreviewScreen.minScan = Duration.zero;
     SearchSound.enabled = false;
@@ -1042,4 +1109,31 @@ void main() {
       'market 99 anglais',
       (t) => shot(t, '99_pieces_anglais', const PartsHomeScreen(),
           lang: AppLang.en));
+
+  // ---- Messagerie chiffrée
+  testWidgets(
+      'market 100 messages',
+      (t) => shot(t, '100_mes_messages', const ThreadsScreen(), user: luka));
+  testWidgets(
+      'market 101 conversation',
+      (t) => shot(t, '101_conversation_chiffree', ChatScreen(thread: _thread),
+          user: luka));
+  testWidgets(
+      'market 102 code securite',
+      (t) => shot(t, '102_code_securite', ChatScreen(thread: _thread),
+          user: luka, tap: 'chat-safety'));
+  testWidgets(
+      'market 103 joindre',
+      (t) => shot(t, '103_joindre_photo_video_position',
+          ChatScreen(thread: _thread),
+          user: luka, tap: 'chat-attach'));
+  testWidgets(
+      'market 104 fiche message',
+      (t) => shot(t, '104_fiche_annonce_message',
+          const ListingDetailScreen(id: 'cloud1'),
+          user: luka));
+  testWidgets(
+      'market 105 arabe',
+      (t) => shot(t, '105_conversation_arabe', ChatScreen(thread: _thread),
+          user: luka, lang: AppLang.ar));
 }

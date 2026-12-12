@@ -281,3 +281,18 @@ ${photos ? `<div class="card">${photos}</div>` : ''}
 <p><small>Lien privé : ne le partage qu'avec les secours. Photos et position supprimées automatiquement le ${escapeHtml(until)}. – CarAudit365</small></p>
 </main></body></html>`;
 }
+
+/** Conversation du Marketplace : « {annonce}_{acheteur} ». */
+const THREAD_RE = /^[A-Za-z0-9_-]{3,160}$/;
+export function validThreadId(id) { return typeof id === 'string' && THREAD_RE.test(id); }
+
+/** Média chiffré d'une conversation : x/{conversation}/{sha16}-{aléa}.bin */
+export function buildChatKey(thread, sha256, rand) {
+  return `x/${thread}/${sha256.slice(0, 16)}-${rand}.bin`;
+}
+export function parseChatKey(key) {
+  const m = /^x\/([A-Za-z0-9_-]{3,160})\/[a-f0-9]{16}-[a-z0-9]{6,16}\.bin$/.exec(String(key || ''));
+  return m ? { thread: m[1] } : null;
+}
+/** Taille maximale d'un média chiffré de la messagerie (vidéo comprise). */
+export const CHAT_MEDIA_LIMIT = 30 * 1024 * 1024;

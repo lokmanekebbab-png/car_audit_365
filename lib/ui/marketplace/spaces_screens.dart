@@ -2,6 +2,10 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/helpers/vin_utils.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/maintenance/car_catalog_dz.dart';
+import 'package:caraudit/marketplace/chat_service.dart';
+import 'package:caraudit/marketplace/market_cloud.dart';
+import 'package:caraudit/ui/login_screen.dart';
+import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/marketplace/market_models.dart';
 import 'package:caraudit/marketplace/market_repository.dart';
 import 'package:caraudit/report/car_report.dart';
@@ -99,7 +103,8 @@ class MySpaceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mine = ref.watch(myListingsProvider);
+    final mine = ref.watch(myCloudListingsProvider).valueOrNull ?? const [];
+    final unread = ref.watch(unreadThreadsProvider);
     final favs = ref.watch(marketFavoritesProvider);
     final inspections = mine
         .where((l) => l.status.index >= ListingStatus.inspectionScheduled.index)
@@ -124,8 +129,8 @@ class MySpaceScreen extends ConsumerWidget {
             MarketMenuRow(
                 icon: Icons.chat_bubble_outline,
                 label: 'Mes messages',
-                onTap: () => _info(context, 'Mes messages',
-                    'Tes échanges avec les vendeurs passent par WhatsApp ou par téléphone. La messagerie intégrée arrive avec les comptes Marketplace.')),
+                trailing: unread > 0 ? '$unread' : null,
+                onTap: () => openMessages(context)),
             const Divider(height: 1),
             MarketMenuRow(
                 icon: Icons.shopping_bag_outlined,
@@ -177,7 +182,7 @@ class MyListingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mine = ref.watch(myListingsProvider);
+    final mine = ref.watch(myCloudListingsProvider).valueOrNull ?? const [];
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Mes annonces'))),
       body: mine.isEmpty
@@ -235,9 +240,10 @@ class FavoritesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(marketRepositoryProvider);
     final favs = ref.watch(marketFavoritesProvider);
+    final all = ref.watch(allListingsProvider);
     final list = [
       for (final id in favs)
-        if (repo.listing(id) case final l?) l
+        if (all.where((x) => x.id == id).firstOrNull case final l?) l
     ];
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Mes favoris'))),
@@ -600,7 +606,7 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
 
   @override
   void dispose() {
-    for (final c in [_version, _vin, _km, _price, _hp]) {
+    for (final c in [_version, _vin, _km, _price, _hp, _phone]) {
       c.dispose();
     }
     super.dispose();
@@ -652,15 +658,26 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
     }
   }
 
-  void _submit() {
+  bool _sending = false;
+  final _phone = TextEditingController();
+
+  Future<void> _submit() async {
+    final user = ref.read(currentMarketUserProvider);
+    if (user == null) {
+      await Navigator.of(context, rootNavigator: true)
+          .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+      return;
+    }
     final now = DateTime.now();
+    final vin = VinUtils.normalize(_vin.text);
+    final first = user.displayName.trim().split(RegExp(r'\s+')).first;
     final l = CarListing(
-      id: 'me-${now.millisecondsSinceEpoch}',
+      id: '',
       space: _space,
       make: _make!,
       model: _model!,
       version: _version.text.trim(),
-      vin: VinUtils.normalize(_vin.text),
+      vin: vin,
       year: _year!,
       mileage: int.tryParse(_km.text) ?? 0,
       fuel: _fuel,
@@ -671,18 +688,54 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
       price: int.parse(_price.text.replaceAll(RegExp(r'\D'), '')),
       wilaya: _wilaya!,
       sellerType: _seller,
-      sellerName: context.tr(_seller.label),
+      // Particulier : prénom seulement (jamais le nom complet en public).
+      sellerName: first.isEmpty ? context.tr(_seller.label) : first,
+      phone: _phone.text.trim(),
       status: ListingStatus.awaitingVerification,
       photoCount: _photos.length,
       createdAt: now,
+      ownerUid: user.uid,
     );
-    ref.read(myListingsProvider.notifier).add(l);
-    Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MyListingsScreen()));
+    setState(() => _sending = true);
+    try {
+      // Clé de chiffrement publiée : les acheteurs pourront écrire.
+      await ref.read(chatServiceProvider).ensureKey(user.uid);
+      await ref.read(marketCloudProvider).submitListing(l, vin);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const MyListingsScreen()));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = context.tr(
+            'Envoi impossible pour le moment. Vérifie ta connexion puis réessaie.'));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(currentMarketUserProvider) == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(context.tr('Déposer une annonce'))),
+        body: ListView(padding: const EdgeInsets.all(24), children: [
+          const SizedBox(height: 30),
+          const Icon(Icons.campaign_outlined, size: 64, color: CaTheme.yellow),
+          const SizedBox(height: 12),
+          Text(
+              context.tr(
+                  'Connecte-toi pour déposer une annonce : ton compte Marketplace reçoit les messages des acheteurs et suit la vérification.'),
+              textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => Navigator.of(context, rootNavigator: true)
+                .push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+            child: Text(context.tr('Se connecter')),
+          ),
+        ]),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Déposer une annonce'))),
       body: Column(children: [
@@ -735,7 +788,7 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
               Expanded(
                 child: FilledButton(
                   key: const Key('sell-next'),
-                  onPressed: _next,
+                  onPressed: _sending ? null : _next,
                   child: Text(context.tr(_step == _steps.length - 1
                       ? 'Envoyer pour vérification'
                       : 'Continuer')),
@@ -887,6 +940,8 @@ class _SellFlowState extends ConsumerState<SellFlowScreen> {
       case 3:
         return [
           _tf(_price, 'Prix demandé (DA)', number: true),
+          _tf(_phone, 'Téléphone (facultatif, affiché sur l\'annonce)',
+              number: true),
           const SizedBox(height: 8),
           Callout(
             level: ReportLevel.unknown,

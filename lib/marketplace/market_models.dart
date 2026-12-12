@@ -441,6 +441,13 @@ class CarListing {
   final DateTime createdAt;
   final bool sponsored;
 
+  /// Compte du vendeur (annonces en ligne). Null = exemple de démonstration :
+  /// pas de messagerie possible.
+  final String? ownerUid;
+
+  /// VIN masqué enregistré en ligne (le VIN complet reste privé).
+  final String? storedMaskedVin;
+
   const CarListing({
     required this.id,
     required this.space,
@@ -473,6 +480,8 @@ class CarListing {
     this.videoCount = 0,
     required this.createdAt,
     this.sponsored = false,
+    this.ownerUid,
+    this.storedMaskedVin,
   });
 
   String get title => '$make $model';
@@ -484,9 +493,11 @@ class CarListing {
   bool lessThan3Years(DateTime now) => ageMonths(now) < 36;
 
   /// VIN partiellement masqué : seuls les 3 premiers et 4 derniers visibles.
-  String get maskedVin => vin.length < 8
-      ? '•••'
-      : '${vin.substring(0, 3)}${'•' * (vin.length - 7)}${vin.substring(vin.length - 4)}';
+  String get maskedVin => vin.isEmpty && storedMaskedVin != null
+      ? storedMaskedVin!
+      : vin.length < 8
+          ? '•••'
+          : '${vin.substring(0, 3)}${'•' * (vin.length - 7)}${vin.substring(vin.length - 4)}';
 
   List<ListingBadge> badgesAt(DateTime now) => [
         if (inspection != null && inspection!.validAt(now))
@@ -531,7 +542,118 @@ class CarListing {
         videoCount: videoCount,
         createdAt: createdAt,
         sponsored: sponsored,
+        ownerUid: ownerUid,
+        storedMaskedVin: storedMaskedVin,
       );
+
+  /// Document public Firestore (market_listings/{id}) : sans le VIN complet.
+  Map<String, dynamic> toPublicMap() => {
+        'space': space.name,
+        'make': make,
+        'model': model,
+        'version': version,
+        'maskedVin': maskedVin,
+        'year': year,
+        'mileage': mileage,
+        'fuel': fuel.name,
+        'displacement': displacement,
+        'gearbox': gearbox.name,
+        'body': body.name,
+        'powerHp': powerHp,
+        'color': color,
+        'price': price,
+        'wilaya': wilaya,
+        'commune': commune,
+        'sellerType': sellerType.name,
+        'sellerName': sellerName,
+        'phone': phone,
+        'ownerUid': ownerUid,
+        'status': status.name,
+        'documentsChecked': documentsChecked,
+        'condition': condition,
+        'history': history,
+        'photoCount': photoCount,
+        'videoCount': videoCount,
+        'createdAt': createdAt.millisecondsSinceEpoch,
+      };
+
+  static T _enum<T extends Enum>(List<T> v, Object? name, T def) =>
+      v.where((e) => e.name == name).firstOrNull ?? def;
+
+  static DateTime _date(Object? v) => v is int
+      ? DateTime.fromMillisecondsSinceEpoch(v)
+      : (v is DateTime ? v : _tsToDate(v) ?? DateTime(2000));
+
+  /// Firestore Timestamp sans dépendance : objet avec toDate().
+  static DateTime? _tsToDate(Object? v) {
+    try {
+      return (v as dynamic)?.toDate() as DateTime?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  factory CarListing.fromMap(String id, Map<String, dynamic> m) {
+    InspectionReport? insp;
+    final i = m['inspection'];
+    if (i is Map) {
+      final res = i['results'];
+      insp = InspectionReport(
+        id: '$id-insp',
+        date: _date(i['date']),
+        mileage: (i['mileage'] as num?)?.toInt() ?? 0,
+        center: '${i['center'] ?? ''}',
+        vinHash: '${i['vinHash'] ?? ''}',
+        results: {
+          for (final a in InspectionArea.values)
+            a: switch (res is Map ? res[a.name] : 'ok') {
+              'reserve' => CheckResult.reserve,
+              'notChecked' => CheckResult.notChecked,
+              _ => CheckResult.ok,
+            },
+        },
+        reserves: [for (final r in (i['reserves'] as List? ?? const [])) '$r'],
+        photos: (i['photos'] as num?)?.toInt() ?? 0,
+        videos: (i['videos'] as num?)?.toInt() ?? 0,
+      );
+    }
+    return CarListing(
+      id: id,
+      space: _enum(CarSpace.values, m['space'], CarSpace.used),
+      make: '${m['make'] ?? ''}',
+      model: '${m['model'] ?? ''}',
+      version: '${m['version'] ?? ''}',
+      vin: '',
+      storedMaskedVin: m['maskedVin'] as String?,
+      year: (m['year'] as num?)?.toInt() ?? 0,
+      mileage: (m['mileage'] as num?)?.toInt() ?? 0,
+      fuel: _enum(Fuel.values, m['fuel'], Fuel.petrol),
+      displacement: '${m['displacement'] ?? ''}',
+      gearbox: _enum(Gearbox.values, m['gearbox'], Gearbox.manual),
+      body: _enum(BodyType.values, m['body'], BodyType.sedan),
+      powerHp: (m['powerHp'] as num?)?.toInt() ?? 0,
+      color: '${m['color'] ?? ''}',
+      price: (m['price'] as num?)?.toInt() ?? 0,
+      wilaya: '${m['wilaya'] ?? ''}',
+      commune: '${m['commune'] ?? ''}',
+      sellerType:
+          _enum(SellerType.values, m['sellerType'], SellerType.individual),
+      sellerName: '${m['sellerName'] ?? ''}',
+      sellerVerified: m['sellerVerified'] == true,
+      phone: '${m['phone'] ?? ''}',
+      status: _enum(ListingStatus.values, m['status'],
+          ListingStatus.awaitingVerification),
+      documentsChecked: m['documentsChecked'] == true,
+      inspection: insp,
+      condition: '${m['condition'] ?? ''}',
+      history: [for (final h in (m['history'] as List? ?? const [])) '$h'],
+      photoCount: (m['photoCount'] as num?)?.toInt() ?? 0,
+      videoCount: (m['videoCount'] as num?)?.toInt() ?? 0,
+      createdAt: _date(m['createdAt']),
+      sponsored: m['sponsored'] == true,
+      ownerUid: m['ownerUid'] as String?,
+    );
+  }
 }
 
 /// Moteur de recherche automobile.

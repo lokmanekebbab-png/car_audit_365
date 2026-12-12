@@ -34,9 +34,9 @@ class MarketRepository {
   List<PartProduct> searchParts(PartFilter f) =>
       products.where((p) => f.matches(p, shop(p.shopId))).toList();
 
-  List<CarListing> searchCars(CarFilter f) {
+  List<CarListing> searchCars(CarFilter f, {List<CarListing>? from}) {
     final now = clock();
-    final r = _listings.where((l) => f.matches(l, now)).toList()
+    final r = (from ?? _listings).where((l) => f.matches(l, now)).toList()
       ..sort((a, b) {
         if (a.sponsored != b.sponsored) return a.sponsored ? -1 : 1;
         return b.createdAt.compareTo(a.createdAt);
@@ -81,21 +81,6 @@ class FavoritesNotifier extends StateNotifier<Set<String>> {
 final marketFavoritesProvider =
     StateNotifierProvider<FavoritesNotifier, Set<String>>(
         (ref) => FavoritesNotifier());
-
-/// Annonces déposées par l'utilisateur sur cet appareil.
-class MyListingsNotifier extends StateNotifier<List<CarListing>> {
-  final MarketRepository repo;
-  MyListingsNotifier(this.repo) : super(const []);
-
-  void add(CarListing l) {
-    repo.submit(l);
-    state = [...state, l];
-  }
-}
-
-final myListingsProvider =
-    StateNotifierProvider<MyListingsNotifier, List<CarListing>>(
-        (ref) => MyListingsNotifier(ref.watch(marketRepositoryProvider)));
 
 // ───────────────────────── Données de démonstration ─────────────────────────
 // Exemples fictifs : noms, numéros et annonces inventés pour la maquette.

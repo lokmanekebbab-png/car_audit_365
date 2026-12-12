@@ -431,3 +431,32 @@ test('carnet : 3e véhicule payé 500 DA, +1 an, échéance cumulée', async () 
   await call('/verify', { body: { id: co2.data.id }, token: tok });
   assert.equal(w.docs.get('users/g1/vehicleSubs/WVWZZZ1JZXW000001'), undefined);
 });
+
+test('messagerie : médias chiffrés réservés aux participants', async () => {
+  const w = fakeWorld();
+  const bucket = fakeBucket();
+  const menv = { ...env, MEDIA: bucket };
+  const t1 = await idToken(goodClaims('u1'));
+  const t2 = await idToken(goodClaims('u2'));
+  const t3 = await idToken(goodClaims('u3'));
+  w.docs.set('market_threads/L1_u1', { participants: ['u1', 'u2'] });
+  const bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const put = (q, tok, body = bytes) => worker.fetch(new Request(`https://api.test/chat?${q}`, {
+    method: 'PUT', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/octet-stream' }, body,
+  }), menv);
+  const get = (key, tok) => worker.fetch(new Request(
+    `https://api.test/chat/${encodeURIComponent(key)}`, { headers: { authorization: `Bearer ${tok}` } }), menv);
+
+  assert.equal((await put('thread=../x', t1)).status, 400);
+  assert.equal((await put('thread=L1_u1', t3)).status, 403);
+  assert.equal((await put('thread=L9_u1', t1)).status, 403);
+  const r = await put('thread=L1_u1', t1);
+  assert.equal(r.status, 200);
+  const up = await r.json();
+  assert.ok(up.key.startsWith('x/L1_u1/'));
+  const g = await get(up.key, t2);
+  assert.equal(g.status, 200);
+  assert.deepEqual([...new Uint8Array(await g.arrayBuffer())], [...bytes]);
+  assert.equal((await get(up.key, t3)).status, 403);
+  assert.equal((await get('x/../y', t1)).status, 400);
+});

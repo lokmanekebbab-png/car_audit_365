@@ -285,6 +285,21 @@ ${photos ? `<div class="card">${photos}</div>` : ''}
 </main></body></html>`;
 }
 
+/** Conversation du Marketplace : « {annonce}_{acheteur} ». */
+const THREAD_RE = /^[A-Za-z0-9_-]{3,160}$/;
+function validThreadId(id) { return typeof id === 'string' && THREAD_RE.test(id); }
+
+/** Média chiffré d'une conversation : x/{conversation}/{sha16}-{aléa}.bin */
+function buildChatKey(thread, sha256, rand) {
+  return `x/${thread}/${sha256.slice(0, 16)}-${rand}.bin`;
+}
+function parseChatKey(key) {
+  const m = /^x\/([A-Za-z0-9_-]{3,160})\/[a-f0-9]{16}-[a-z0-9]{6,16}\.bin$/.exec(String(key || ''));
+  return m ? { thread: m[1] } : null;
+}
+/** Taille maximale d'un média chiffré de la messagerie (vidéo comprise). */
+const CHAT_MEDIA_LIMIT = 30 * 1024 * 1024;
+
 // Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
 //
 // - POST /checkout  : crée le paiement Chargily (prix fixés ici)
@@ -308,7 +323,7 @@ ${photos ? `<div class="card">${photos}</div>` : ''}
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-12.2';
+const WORKER_VERSION = '2026-12-12.3';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -602,6 +617,51 @@ async function catalogMedia(req, env, user, key) {
   return json({ error: 'not_found' }, 404);
 }
 
+// ------------------------------------------------- Messagerie Marketplace
+// Les médias (photos, vidéos, vocaux) arrivent DÉJÀ CHIFFRÉS par le
+// téléphone (chiffrement de bout en bout) : le serveur ne peut pas les lire.
+// Il vérifie seulement que l'utilisateur participe à la conversation.
+
+async function chatParticipant(env, thread, uid) {
+  const d = await fs(env, 'GET', `${fsRoot(env)}/market_threads/${thread}`);
+  const parts = fromFs(d?.fields?.participants) || [];
+  return Array.isArray(parts) && parts.includes(uid);
+}
+
+async function chatMedia(req, env, user, url) {
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  if (req.method === 'PUT' && url.pathname === '/chat') {
+    const thread = url.searchParams.get('thread');
+    if (!validThreadId(thread)) throw new HttpError(400, 'bad_thread');
+    if (!(await chatParticipant(env, thread, user.uid))) throw new HttpError(403, 'not_participant');
+    const declared = Number(req.headers.get('content-length') || 0);
+    if (declared > CHAT_MEDIA_LIMIT) throw new HttpError(413, 'too_large');
+    const buf = await req.arrayBuffer();
+    if (!buf.byteLength) throw new HttpError(400, 'empty');
+    if (buf.byteLength > CHAT_MEDIA_LIMIT) throw new HttpError(413, 'too_large');
+    const sha256 = await sha256Hex(buf);
+    const rand = Math.random().toString(36).slice(2, 10).padEnd(6, '0');
+    const key = buildChatKey(thread, sha256, rand);
+    await env.MEDIA.put(key, buf, {
+      httpMetadata: { contentType: 'application/octet-stream' },
+      customMetadata: { uid: user.uid, thread, sha256, uploadedAt: new Date().toISOString() },
+    });
+    return json({ key, sha256, size: buf.byteLength });
+  }
+  const key = decodeURIComponent(url.pathname.slice('/chat/'.length));
+  const k = parseChatKey(key);
+  if (!k) throw new HttpError(400, 'bad_key');
+  if (!(await chatParticipant(env, k.thread, user.uid))) throw new HttpError(403, 'not_participant');
+  if (req.method === 'GET') {
+    const obj = await env.MEDIA.get(key);
+    if (!obj) throw new HttpError(404, 'not_found');
+    return new Response(obj.body, {
+      headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=86400' },
+    });
+  }
+  return json({ error: 'not_found' }, 404);
+}
+
 // ------------------------------------------------------------ Alerte SOS
 
 const SOS_SLOTS = ['front', 'back'];
@@ -798,6 +858,7 @@ async function route(req, env) {
   }
 
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
+  if (p === '/chat' || p.startsWith('/chat/')) return chatMedia(req, env, user, url);
   if (req.method === 'PUT' && p === '/catalog') return catalogPut(req, env, user, url);
   if (req.method === 'POST' && p === '/sos') return sosCreate(req, env, user, url);
   if (p === '/sos/key') {

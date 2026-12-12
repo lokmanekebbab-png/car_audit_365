@@ -154,6 +154,82 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
+    // ------------------------------------------------ Marketplace
+    // Annonces : déposées « awaitingVerification » par le vendeur ; seul un
+    // administrateur publie (status 'published'), ajoute l'inspection et le
+    // contrôle des documents. Le VIN complet reste privé (sous-document).
+    match /market_listings/{id} {
+      allow read: if resource.data.status == 'published'
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'awaitingVerification'
+        && !request.resource.data.keys().hasAny(['inspection', 'sponsored', 'sellerVerified'])
+        && request.resource.data.documentsChecked == false
+        && request.resource.data.price is int && request.resource.data.price > 0
+        && request.resource.data.make is string && request.resource.data.make.size() <= 40
+        && request.resource.data.model is string && request.resource.data.model.size() <= 60;
+      // Le vendeur peut seulement marquer son annonce « vendue ».
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status == 'sold');
+      allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+
+      match /private/{doc} {
+        allow read: if isAdmin() || (signedIn()
+          && get(/databases/$(database)/documents/market_listings/$(id)).data.ownerUid == request.auth.uid);
+        allow create: if signedIn()
+          && getAfter(/databases/$(database)/documents/market_listings/$(id)).data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Clés publiques de chiffrement (messagerie de bout en bout).
+    match /market_keys/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['pub', 'updatedAt'])
+        && request.resource.data.pub is string && request.resource.data.pub.size() <= 64;
+    }
+
+    // Conversations acheteur ↔ vendeur. Contenu chiffré sur les téléphones :
+    // Firestore ne stocke que des données illisibles.
+    function participant(t) {
+      return signedIn() && request.auth.uid in get(/databases/$(database)/documents/market_threads/$(t)).data.participants;
+    }
+    match /market_threads/{tid} {
+      allow read: if signedIn() && (resource == null || request.auth.uid in resource.data.participants);
+      allow create: if signedIn()
+        && request.resource.data.buyerUid == request.auth.uid
+        && tid == request.resource.data.listingId + '_' + request.auth.uid
+        && request.resource.data.participants == [request.auth.uid, request.resource.data.sellerUid]
+        && request.resource.data.sellerUid != request.auth.uid
+        && get(/databases/$(database)/documents/market_listings/$(request.resource.data.listingId)).data.ownerUid
+             == request.resource.data.sellerUid
+        && get(/databases/$(database)/documents/market_listings/$(request.resource.data.listingId)).data.status
+             == 'published';
+      allow update: if signedIn() && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastFrom', 'lastType', 'lastC', 'lastSp', 'lastRp', 'lastAt', 'readAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastC'])
+            || request.resource.data.lastFrom == request.auth.uid);
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow read: if participant(tid);
+        allow create: if participant(tid)
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.keys().hasOnly(['from', 'type', 'c', 'sp', 'rp', 'at'])
+          && request.resource.data.type in ['text', 'voice', 'photo', 'video', 'location']
+          && request.resource.data.c is string && request.resource.data.c.size() < 20000
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
