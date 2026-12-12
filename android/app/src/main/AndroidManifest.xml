@@ -21,9 +21,14 @@
     <uses-feature android:name="android.hardware.camera.front" android:required="false"/>
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Pas de sauvegarde automatique Android : un ancien contact d'urgence ou
+         d'anciens réglages ne reviennent pas après réinstallation. La sauvegarde
+         passe uniquement par le compte (Firestore), qui suit les suppressions. -->
     <application
         android:label="CarAudit365"
         android:name="${applicationName}"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
