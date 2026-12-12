@@ -1036,4 +1036,9 @@ const Map<String, Tr> kTranslations = {
       "记得在到期前续保。"),
   "Pense à acheter la vignette automobile.": Tr("لا تنس شراء قسيمة السيارات.",
       "Remember to buy the road tax sticker.", "记得购买车辆年税标。"),
+  "Voitures particulières": Tr("سيارات سياحية", "Passenger cars", "乘用车"),
+  "Motos et scooters":
+      Tr("دراجات نارية وسكوترات", "Motorcycles & scooters", "摩托车和踏板车"),
+  "Utilitaires, camions et bus":
+      Tr("مركبات نفعية وشاحنات وحافلات", "Vans, trucks & buses", "商用车、卡车和客车"),
 };
