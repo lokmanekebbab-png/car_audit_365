@@ -1265,8 +1265,8 @@ void main() {
           user: luka));
   testWidgets(
       '57b plaque trouvable',
-      (t) => shot(t, '57b_fiche_plaque_trouvable',
-          const VehicleFormScreen(vin: _va),
+      (t) => shot(
+          t, '57b_fiche_plaque_trouvable', const VehicleFormScreen(vin: _va),
           user: luka, scroll: 480, tap: 'veh-plate-search'));
   testWidgets(
       '58 ajout pieces',
@@ -1876,4 +1876,16 @@ void main() {
       'plaque 06 Tunisie arabe',
       (t) => plate(t, 'plaque_06_tunisie_arabe', 'TN', {0: '818', 2: '223'},
           lang: AppLang.ar));
+  // Grande police du téléphone (comme chez Luka) : rien ne doit se couper.
+  testWidgets('grande police 1 amis', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await shot(t, 'grande_police_1_amis', const InviteScreen(), user: luka);
+  });
+  testWidgets('grande police 2 compte', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await shot(t, 'grande_police_2_compte', const AccountScreen(),
+        user: luka, scroll: 900);
+  });
 }

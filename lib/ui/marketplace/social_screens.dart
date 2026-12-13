@@ -504,11 +504,18 @@ class _InviteState extends ConsumerState<InviteScreen> {
           ),
           const SizedBox(width: 10),
           SizedBox(
-            width: 120,
-            child: FilledButton(
+            width: 132,
+            child: FilledButton.icon(
               key: const Key('friend-add'),
               onPressed: _busy ? null : _add,
-              child: Text(context.tr('Rechercher')),
+              style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12)),
+              icon: const Icon(Icons.search, size: 20),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(context.tr('Rechercher'),
+                    maxLines: 1, softWrap: false),
+              ),
             ),
           ),
         ]),

@@ -115,16 +115,6 @@ class AccountScreen extends ConsumerWidget {
             ),
           ]),
           group(label: 'Apparence', children: [
-            SwitchListTile(
-              key: const Key('search-sound-switch'),
-              secondary: const Icon(Icons.radar),
-              title: Text(context.tr('Son radar pendant la recherche'),
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(context.tr(
-                  "Joue l'effet sonore radar quand tu lances la recherche d'une voiture.")),
-              value: account.searchSound,
-              onChanged: notifier.setSearchSound,
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: SegmentedButton<ThemeMode>(
@@ -133,15 +123,15 @@ class AccountScreen extends ConsumerWidget {
                   ButtonSegment(
                       value: ThemeMode.system,
                       icon: const Icon(Icons.brightness_auto),
-                      label: Text(context.tr('Système'))),
+                      label: _OneLine(context.tr('Système'))),
                   ButtonSegment(
                       value: ThemeMode.light,
                       icon: const Icon(Icons.light_mode),
-                      label: Text(context.tr('Clair'))),
+                      label: _OneLine(context.tr('Clair'))),
                   ButtonSegment(
                       value: ThemeMode.dark,
                       icon: const Icon(Icons.dark_mode),
-                      label: Text(context.tr('Sombre'))),
+                      label: _OneLine(context.tr('Sombre'))),
                 ],
                 selected: {account.themeMode},
                 onSelectionChanged: (s) => notifier.setThemeMode(s.first),
@@ -563,4 +553,14 @@ class _ProfileCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Libellé sur une seule ligne, réduit si la police du téléphone est grande.
+class _OneLine extends StatelessWidget {
+  final String text;
+  const _OneLine(this.text);
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+      fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, softWrap: false));
 }
