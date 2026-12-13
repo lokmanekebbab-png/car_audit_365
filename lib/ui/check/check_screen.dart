@@ -1,5 +1,7 @@
 import 'package:caraudit/api/vehicle/api_exception.dart';
+import 'package:caraudit/api/credits/credits_api.dart';
 import 'package:caraudit/api/vehicle/regcheck_service.dart';
+import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/ui/check/vin_scanner.dart';
@@ -29,17 +31,20 @@ class CheckScreen extends ConsumerStatefulWidget {
 
 class _CheckScreenState extends ConsumerState<CheckScreen> {
   final _vin = TextEditingController();
+  final _extra = TextEditingController(); // État (USA, Australie) / province
   bool _usePlate = false;
   String? _error;
   bool _busy = false;
 
   /// null = Algérie (aucune base publique pour les plaques algériennes).
   PlateCountry? _country;
-  final _regcheck = RegCheckService();
+  late final _regcheck = RegCheckService(
+      server: kCarauditApiUrl, token: ref.read(authServiceProvider).idToken);
 
   @override
   void dispose() {
     _vin.dispose();
+    _extra.dispose();
     super.dispose();
   }
 
@@ -80,6 +85,13 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
       setState(() => _error = context.tr("Saisis l'immatriculation complète."));
       return;
     }
+    if (country.extra != null &&
+        RegCheckService.cleanExtra(_extra.text).length < 2) {
+      setState(() => _error = context.tr(country.extra == 'state'
+          ? "Indique l'État (ex. CA, TX, NSW)."
+          : 'Indique la province (ex. ON, QC).'));
+      return;
+    }
     if (!_regcheck.isConfigured) {
       setState(() => _error = context.tr(
           'Recherche par immatriculation indisponible : identifiants RegCheck non configurés.'));
@@ -91,7 +103,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     });
     SearchSound.play();
     try {
-      final r = await _regcheck.lookup(_vin.text, country);
+      final r = await _regcheck.lookup(_vin.text, country, extra: _extra.text);
       if (!mounted) return;
       if (r.vin != null) {
         _openVin(r.vin!);
@@ -111,15 +123,44 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
       }
     } on ApiException catch (e) {
       if (mounted) {
-        setState(() => _error = e.type == ApiErrorType.notFound
-            ? context.tr('Immatriculation introuvable.')
-            : context.tr(
-                'Recherche impossible pour le moment. Réessaie plus tard.'));
+        setState(() => _error = switch (e.type) {
+              ApiErrorType.notFound =>
+                context.tr('Immatriculation introuvable.'),
+              ApiErrorType.rateLimited => context.tr(
+                  'Limite de 20 recherches par plaque atteinte aujourd\'hui. Réessaie demain ou utilise le VIN.'),
+              ApiErrorType.unauthorized => e.message == 'login_required'
+                  ? context.tr(
+                      'Connecte-toi à ton compte pour chercher par immatriculation.')
+                  : context.tr(
+                      'Recherche par immatriculation indisponible : identifiants RegCheck non configurés.'),
+              _ => context.tr(
+                  'Recherche impossible pour le moment. Réessaie plus tard.'),
+            });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  void _plateHelp() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(c.tr("Comment saisir l'immatriculation ?"),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              Text(c.tr(
+                  "Choisis le pays où la voiture est immatriculée, puis tape la plaque telle qu'elle est écrite (ex. France HG-647-QY, Royaume-Uni HN16 OPY). Les espaces et tirets sont ignorés. Pour les États-Unis et l'Australie, indique aussi l'État, pour le Canada la province. Si le pays fournit le VIN, le rapport s'ouvre directement.")),
+            ],
+          ),
+        ),
+      );
 
   void _vinHelp() => showModalBottomSheet<void>(
         context: context,
@@ -227,9 +268,26 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                     onChanged: (c) => setState(() {
                       _country = c;
                       _error = null;
+                      _extra.clear();
                     }),
                   ),
                   const SizedBox(height: 14),
+                  if (_country?.extra != null) ...[
+                    TextField(
+                      key: const Key('plate-extra'),
+                      controller: _extra,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp('[A-Za-z]')),
+                        LengthLimitingTextInputFormatter(3),
+                      ],
+                      decoration: InputDecoration(
+                          labelText: context.tr(_country!.extra == 'state'
+                              ? 'État (ex. CA, TX, NSW)'
+                              : 'Province (ex. ON, QC)')),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                 ],
                 if (_usePlate && _country == null)
                   Callout(
@@ -237,7 +295,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                     title: context.tr(
                         "Pas de base publique pour les plaques algériennes"),
                     body: context.tr(
-                        'Scanne ou saisis le numéro VIN (carte grise, case E) pour obtenir le rapport. La recherche par plaque fonctionne pour les véhicules immatriculés en France, Espagne, Italie, Portugal, Allemagne, Tunisie, Royaume-Uni et Irlande.'),
+                        'Scanne ou saisis le numéro VIN (carte grise, case E) pour obtenir le rapport. La recherche par plaque fonctionne pour les véhicules immatriculés en Europe, aux États-Unis, au Canada, en Asie et en Océanie : choisis le pays dans la liste.'),
                   )
                 else
                   TextField(
@@ -260,7 +318,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                       errorText: _error,
                       errorMaxLines: 3,
                       suffixIcon: IconButton(
-                          onPressed: _vinHelp,
+                          onPressed: _usePlate ? _plateHelp : _vinHelp,
                           icon: Icon(Icons.help, color: context.muted)),
                     ),
                   ),

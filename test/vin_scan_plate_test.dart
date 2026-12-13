@@ -9,7 +9,8 @@ import 'package:http/testing.dart';
 
 void main() {
   test('OCR : VIN de carte grise retrouvé malgré O/I', () {
-    const text = 'CERTIFICAT D IMMATRICULATION\nE VF1JZ89OH55864144\nD.1 RENAULT';
+    const text =
+        'CERTIFICAT D IMMATRICULATION\nE VF1JZ89OH55864144\nD.1 RENAULT';
     expect(findVinCandidates(text).first, 'VF1JZ890H55864144');
   });
 
@@ -57,7 +58,8 @@ void main() {
             200);
       }),
     );
-    final r = await svc.lookup('818 TU 223', kPlateCountries.firstWhere((c) => c.code == 'TN'));
+    final r = await svc.lookup(
+        '818 TU 223', kPlateCountries.firstWhere((c) => c.code == 'TN'));
     expect(sent.url.toString(),
         'https://www.regcheck.org.uk/api/json.aspx/CheckTunisia/818TU223');
     expect(sent.headers['Authorization'],
@@ -74,9 +76,46 @@ void main() {
 
   test('RegCheck REST : erreur 500 = introuvable', () async {
     final svc = RegCheckService(
-        user: 'a', key: 'b',
-        client: MockClient((_) async => http.Response('No vehicle found', 500)));
-    expect(() => svc.lookup('XX', kPlateCountries.first),
-        throwsA(isA<ApiException>().having((e) => e.type, 'type', ApiErrorType.notFound)));
+        user: 'a',
+        key: 'b',
+        client:
+            MockClient((_) async => http.Response('No vehicle found', 500)));
+    expect(
+        () => svc.lookup('XX', kPlateCountries.first),
+        throwsA(isA<ApiException>()
+            .having((e) => e.type, 'type', ApiErrorType.notFound)));
+  });
+
+  test('RegCheck via le serveur CarAudit365 : jeton, État US, limite',
+      () async {
+    late http.Request sent;
+    var status = 200;
+    final svc = RegCheckService(
+      user: '',
+      key: '',
+      server: 'https://api.test/',
+      token: () async => 'tok',
+      client: MockClient((r) async {
+        sent = r;
+        return http.Response('{"Description":"FORD F-150"}', status);
+      }),
+    );
+    expect(svc.isConfigured, isTrue);
+    final us = kPlateCountries.firstWhere((c) => c.code == 'US');
+    final r = await svc.lookup('JXV 7422', us, extra: 'pa');
+    expect(sent.url.toString(), 'https://api.test/plate/CheckUSA/JXV7422/PA');
+    expect(sent.headers['authorization'], 'Bearer tok');
+    expect(r.description, 'FORD F-150');
+    status = 429;
+    await expectLater(
+        svc.lookup('JXV 7422', us, extra: 'PA'),
+        throwsA(isA<ApiException>()
+            .having((e) => e.type, 'type', ApiErrorType.rateLimited)));
+    final noLogin = RegCheckService(
+        user: '', key: '', server: 'https://api.test', token: () async => null);
+    await expectLater(
+        noLogin.lookup('HG647QY', kPlateCountries.first),
+        throwsA(isA<ApiException>()
+            .having((e) => e.message, 'msg', 'login_required')));
   });
 }

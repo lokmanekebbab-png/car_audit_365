@@ -501,7 +501,7 @@ function validDocId(id) {
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.7';
+const WORKER_VERSION = '2026-12-13.8';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -828,6 +828,37 @@ async function creditOrder(env, checkout) {
       ],
       result: { credited: true, seller: o.sellerUid, title: o.partTitle, order: id },
     };
+  });
+}
+
+// ------------------------------------------------------------ plaques
+// Recherche par immatriculation étrangère (RegCheck). Les identifiants restent
+// sur le serveur (secrets REGCHECK_USERNAME + REGCHECK_API_KEY) ; chaque
+// recherche coûte un crédit RegCheck, d'où la limite par utilisateur.
+const PLATE_PER_DAY = 20;
+
+async function plateLookup(env, user, path) {
+  const parts = path.split('/').slice(2).map((x) => decodeURIComponent(x));
+  const [method, ...segs] = parts;
+  if (!/^Check[A-Za-z]{0,24}$/.test(method || '') || segs.length < 1 || segs.length > 3
+    || !segs.every((x) => /^[A-Za-z0-9]{1,15}$/.test(x))) throw new HttpError(400, 'bad_plate');
+  if (!env.REGCHECK_USERNAME || !env.REGCHECK_API_KEY) throw new HttpError(503, 'plate_not_configured');
+  if (env.MEDIA) {
+    const day = new Date().toISOString().slice(0, 10);
+    const prefix = `plateu/${user.uid}/${day}/`;
+    const list = await env.MEDIA.list({ prefix, limit: PLATE_PER_DAY + 1 });
+    if (list.objects.length >= PLATE_PER_DAY) throw new HttpError(429, 'too_many');
+    await env.MEDIA.put(`${prefix}${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, new Uint8Array([1]));
+  }
+  const auth = btoa(`${env.REGCHECK_USERNAME}:${env.REGCHECK_API_KEY}`);
+  const r = await fetch(`https://www.regcheck.org.uk/api/json.aspx/${[method, ...segs].map(encodeURIComponent).join('/')}`, {
+    headers: { authorization: `Basic ${auth}`, accept: 'application/json' },
+  });
+  const body = await r.text();
+  if (r.status === 401) throw new HttpError(503, 'plate_rejected');
+  return new Response(body, {
+    status: r.status === 200 ? 200 : (r.status >= 500 ? 404 : r.status),
+    headers: { 'content-type': 'text/plain; charset=utf-8' },
   });
 }
 
@@ -1445,6 +1476,7 @@ async function route(req, env) {
     return json({ credits: await credits(env, user.uid), unlocked: vins });
   }
 
+  if (req.method === 'GET' && p.startsWith('/plate/')) return plateLookup(env, user, p);
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
   if (p === '/chat' || p.startsWith('/chat/')) return chatMedia(req, env, user, url);
   if (p === '/pro/doc' || p.startsWith('/pro/doc/')) return proDoc(req, env, user, url);
