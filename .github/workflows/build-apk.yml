@@ -50,7 +50,8 @@ jobs:
       # et REGCHECK_API_KEY (authentification Basic de l'API REST).
       - name: Build APK
         run: >
-          flutter build apk --release
+          flutter build apk --release --split-per-abi
+          --target-platform android-arm,android-arm64
           --dart-define=API_NINJAS_KEY=${{ secrets.API_NINJAS_KEY }}
           --dart-define=CARAPI_DEV_KEY=${{ secrets.CARAPI_DEV_KEY }}
           --dart-define=AUTO_DEV_KEY=${{ secrets.AUTO_DEV_KEY }}
@@ -61,8 +62,18 @@ jobs:
           --dart-define=REGCHECK_USERNAME=${{ secrets.REGCHECK_USERNAME }}
           --dart-define=REGCHECK_API_KEY=${{ secrets.REGCHECK_API_KEY }}
 
+      # Un APK par type de processeur : beaucoup plus léger qu'un APK universel.
+      # arm64-v8a = presque tous les téléphones depuis 2017.
+      # armeabi-v7a = anciens téléphones 32 bits.
       - uses: actions/upload-artifact@v4
         with:
           name: CarAudit365-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          compression-level: 9
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarAudit365-apk-ancien-telephone-32bits
+          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          compression-level: 9
           retention-days: 30

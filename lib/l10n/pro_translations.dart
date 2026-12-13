@@ -979,4 +979,10 @@ const Map<String, Tr> kProTranslations = {
       'مرئية لجميع المستخدمين لمدة 24 ساعة',
       'Visible to all users for 24 hours',
       '所有用户 24 小时内可见'),
+  'Appels entrants': Tr('المكالمات الواردة', 'Incoming calls', '来电'),
+  'Pour que l\'écran s\'allume quand quelqu\'un t\'appelle, autorise CarAudit365 à afficher les appels en plein écran.': Tr(
+      'لكي تضيء الشاشة عندما يتصل بك أحد، اسمح لـ CarAudit365 بعرض المكالمات بملء الشاشة.',
+      'To wake the screen when someone calls you, allow CarAudit365 to show calls in full screen.',
+      '为了在有人来电时点亮屏幕，请允许 CarAudit365 全屏显示来电。'),
+  'Autoriser': Tr('السماح', 'Allow', '允许'),
 };

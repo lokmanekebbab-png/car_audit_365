@@ -4,11 +4,9 @@ import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/helpers/navigator.dart';
 import 'package:caraudit/l10n/l10n.dart';
-import 'package:caraudit/report/account_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'login_screen.dart';
 import 'main/main_screen.dart';
@@ -55,7 +53,6 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
-  static const _channel = MethodChannel('caraudit/safety');
   static const _bg = Color(0xFF0A0A0A);
   late final AnimationController _c =
       AnimationController(vsync: this, duration: SplashScreen.total);
@@ -69,22 +66,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       _c.value = freeze / _secs;
       return;
     }
-    _playJingle();
     _c.forward().whenComplete(_leave);
   }
 
   double get _secs => SplashScreen.total.inMilliseconds / 1000;
-
-  Future<void> _playJingle() async {
-    try {
-      final p = await SharedPreferences.getInstance();
-      if (p.getBool(AccountNotifier.kStartupSoundPref) ?? true) {
-        await _channel.invokeMethod('jingle');
-      }
-    } catch (_) {
-      // Pas de son (tests, autre plateforme) : l'animation continue.
-    }
-  }
 
   /// Connecté avec Google ou « sans compte » → accueil ; sinon connexion.
   Future<void> _leave() async {

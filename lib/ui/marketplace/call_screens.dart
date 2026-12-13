@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum CallPhase { preparing, outgoing, incoming, connecting, connected, ended }
 
@@ -350,6 +351,7 @@ class RtcCallController extends CallController {
     _endReason = reason;
     _timeout?.cancel();
     _ring(false);
+    _native.invokeMethod('callEnded').catchError((_) {});
     for (final s in _subs) {
       s.cancel();
     }
@@ -457,6 +459,43 @@ class CallListener extends ConsumerStatefulWidget {
 
 class _CallListenerState extends ConsumerState<CallListener> {
   final Set<String> _seen = {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askFullScreen());
+  }
+
+  /// Android 14+ : sans l'autorisation « notifications plein écran », un
+  /// appel entrant n'allume pas l'écran. On la demande une seule fois.
+  Future<void> _askFullScreen() async {
+    try {
+      if (ref.read(currentMarketUserProvider) == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('fsi_asked') ?? false) return;
+      final ok = await _native.invokeMethod<bool>('fullScreenAllowed') ?? true;
+      if (ok || !mounted) return;
+      await prefs.setBool('fsi_asked', true);
+      if (!mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(c.tr('Appels entrants')),
+          content: Text(c.tr(
+              "Pour que l'écran s'allume quand quelqu'un t'appelle, autorise CarAudit365 à afficher les appels en plein écran.")),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(c.tr('Plus tard'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(c.tr('Autoriser'))),
+          ],
+        ),
+      );
+      if (go == true) await _native.invokeMethod('openFullScreenSettings');
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {

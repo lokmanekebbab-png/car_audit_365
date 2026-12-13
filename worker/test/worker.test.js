@@ -635,8 +635,11 @@ test('notifications push : seulement pour un événement réel', async () => {
   await call('/push', { body: { kind: 'call', ref: 'c1' }, token: tb });
   const last = w.pushes.at(-1);
   assert.equal(last.token, 'tokA');
-  assert.equal(last.notification.title, 'Appel vidéo de Luka');
-  assert.equal(last.android.notification.channel_id, 'caraudit_calls');
+  // Appel : message data seul, affiché en plein écran par le téléphone.
+  assert.equal(last.notification, undefined);
+  assert.equal(last.data.title, 'Appel vidéo de Luka');
+  assert.equal(last.data.kind, 'call_video');
+  assert.equal(last.android.ttl, '45s');
   assert.equal(last.data.kind, 'call_video');
   // Demande d'ami puis acceptation.
   w.docs.set('friends/a_b', { from: 'a', to: 'b', fromName: 'Amine', toName: 'Luka', status: 'pending' });

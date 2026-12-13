@@ -501,7 +501,7 @@ function validDocId(id) {
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.6';
+const WORKER_VERSION = '2026-12-13.7';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -846,17 +846,25 @@ async function sendPush(env, uid, kind, name, data = {}) {
       const r = await fetch(`https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`, {
         method: 'POST',
         headers: { authorization: `Bearer ${await gToken(env)}`, 'content-type': 'application/json' },
+        // Appel : message « data » uniquement, pour que le téléphone affiche
+        // lui-même l'appel en plein écran (écran allumé, même verrouillé).
         body: JSON.stringify({
-          message: {
-            token,
-            notification: text,
-            data: Object.fromEntries(Object.entries({ kind, ...data }).map(([k, v]) => [k, String(v)])),
-            android: {
-              priority: 'HIGH',
-              ttl: call ? '45s' : '86400s',
-              notification: { channel_id: call ? 'caraudit_calls' : 'caraudit_default', tag: `${kind}:${data.ref || ''}` },
-            },
-          },
+          message: call
+            ? {
+                token,
+                data: Object.fromEntries(Object.entries({ kind, ...data, title: text.title, body: text.body }).map(([k, v]) => [k, String(v)])),
+                android: { priority: 'HIGH', ttl: '45s' },
+              }
+            : {
+                token,
+                notification: text,
+                data: Object.fromEntries(Object.entries({ kind, ...data }).map(([k, v]) => [k, String(v)])),
+                android: {
+                  priority: 'HIGH',
+                  ttl: '86400s',
+                  notification: { channel_id: 'caraudit_default', tag: `${kind}:${data.ref || ''}` },
+                },
+              },
         }),
       });
       if (r.ok) sent++;
