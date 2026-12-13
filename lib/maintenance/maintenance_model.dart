@@ -430,6 +430,10 @@ class VehicleCard {
   final int? year;
   final DateTime? firstRegistration;
   final String? plate; // privé : jamais dans la base partagée
+
+  /// Le propriétaire accepte que sa voiture soit trouvée par sa plaque
+  /// (base CarAudit365 plaque → VIN, sans nom ni plaque en clair).
+  final bool plateSearchable;
   final String? fuel;
   final String? displacement;
   final String? engine; // ex. « 1.5 dCi 90 ch »
@@ -455,6 +459,7 @@ class VehicleCard {
     this.year,
     this.firstRegistration,
     this.plate,
+    this.plateSearchable = false,
     this.fuel,
     this.displacement,
     this.engine,
@@ -486,6 +491,7 @@ class VehicleCard {
         'year': year,
         'firstRegistration': firstRegistration,
         'plate': plate,
+        'plateSearchable': plateSearchable,
         'fuel': fuel,
         'displacement': displacement,
         'engine': engine,
@@ -510,6 +516,7 @@ class VehicleCard {
         year: _int(m['year']),
         firstRegistration: _date(m['firstRegistration']),
         plate: _str(m['plate'], 20),
+        plateSearchable: m['plateSearchable'] == true,
         fuel: _str(m['fuel'], 20),
         displacement: _str(m['displacement'], 10),
         engine: _str(m['engine'], 60),

@@ -63,6 +63,21 @@ service cloud.firestore {
         && request.resource.data.get('photos', []).size() <= 6
         && garageSlot(uid, vin);
     }
+    // Base plaque algérienne → VIN (empreinte de la plaque, sans nom),
+    // seulement pour une voiture de son propre Carnet marquée « trouvable ».
+    match /dz_plates/{h} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['vin', 'uid', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.vin is string
+        && request.resource.data.vin.matches('^[A-HJ-NPR-Z0-9]{17}$')
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/garage/$(request.resource.data.vin))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)/garage/$(request.resource.data.vin)).data.get('plateSearchable', false) == true;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
     match /users/{uid}/meta/garage {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid

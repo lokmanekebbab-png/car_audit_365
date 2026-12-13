@@ -1264,6 +1264,11 @@ void main() {
       (t) => shot(t, '57_fiche_vehicule', const VehicleFormScreen(vin: _va),
           user: luka));
   testWidgets(
+      '57b plaque trouvable',
+      (t) => shot(t, '57b_fiche_plaque_trouvable',
+          const VehicleFormScreen(vin: _va),
+          user: luka, scroll: 480, tap: 'veh-plate-search'));
+  testWidgets(
       '58 ajout pieces',
       (t) => shot(t, '58_carnet_ajout_pieces_photos',
           const AddMaintenanceScreen(vin: _va),

@@ -1042,4 +1042,24 @@ const Map<String, Tr> kProTranslations = {
       'لا توجد قاعدة عامة تربط اللوحة الجزائرية برقم VIN. امسح رقم VIN من البطاقة الرمادية (الخانة E) أو من الزجاج الأمامي للحصول على التقرير الكامل.',
       'No public database links an Algerian plate to its VIN. Scan the VIN on the registration card (box E) or the windscreen to get the full report.',
       '没有公开数据库能将阿尔及利亚车牌与 VIN 关联。请扫描行驶证（E 栏）或挡风玻璃上的 VIN 以获取完整报告。'),
+  'Rendre ma voiture trouvable par sa plaque': Tr(
+      'اجعل سيارتي قابلة للبحث برقم لوحتها',
+      'Make my car findable by its plate',
+      '允许通过车牌找到我的车'),
+  'Un acheteur qui tape ta plaque retrouve le VIN et l\'historique de la voiture. Ni ton nom ni ta plaque ne sont affichés. Tu peux décocher à tout moment.': Tr(
+      'المشتري الذي يكتب رقم لوحتك يجد رقم VIN وتاريخ السيارة. لا يظهر اسمك ولا لوحتك. يمكنك إلغاء ذلك في أي وقت.',
+      'A buyer who types your plate finds the car\'s VIN and history. Neither your name nor your plate is shown. You can untick it at any time.',
+      '买家输入你的车牌即可找到车辆的 VIN 和历史记录。不会显示你的姓名和车牌。你可以随时取消勾选。'),
+  'Jamais affichée : sert seulement à retrouver le VIN.': Tr(
+      'لا تُعرض أبدًا: تُستخدم فقط لإيجاد رقم VIN.',
+      'Never shown: only used to find the VIN.',
+      '从不显示：仅用于查找 VIN。'),
+  'Plaque pas encore dans la base CarAudit365': Tr(
+      'اللوحة ليست بعد في قاعدة CarAudit365',
+      'Plate not yet in the CarAudit365 database',
+      '该车牌尚未收录于 CarAudit365 数据库'),
+  'Le propriétaire de cette voiture ne l\'a pas encore rendue trouvable par sa plaque. Scanne le VIN de la carte grise (case E) ou du pare-brise pour obtenir le rapport complet.': Tr(
+      'لم يجعل مالك هذه السيارة سيارته قابلة للبحث برقم لوحتها بعد. امسح رقم VIN من البطاقة الرمادية (الخانة E) أو من الزجاج الأمامي للحصول على التقرير الكامل.',
+      'The owner of this car hasn\'t made it findable by its plate yet. Scan the VIN on the registration card (box E) or the windscreen to get the full report.',
+      '该车车主尚未开启车牌查询。请扫描行驶证（E 栏）或挡风玻璃上的 VIN 以获取完整报告。'),
 };

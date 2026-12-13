@@ -15,6 +15,7 @@ import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/foreign_plate_field.dart';
 import 'package:caraudit/ui/widgets/dz_plate_field.dart';
+import 'package:caraudit/maintenance/plate_index.dart';
 import 'package:caraudit/ui/widgets/radar_scope.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
@@ -168,13 +169,30 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
           context.tr('Plaque incomplète : 3 à 6 chiffres, puis 3, puis 2.'));
       return;
     }
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _busy = true;
+    });
+    SearchSound.play();
+    String? vin;
+    try {
+      vin = await ref.read(plateIndexProvider).find(_vin.text);
+    } catch (_) {
+      vin = null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    if (vin != null) {
+      _openVin(vin);
+      return;
+    }
     final scan = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(c.tr("Pas de base publique pour les plaques algériennes")),
+        title: Text(c.tr('Plaque pas encore dans la base CarAudit365')),
         content: Text(c.tr(
-            "Aucune base publique ne relie une plaque algérienne à son VIN. Scanne le VIN de la carte grise (case E) ou du pare-brise pour obtenir le rapport complet.")),
+            "Le propriétaire de cette voiture ne l'a pas encore rendue trouvable par sa plaque. Scanne le VIN de la carte grise (case E) ou du pare-brise pour obtenir le rapport complet.")),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c, false),
