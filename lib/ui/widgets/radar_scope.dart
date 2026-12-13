@@ -2,32 +2,19 @@ import 'dart:math' as math;
 
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
-import 'package:caraudit/report/account_store.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Effet sonore radar joué quand l'utilisateur lance une recherche.
-/// Même son que l'écran de démarrage ; désactivable dans Compte.
+/// Supprimé le 2026-12-13 : la recherche est silencieuse.
 class SearchSound {
   SearchSound._();
-  static const _channel = MethodChannel('caraudit/safety');
 
   /// Désactivé dans les tests (captures d'écran).
   static bool enabled = true;
 
-  static Future<void> play() async {
-    if (!enabled) return;
-    try {
-      final p = await SharedPreferences.getInstance();
-      if (p.getBool(AccountNotifier.kSearchSoundPref) ?? true) {
-        await _channel.invokeMethod('jingle');
-      }
-    } catch (_) {
-      // Pas de son (autre plateforme) : la recherche continue.
-    }
-  }
+  /// Son supprimé à la demande de Luka (2026-12-13) : ne joue plus rien.
+  static Future<void> play() async {}
 }
 
 /// Cadran radar : cercles, croix, faisceau et échos, logo au centre.

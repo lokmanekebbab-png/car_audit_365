@@ -5,7 +5,6 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/helpers/navigator.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'login_screen.dart';

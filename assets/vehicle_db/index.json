@@ -1,0 +1,378 @@
+{
+ "version": 1,
+ "vehicles": [
+  {
+   "vin": "KNMC4C2HM8P680495",
+   "plates": [
+    "7d3106c7ca572d2d79921058a8068954fffa0bc5d460270b6c3d2be6f69fde38"
+   ],
+   "decode": {
+    "make": "Nissan",
+    "model": "Sunny (Almera B10)",
+    "modelYear": 2007,
+    "manufacturer": "Renault Samsung Motors (Nissan Almera Classic)",
+    "bodyClass": "Berline",
+    "vehicleType": "Voiture particulière",
+    "fuelType": "Essence sans plomb",
+    "displacementL": 1.6,
+    "cylinders": 4,
+    "horsepower": 110,
+    "engineModel": "QG16DE",
+    "transmission": "Manuelle 5 vitesses",
+    "driveType": "Traction (roues avant)",
+    "doors": 4,
+    "plantCountry": "Corée du Sud"
+   },
+   "photos": [
+    "assets/vehicle_db/photos/acc_2022_01_4.jpg",
+    "assets/vehicle_db/photos/acc_2022_01_1.jpg",
+    "assets/vehicle_db/photos/dash_1.jpg",
+    "assets/vehicle_db/photos/dash_2.jpg",
+    "assets/vehicle_db/photos/dash_3.jpg",
+    "assets/vehicle_db/photos/dash_4.jpg",
+    "assets/vehicle_db/photos/dash_5.jpg",
+    "assets/vehicle_db/photos/dash_6.jpg",
+    "assets/vehicle_db/photos/engine_1.jpg",
+    "assets/vehicle_db/photos/engine_2.jpg",
+    "assets/vehicle_db/photos/engine_3.jpg",
+    "assets/vehicle_db/photos/engine_4.jpg",
+    "assets/vehicle_db/photos/engine_5.jpg"
+   ],
+   "mileage": [
+    {
+     "date": "2020-07-01",
+     "mileage": 249407,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2021-01-05",
+     "mileage": 256943,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2021-07-10",
+     "mileage": 265108,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2021-11-08",
+     "mileage": 272589,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2021-11-24",
+     "mileage": 273233,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2022-03-23",
+     "mileage": 279046,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2022-09-14",
+     "mileage": 287257,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2022-12-06",
+     "mileage": 292257,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2023-01-19",
+     "mileage": 294191,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2023-02-09",
+     "mileage": 294984,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2023-03-20",
+     "mileage": 296561,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2023-04-23",
+     "mileage": 298311,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2023-07-17",
+     "mileage": 302613,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2023-07-24",
+     "mileage": 303197,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2023-12-24",
+     "mileage": 310890,
+     "source": "Photo du compteur"
+    },
+    {
+     "date": "2024-05-25",
+     "mileage": 319044,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2024-11-01",
+     "mileage": 326971,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2025-03-08",
+     "mileage": 333800,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2025-07-04",
+     "mileage": 342681,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2025-10-13",
+     "mileage": 349900,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2026-02-07",
+     "mileage": 359296,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2026-06-30",
+     "mileage": 367861,
+     "source": "Carnet d'entretien"
+    },
+    {
+     "date": "2026-12-06",
+     "mileage": 376370,
+     "source": "Carnet d'entretien"
+    }
+   ],
+   "accidents": [
+    {
+     "date": "2016-08-08",
+     "description": "Sinistre déclaré à l'assurance. Dossier clôturé, sans remboursement.",
+     "severity": "Dossier clôturé",
+     "location": "Algérie",
+     "source": "Assurance SAA · dossier 2016/110618",
+     "photos": []
+    },
+    {
+     "date": "2018-05-10",
+     "description": "Sinistre déclaré à l'assurance. Dossier clôturé, remboursement effectué.",
+     "severity": "Dossier clôturé",
+     "location": "Algérie",
+     "source": "Assurance SAA · dossier 2018/110604",
+     "photos": []
+    },
+    {
+     "date": "2019-08-15",
+     "description": "Sinistre déclaré à l'assurance. Dossier clôturé, remboursement effectué.",
+     "severity": "Dossier clôturé",
+     "location": "Algérie",
+     "source": "Assurance SAA · dossier 2019/110642",
+     "photos": []
+    },
+    {
+     "date": "2020-02-03",
+     "description": "Sinistre déclaré à l'assurance. Dossier clôturé, remboursement effectué.",
+     "severity": "Dossier clôturé",
+     "location": "Algérie",
+     "source": "Assurance SAA · dossier 2020/110070",
+     "photos": []
+    },
+    {
+     "date": "2022-01-16",
+     "description": "Choc avant gauche : pare-chocs, phare avant gauche, aile et capot touchés. Dossier en cours (GIPR / CIAR), remboursement effectué.",
+     "severity": "Avant gauche",
+     "location": "Algérie",
+     "source": "Assurance SAA · dossier 2022/110042",
+     "photos": [
+      "assets/vehicle_db/photos/acc_2022_01_1.jpg",
+      "assets/vehicle_db/photos/acc_2022_01_2.jpg",
+      "assets/vehicle_db/photos/acc_2022_01_3.jpg",
+      "assets/vehicle_db/photos/acc_2022_01_4.jpg",
+      "assets/vehicle_db/photos/acc_2022_01_5.jpg",
+      "assets/vehicle_db/photos/acc_2022_01_6.jpg",
+      "assets/vehicle_db/photos/acc_2022_01_7.jpg",
+      "assets/vehicle_db/photos/acc_2022_01_8.jpg",
+      "assets/vehicle_db/photos/acc_2022_01_9.jpg"
+     ]
+    },
+    {
+     "date": "2022-07-07",
+     "description": "Choc avant : pare-chocs, traverse et faisceau avant déformés, support de radiateur touché. Non remboursé (contrat non tous risques).",
+     "severity": "Avant",
+     "location": "Algérie",
+     "source": "Assurance SAA",
+     "photos": [
+      "assets/vehicle_db/photos/acc_2022_07_1.jpg",
+      "assets/vehicle_db/photos/acc_2022_07_2.jpg",
+      "assets/vehicle_db/photos/acc_2022_07_3.jpg",
+      "assets/vehicle_db/photos/acc_2022_07_4.jpg",
+      "assets/vehicle_db/photos/acc_2022_07_5.jpg"
+     ]
+    }
+   ],
+   "services": [
+    {
+     "date": "2026-12-06",
+     "mileage": 376370,
+     "work": "Huile moteur Total 5W40, Filtre à l'huile, Filtre à Air",
+     "nextOilKm": 386370
+    },
+    {
+     "date": "2026-06-30",
+     "mileage": 367861,
+     "work": "Huile moteur Total 5W40, Filtre à l'huile, Filtre à Air, Changement Pompe à eau Marque GBM Japan 371126 Km le 16/09/2026, Changement Pompe à essence TAYOMO à 374756 Km le 02/11/2026",
+     "nextOilKm": 377861
+    },
+    {
+     "date": "2026-02-07",
+     "mileage": 359296,
+     "work": "Huile moteur Total 5W40, Filtre à l'huile, Filtre à Air, Changement démarreur à 362362 Km le 30/03/2026",
+     "nextOilKm": 369296
+    },
+    {
+     "date": "2025-10-13",
+     "mileage": 349900,
+     "work": "Huile moteur Total 5W40, Filtre à l'huile, Filtre à Air, Changement Kit Embrayage Valéo 13/10/2025, changement joint de cache culbuteur 349921km, changement pompe d'embrayage + liquide 350097km le 01/11/2025, Changement liquide de freins 352188km à 2283 km le 24/11/2025",
+     "nextOilKm": 359900
+    },
+    {
+     "date": "2025-07-04",
+     "mileage": 342681,
+     "work": "Huile moteur Total 5W40, Filtre à l'huile, Filtre à Air, Changement Radiateur le 15/09/2025",
+     "nextOilKm": 352681
+    },
+    {
+     "date": "2025-03-08",
+     "mileage": 333800,
+     "work": "Huile moteur Total 5W40, Filtre à l'huile, Filtre à Air, Changement disque de freins et plaquettes le 08/03/2025",
+     "nextOilKm": 343800
+    },
+    {
+     "date": "2024-11-01",
+     "mileage": 326971,
+     "work": "Huile moteur Total 5W40, Filtre à l'huile, Filtre à Air, Changement Bras de force Droit, Support moteur Droit, Support centrale, Changement Thermostat, Changement Capteur Vilbrequin Le 09/11/2024 à 327329 Km",
+     "nextOilKm": 336971
+    },
+    {
+     "date": "2024-05-25",
+     "mileage": 319044,
+     "work": "Huile Moteur Total 5W40, Filtre à l'huile, Filtre à Air, Changement Courroie d'accessoire, Changement Batterie 29/09/2024, Amortisseurs Avant + Biellettes + Tasseaux 18/05/2024, Changement Reniflard + Durite reniflard 29/05/2024, Nettoyage capteur Vilbrequin + Changement capteur arbre à came 30/05/2024, Changement bras de force gauche 12/06/2024",
+     "nextOilKm": 329044
+    },
+    {
+     "date": "2023-12-24",
+     "mileage": 310890,
+     "work": "Huile moteur type 5W40, Filtre à l'huile, changement Plaquettes freins",
+     "nextOilKm": 320890
+    },
+    {
+     "date": "2023-07-24",
+     "mileage": 303197,
+     "work": "Détartrage du bloc moteur, changement glaciol",
+     "nextOilKm": null
+    },
+    {
+     "date": "2023-07-17",
+     "mileage": 302613,
+     "work": "Huile moteur Type Total 5W40, Filtre à air, Filtre à l'huile, Filtre à Carburant",
+     "nextOilKm": 312613
+    },
+    {
+     "date": "2023-02-09",
+     "mileage": 294984,
+     "work": "Huile moteur Type 5W40, Changement joint de cache culbuteur",
+     "nextOilKm": 304984
+    },
+    {
+     "date": "2023-01-19",
+     "mileage": 294191,
+     "work": "Changement des Bougies d'allumage",
+     "nextOilKm": null
+    },
+    {
+     "date": "2022-09-14",
+     "mileage": 287257,
+     "work": "Huile moteur Type Total 5W40, Filtre à l'huile, Filtre à air",
+     "nextOilKm": 297257
+    },
+    {
+     "date": "2022-03-23",
+     "mileage": 279046,
+     "work": "Huile moteur Type Total 5W40, Filtre à l'huile, Filtre à air",
+     "nextOilKm": 289046
+    },
+    {
+     "date": "2021-11-08",
+     "mileage": 272589,
+     "work": "Huile moteur Type Total 5W40, Filtre à l'huile, Tendeur de couroie d'accessoire (originale prix 16000DA)",
+     "nextOilKm": 282589
+    },
+    {
+     "date": "2021-07-10",
+     "mileage": 265000,
+     "work": "Huile moteur Type Castrol 15 W 40, Filtre à l'huile, Filtre à air, Vidange Boite de vitesse 3L",
+     "nextOilKm": 275000
+    },
+    {
+     "date": "2021-01-05",
+     "mileage": 256943,
+     "work": "huile moteur Type Castrol 15 W 40, Filtre à l'huile",
+     "nextOilKm": 266943
+    },
+    {
+     "date": "2020-07-01",
+     "mileage": 249407,
+     "work": "huile moteur Type Castrol 15 W 40, Filtre à l'huile",
+     "nextOilKm": 259407
+    }
+   ],
+   "inspections": [
+    {
+     "date": "2023-04-23",
+     "expiry": "2024-04-23",
+     "result": "Favorable",
+     "defects": "Aucun défaut constaté",
+     "mileage": 280360
+    }
+   ],
+   "facts": [
+    {
+     "label": "Couleur",
+     "value": "Noir"
+    },
+    {
+     "label": "Vitesse maximale",
+     "value": "210 km/h"
+    },
+    {
+     "label": "0 à 100 km/h",
+     "value": "12,1 s"
+    },
+    {
+     "label": "Couple",
+     "value": "150 Nm à 4 000 tr/min"
+    },
+    {
+     "label": "Assurance",
+     "value": "Défense et Recours (échéance 08/11/2024)"
+    },
+    {
+     "label": "Vignette",
+     "value": "1 500 DA"
+    }
+   ],
+   "updatedAt": "2026-12-13"
+  }
+ ]
+}

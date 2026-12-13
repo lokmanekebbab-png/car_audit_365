@@ -74,12 +74,16 @@ class AccidentRecord {
   final String? location;
   final String source;
 
+  /// Photos du sinistre (assets ou URL), plaques floutées.
+  final List<String> photos;
+
   const AccidentRecord({
     this.date,
     required this.description,
     this.severity,
     this.location,
     required this.source,
+    this.photos = const [],
   });
 
   factory AccidentRecord.fromJson(Map<String, dynamic> j) => AccidentRecord(
@@ -88,6 +92,7 @@ class AccidentRecord {
         severity: j['severity'] as String?,
         location: j['location'] as String?,
         source: j['source'] as String,
+        photos: List<String>.from(j['photos'] as List? ?? const []),
       );
 
   Map<String, dynamic> toJson() => {
@@ -96,6 +101,7 @@ class AccidentRecord {
         'severity': severity,
         'location': location,
         'source': source,
+        if (photos.isNotEmpty) 'photos': photos,
       };
 }
 

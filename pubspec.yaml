@@ -84,6 +84,8 @@ flutter:
     - assets/illustrations/
     - assets/tessdata/
     - assets/tessdata_config.json
+    - assets/vehicle_db/
+    - assets/vehicle_db/photos/
 
   fonts:
     - family: SpaceGrotesk

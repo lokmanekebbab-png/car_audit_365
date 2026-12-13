@@ -53,6 +53,75 @@ class TimelineEvent {
       this.warning = false});
 }
 
+/// Entretien enregistré dans un dossier de la base CarAudit365.
+class ServiceRecord {
+  final DateTime date;
+  final int? mileage;
+  final String work;
+  final int? nextOilKm;
+
+  const ServiceRecord(
+      {required this.date, this.mileage, required this.work, this.nextOilKm});
+
+  factory ServiceRecord.fromJson(Map<String, dynamic> j) => ServiceRecord(
+        date: DateTime.parse(j['date'] as String),
+        mileage: (j['mileage'] as num?)?.round(),
+        work: '${j['work'] ?? ''}',
+        nextOilKm: (j['nextOilKm'] as num?)?.round(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'date': date.toIso8601String(),
+        'mileage': mileage,
+        'work': work,
+        'nextOilKm': nextOilKm,
+      };
+}
+
+/// Contrôle technique.
+class InspectionRecord {
+  final DateTime date;
+  final DateTime? expiry;
+  final String result;
+  final String? defects;
+  final int? mileage;
+
+  const InspectionRecord(
+      {required this.date,
+      this.expiry,
+      required this.result,
+      this.defects,
+      this.mileage});
+
+  factory InspectionRecord.fromJson(Map<String, dynamic> j) => InspectionRecord(
+        date: DateTime.parse(j['date'] as String),
+        expiry: DateTime.tryParse('${j['expiry'] ?? ''}'),
+        result: '${j['result'] ?? ''}',
+        defects: j['defects'] as String?,
+        mileage: (j['mileage'] as num?)?.round(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'date': date.toIso8601String(),
+        'expiry': expiry?.toIso8601String(),
+        'result': result,
+        'defects': defects,
+        'mileage': mileage,
+      };
+}
+
+/// Ligne d'information libre (vitesse max, assurance…).
+class ReportFact {
+  final String label;
+  final String value;
+  const ReportFact(this.label, this.value);
+
+  factory ReportFact.fromJson(Map<String, dynamic> j) =>
+      ReportFact('${j['label'] ?? ''}', '${j['value'] ?? ''}');
+
+  Map<String, dynamic> toJson() => {'label': label, 'value': value};
+}
+
 /// Rapport complet d'un véhicule, figé au moment de l'achat.
 ///
 /// Toutes les valeurs viennent des sources branchées (NHTSA vPIC, carapi.dev,
@@ -73,6 +142,12 @@ class CarReport {
   final StolenCheck? stolen;
   final List<ReportRecall> recalls;
 
+  /// Dossier de la base CarAudit365 : entretiens, contrôles techniques,
+  /// informations complémentaires.
+  final List<ServiceRecord> services;
+  final List<InspectionRecord> inspections;
+  final List<ReportFact> facts;
+
   /// Exemple de démonstration (photos en assets, données d'illustration).
   final bool isSample;
 
@@ -88,6 +163,9 @@ class CarReport {
     this.accidentSourcesChecked = const [],
     this.stolen,
     this.recalls = const [],
+    this.services = const [],
+    this.inspections = const [],
+    this.facts = const [],
     this.isSample = false,
   });
 
@@ -156,6 +234,22 @@ class CarReport {
         warning: true,
       ));
     }
+    for (final sv in services) {
+      events.add(TimelineEvent(
+        date: sv.date,
+        title: 'Entretien',
+        description: sv.mileage == null
+            ? sv.work
+            : '${formatKm(sv.mileage!)} · ${sv.work}',
+      ));
+    }
+    for (final c in inspections) {
+      events.add(TimelineEvent(
+        date: c.date,
+        title: 'Contrôle technique',
+        description: c.result,
+      ));
+    }
     for (final r in recalls) {
       final d = parseLooseDate(r.date);
       if (d == null) continue;
@@ -192,6 +286,15 @@ class CarReport {
         recalls: ((j['recalls'] as List?) ?? const [])
             .map((e) => ReportRecall.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
+        services: ((j['services'] as List?) ?? const [])
+            .map((e) => ServiceRecord.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        inspections: ((j['inspections'] as List?) ?? const [])
+            .map((e) => InspectionRecord.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        facts: ((j['facts'] as List?) ?? const [])
+            .map((e) => ReportFact.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
         isSample: j['isSample'] == true,
       );
 
@@ -207,6 +310,11 @@ class CarReport {
         'accidentChecked': accidentSourcesChecked,
         'stolen': stolen?.toJson(),
         'recalls': recalls.map((r) => r.toJson()).toList(),
+        if (services.isNotEmpty)
+          'services': services.map((e) => e.toJson()).toList(),
+        if (inspections.isNotEmpty)
+          'inspections': inspections.map((e) => e.toJson()).toList(),
+        if (facts.isNotEmpty) 'facts': facts.map((e) => e.toJson()).toList(),
         'isSample': isSample,
       };
 }

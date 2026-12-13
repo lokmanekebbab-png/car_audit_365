@@ -36,6 +36,7 @@ enum _Section {
 
 class _ReportScreenState extends State<ReportScreen> {
   final _scroll = ScrollController();
+  bool _allServices = false;
   final _keys = {for (final s in _Section.values) s: GlobalKey()};
   final _chipKeys = {for (final s in _Section.values) s: GlobalKey()};
   _Section _current = _Section.overview;
@@ -172,7 +173,9 @@ class _ReportScreenState extends State<ReportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _title(context, "Carnet d'entretien"),
-                        ReportMaintenanceSection(vin: r.vin),
+                        _dossier(context),
+                        ReportMaintenanceSection(
+                            vin: r.vin, hasDossier: r.services.isNotEmpty),
                       ])),
               _gap,
               _section(_Section.timeline, _timeline(context)),
@@ -604,12 +607,130 @@ class _ReportScreenState extends State<ReportScreen> {
                   _tag(context, r.accidents[i].severity!),
                 if (r.accidents[i].location != null)
                   _tag(context, r.accidents[i].location!),
+                _tag(context, r.accidents[i].source),
               ]),
+              if (r.accidents[i].photos.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                    context.tr('Photos du sinistre ({n})',
+                        {'n': r.accidents[i].photos.length}),
+                    style: TextStyle(color: context.muted, fontSize: 12.5)),
+                const SizedBox(height: 6),
+                _thumbStrip(context, r.accidents[i].photos,
+                    key: Key('accident-photos-$i')),
+              ],
             ]),
           ),
         ],
       ],
     ]);
+  }
+
+  /// Bande de vignettes défilante ; un appui ouvre la galerie plein écran.
+  Widget _thumbStrip(BuildContext context, List<String> photos, {Key? key}) =>
+      SizedBox(
+        key: key,
+        height: 86,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: photos.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, i) => GestureDetector(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => _Gallery(photos: photos, initial: i))),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(width: 104, child: SmartImage(photos[i])),
+            ),
+          ),
+        ),
+      );
+
+  /// Dossier de la base CarAudit365 : contrôle technique et entretiens.
+  Widget _dossier(BuildContext context) {
+    if (r.services.isEmpty && r.inspections.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final mono = CaTheme.mono(size: 13);
+    return Column(
+        key: const Key('report-dossier'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final c in r.inspections) ...[
+            CaCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Icon(Icons.fact_check_outlined,
+                          color: context.cs.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: Text(context.tr('Contrôle technique'),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700))),
+                      _tag(context, c.result),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text(
+                        [
+                          '${context.tr('Date')} : ${formatDate(c.date)}',
+                          if (c.expiry != null)
+                            '${context.tr('Expiration')} : ${formatDate(c.expiry!)}',
+                          if (c.mileage != null)
+                            '${context.tr('Kilométrage')} : ${formatKm(c.mileage!)}',
+                          if (c.defects != null) c.defects!,
+                        ].join('\n'),
+                        style: const TextStyle(height: 1.5)),
+                  ]),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (r.services.isNotEmpty) ...[
+            Text(
+                context
+                    .tr('{n} entretiens enregistrés', {'n': r.services.length}),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            for (final sv in r.services.take(_allServices ? 999 : 5)) ...[
+              CaCard(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Text(formatDate(sv.date),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                        const Spacer(),
+                        if (sv.mileage != null)
+                          Text(formatKm(sv.mileage!), style: mono),
+                      ]),
+                      const SizedBox(height: 6),
+                      Text(sv.work, style: const TextStyle(height: 1.4)),
+                      if (sv.nextOilKm != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                            context.tr('Prochaine vidange : {km}',
+                                {'km': formatKm(sv.nextOilKm!)}),
+                            style: TextStyle(
+                                color: context.muted, fontSize: 12.5)),
+                      ],
+                    ]),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (r.services.length > 5)
+              TextButton(
+                key: const Key('report-services-more'),
+                onPressed: () => setState(() => _allServices = !_allServices),
+                child: Text(_allServices
+                    ? context.tr('Voir moins')
+                    : context.tr(
+                        'Voir les {n} entretiens', {'n': r.services.length})),
+              ),
+          ],
+          const SizedBox(height: 12),
+        ]);
   }
 
   Widget _tag(BuildContext context, String t) => Container(
@@ -856,6 +977,8 @@ class _ReportScreenState extends State<ReportScreen> {
             ('Type de véhicule', d.vehicleType),
             ('Nombre de portes', d.doors),
           ])),
+      group(Icons.info_outline, 'Informations complémentaires',
+          rows([for (final f in r.facts) (f.label, f.value)])),
     ]);
   }
 
@@ -895,6 +1018,7 @@ class _ReportScreenState extends State<ReportScreen> {
         'carsXe' => 'CarsXE',
         'sinoAuto' => 'SinoAuto360',
         'cardog' => 'Cardog',
+        'caraudit365' => 'Base CarAudit365',
         final other => other,
       };
 }

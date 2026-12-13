@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/report/local_vehicle_db.dart';
 import 'package:caraudit/report/report_pdf.dart';
 import 'package:caraudit/report/sample_report.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +16,8 @@ void main() {
     final dir = Platform.environment['CJK_FONT_DIR'];
     Future<(pw.Font, pw.Font)?> cjk() async {
       if (dir == null) return null;
-      pw.Font f(String n) => pw.Font.ttf(
-          File('$dir/$n').readAsBytesSync().buffer.asByteData());
+      pw.Font f(String n) =>
+          pw.Font.ttf(File('$dir/$n').readAsBytesSync().buffer.asByteData());
       return (f('sc-r.ttf'), f('sc-b.ttf'));
     }
 
@@ -27,5 +28,15 @@ void main() {
       File('tool/screens/out/rapport_exemple$suffix.pdf')
           .writeAsBytesSync(bytes);
     }
+  });
+
+  test('pdf nissan (base CarAudit365)', () async {
+    final car = LocalVehicleDb.parse(
+            File('assets/vehicle_db/index.json').readAsStringSync())
+        .single;
+    final bytes = await ReportPdf.build(car.toReport(),
+        loadImage: (src) async =>
+            File(src).existsSync() ? File(src).readAsBytesSync() : null);
+    File('tool/screens/out/rapport_nissan.pdf').writeAsBytesSync(bytes);
   });
 }
