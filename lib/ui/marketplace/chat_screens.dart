@@ -6,6 +6,7 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/chat_service.dart';
 import 'package:caraudit/marketplace/market_cloud.dart';
+import 'package:caraudit/marketplace/social.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/safety/safety_service.dart';
@@ -658,16 +659,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(other.isEmpty ? context.tr('Utilisateur') : other,
-              style:
-                  const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          Text(
-              t.isDirect
-                  ? context.tr('Discussion privée chiffrée')
-                  : '${t.listingTitle} · ${formatDa(t.price)}',
-              style: TextStyle(fontSize: 12, color: context.muted)),
-        ]),
+        title: InkWell(
+          key: const Key('chat-profile'),
+          onTap: () => openPublicProfile(context,
+              UserProfile(uid: t.otherUid(me.uid), name: other, code: '')),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(other.isEmpty ? context.tr('Utilisateur') : other,
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Text(
+                t.isDirect
+                    ? context.tr('Discussion privée chiffrée')
+                    : '${t.listingTitle} · ${formatDa(t.price)}',
+                style: TextStyle(fontSize: 12, color: context.muted)),
+          ]),
+        ),
         actions: [
           IconButton(
             key: const Key('chat-call'),

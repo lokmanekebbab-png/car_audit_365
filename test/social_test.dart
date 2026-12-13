@@ -45,4 +45,13 @@ void main() {
     await s.removeFriend(l);
     expect(await s.friends('b').first, isEmpty);
   });
+  test('profil public : présentation et wilaya', () async {
+    final c = MemorySocialCloud();
+    await c.ensureProfile('a', 'Luka K');
+    await c.updateProfile('a', bio: 'Pièces VW', wilaya: '25 Constantine');
+    final p = await c.profile('a');
+    expect(p!.bio, 'Pièces VW');
+    expect(p.wilaya, '25 Constantine');
+    expect(p.name, 'Luka');
+  });
 }

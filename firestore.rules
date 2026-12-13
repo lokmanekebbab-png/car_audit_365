@@ -388,7 +388,12 @@ service cloud.firestore {
     match /market_profiles/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt', 'bio', 'wilaya', 'since'])
+        && request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 160
+        && request.resource.data.get('wilaya', '') is string && request.resource.data.get('wilaya', '').size() <= 40
+        && (resource == null
+            ? (!('since' in request.resource.data) || request.resource.data.since == request.time)
+            : request.resource.data.get('since', null) == resource.data.get('since', null))
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
         && request.resource.data.code is string

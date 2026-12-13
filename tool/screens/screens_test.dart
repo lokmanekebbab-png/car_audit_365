@@ -310,12 +310,29 @@ final _social = MemorySocialCloud();
 late ChatThread _dm;
 
 Future<void> _seedSocial() async {
-  _social.profiles['u1'] =
-      const UserProfile(uid: 'u1', name: 'Luka', code: 'K7Q2MX');
+  _social.profiles['u1'] = UserProfile(
+      uid: 'u1',
+      name: 'Luka',
+      code: 'K7Q2MX',
+      wilaya: '25 Constantine',
+      bio: 'Passionné d\'automobile. Je vends des pièces Volkswagen d\'origine.',
+      since: DateTime(2026, 12, 11));
   _social.profiles['u3'] =
       const UserProfile(uid: 'u3', name: 'Amine', code: 'R4D8TZ');
-  _social.profiles['u4'] =
-      const UserProfile(uid: 'u4', name: 'Karim', code: 'B9W3NP');
+  _social.profiles['u4'] = UserProfile(
+      uid: 'u4',
+      name: 'Karim',
+      code: 'B9W3NP',
+      wilaya: '16 Alger',
+      bio: 'Mécanicien à Bab Ezzouar. Diagnostic et entretien toutes marques.',
+      since: DateTime(2026, 12, 12));
+  _social.profiles['u9'] = UserProfile(
+      uid: 'u9',
+      name: 'Walid',
+      code: 'T5M8QA',
+      wilaya: '31 Oran',
+      bio: 'Je cherche une Golf 7 TDI en bon état.',
+      since: DateTime(2026, 12, 13));
   _social.profiles['u5'] =
       const UserProfile(uid: 'u5', name: 'Yasmine', code: 'H2C6VL');
   _social.invitedBy['u1'] = 'u4';
@@ -1507,4 +1524,30 @@ void main() {
       'market 136 joindre groupe pdf',
       (t) => shot(t, '136_joindre_photos_videos_pdf', ChatScreen(thread: _dm),
           user: luka, tap: 'chat-attach'));
+  testWidgets(
+      'market 137 profil public inconnu',
+      (t) => shot(t, '137_profil_public_inconnu',
+          PublicProfileScreen(profile: _social.profiles['u9']!),
+          user: luka));
+  testWidgets(
+      'market 138 profil public ami',
+      (t) => shot(t, '138_profil_public_ami',
+          const PublicProfileScreen(
+              profile: UserProfile(uid: 'u6', name: 'Nadia', code: 'N3F7KD')),
+          user: luka));
+  testWidgets(
+      'market 139 mon profil public',
+      (t) => shot(t, '139_mon_profil_public',
+          PublicProfileScreen(profile: _social.profiles['u1']!),
+          user: luka));
+  testWidgets(
+      'market 140 modifier profil',
+      (t) => shot(t, '140_modifier_profil',
+          PublicProfileScreen(profile: _social.profiles['u1']!),
+          user: luka, tap: 'profile-edit'));
+  testWidgets(
+      'market 141 profil arabe',
+      (t) => shot(t, '141_profil_public_arabe',
+          PublicProfileScreen(profile: _social.profiles['u9']!),
+          user: luka, lang: AppLang.ar));
 }

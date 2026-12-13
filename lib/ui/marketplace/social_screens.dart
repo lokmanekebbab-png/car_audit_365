@@ -3,6 +3,7 @@ import 'dart:async';
 // Communauté : type de compte, invitations et discussions entre utilisateurs.
 
 import 'package:caraudit/constants/app_theme.dart';
+import 'package:caraudit/helpers/dz_plate.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/chat_service.dart';
 import 'package:caraudit/marketplace/market_cloud.dart';
@@ -15,6 +16,7 @@ import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
+import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
@@ -393,23 +395,11 @@ class _InviteState extends ConsumerState<InviteScreen> {
     super.dispose();
   }
 
-  Future<void> _share(UserProfile p) async {
-    final text = context.tr(
-            'Rejoins-moi sur CarAudit365 : vérification de véhicules, carnet d\'entretien et Marketplace en Algérie. Mon identifiant :') +
-        ' ${p.code}\n${inviteLink(p.code)}';
-    final ok = await const SafetyService().share(text);
-    if (!ok) {
-      await Clipboard.setData(ClipboardData(text: text));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.tr('Invitation copiée'))));
-      }
-    }
-  }
+  Future<void> _share(UserProfile p) => shareInvite(context, p.code);
 
   Future<void> _add() async {
     setState(() => _busy = true);
-    await addFriendByCode(context, ref, _code.text);
+    await openProfileByCode(context, ref, _code.text);
     if (mounted) {
       _code.clear();
       setState(() => _busy = false);
@@ -473,6 +463,13 @@ class _InviteState extends ConsumerState<InviteScreen> {
                   ),
                 ),
               ]),
+              const SizedBox(height: 6),
+              TextButton.icon(
+                key: const Key('my-public-profile'),
+                onPressed: () => openPublicProfile(context, p),
+                icon: const Icon(Icons.badge_outlined, size: 18),
+                label: Text(context.tr('Voir mon profil public')),
+              ),
             ],
           ]),
         ),
@@ -499,7 +496,7 @@ class _InviteState extends ConsumerState<InviteScreen> {
             child: FilledButton(
               key: const Key('friend-add'),
               onPressed: _busy ? null : _add,
-              child: Text(context.tr('Ajouter')),
+              child: Text(context.tr('Rechercher')),
             ),
           ),
         ]),
@@ -567,50 +564,57 @@ class _RequestTile extends ConsumerWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-        child: Row(children: [
-          _avatar(name),
-          const SizedBox(width: 12),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name.isEmpty ? context.tr('Utilisateur') : name,
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text(
-                  context.tr(
-                      mine ? 'En attente de réponse' : 'veut devenir ton ami'),
-                  style: TextStyle(color: context.muted, fontSize: 13)),
-            ]),
-          ),
-          if (mine)
-            TextButton(
-              onPressed: () => run(() => cloud.removeFriend(link)),
-              child: Text(context.tr('Annuler')),
-            )
-          else ...[
-            IconButton(
-              key: Key('friend-decline-${link.id}'),
-              tooltip: context.tr('Refuser'),
-              onPressed: () => run(() => cloud.respondFriend(link, false)),
-              icon: const Icon(Icons.close),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openPublicProfile(
+            context, UserProfile(uid: link.otherUid(me), name: name, code: '')),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Row(children: [
+            _avatar(name),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name.isEmpty ? context.tr('Utilisateur') : name,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                        context.tr(mine
+                            ? 'En attente de réponse'
+                            : 'veut devenir ton ami'),
+                        style: TextStyle(color: context.muted, fontSize: 13)),
+                  ]),
             ),
-            IconButton.filled(
-              key: Key('friend-accept-${link.id}'),
-              tooltip: context.tr('Accepter'),
-              style: IconButton.styleFrom(
-                  backgroundColor: CaTheme.yellow,
-                  foregroundColor: CaTheme.ink),
-              onPressed: () => run(() async {
-                await cloud.respondFriend(link, true);
-                ref
-                    .read(pushServiceProvider)
-                    .notify(PushKind.friendOk, link.id);
-              }),
-              icon: const Icon(Icons.check),
-            ),
-          ],
-        ]),
+            if (mine)
+              TextButton(
+                onPressed: () => run(() => cloud.removeFriend(link)),
+                child: Text(context.tr('Annuler')),
+              )
+            else ...[
+              IconButton(
+                key: Key('friend-decline-${link.id}'),
+                tooltip: context.tr('Refuser'),
+                onPressed: () => run(() => cloud.respondFriend(link, false)),
+                icon: const Icon(Icons.close),
+              ),
+              IconButton.filled(
+                key: Key('friend-accept-${link.id}'),
+                tooltip: context.tr('Accepter'),
+                style: IconButton.styleFrom(
+                    backgroundColor: CaTheme.yellow,
+                    foregroundColor: CaTheme.ink),
+                onPressed: () => run(() async {
+                  await cloud.respondFriend(link, true);
+                  ref
+                      .read(pushServiceProvider)
+                      .notify(PushKind.friendOk, link.id);
+                }),
+                icon: const Icon(Icons.check),
+              ),
+            ],
+          ]),
+        ),
       ),
     );
   }
@@ -669,7 +673,7 @@ class BuddyTile extends ConsumerWidget {
               ],
             ),
         ]),
-        onTap: () => openDirectChat(context, ref, p),
+        onTap: () => openPublicProfile(context, p),
       ),
     );
   }
@@ -760,6 +764,366 @@ class _NewChatState extends ConsumerState<NewChatScreen> {
           label: Text(context.tr('Amis et invitations')),
         ),
       ]),
+    );
+  }
+}
+
+/// Ouvre le profil public d'un utilisateur.
+void openPublicProfile(BuildContext context, UserProfile p) =>
+    marketPush(context, PublicProfileScreen(profile: p));
+
+/// Partage une invitation à rejoindre CarAudit365 avec mon identifiant.
+Future<void> shareInvite(BuildContext context, String code) async {
+  final text = context.tr(
+          'Rejoins-moi sur CarAudit365 : vérification de véhicules, carnet d\'entretien et Marketplace en Algérie. Mon identifiant :') +
+      ' $code\n${inviteLink(code)}';
+  final ok = await const SafetyService().share(text);
+  if (!ok) {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('Invitation copiée'))));
+    }
+  }
+}
+
+/// Recherche un utilisateur par identifiant puis ouvre son profil public.
+Future<void> openProfileByCode(
+    BuildContext context, WidgetRef ref, String code) async {
+  try {
+    final p = await ref.read(socialCloudProvider).profileByCode(code);
+    if (p == null) throw const SocialException('code_unknown');
+    if (context.mounted) openPublicProfile(context, p);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(socialError(context, e))));
+    }
+  }
+}
+
+/// Profil public : prénom, identifiant, wilaya, présentation, avis vendeur,
+/// et les trois façons d'entrer en contact (ami, message, invitation).
+class PublicProfileScreen extends ConsumerStatefulWidget {
+  final UserProfile profile;
+  const PublicProfileScreen({super.key, required this.profile});
+
+  @override
+  ConsumerState<PublicProfileScreen> createState() => _PublicProfileState();
+}
+
+class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() f) async {
+    setState(() => _busy = true);
+    try {
+      await f();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(socialError(context, e))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addFriend(UserProfile p) async {
+    final me = ref.read(currentMarketUserProvider);
+    if (me == null) {
+      await goLogin(context);
+      return;
+    }
+    await _run(() async {
+      final friends = await ref
+          .read(socialCloudProvider)
+          .requestFriend(me.uid, _firstName(me.displayName), p);
+      ref.read(pushServiceProvider).notify(
+          friends ? PushKind.friendOk : PushKind.friend,
+          friends ? '${p.uid}_${me.uid}' : '${me.uid}_${p.uid}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(friends
+                ? '${context.tr('Vous êtes maintenant amis :')} ${p.name}'
+                : '${context.tr('Demande d\'ami envoyée à')} ${p.name}')));
+      }
+    });
+  }
+
+  Future<void> _edit(UserProfile p) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _EditProfileSheet(profile: p),
+    );
+    if (saved == true) {
+      ref.invalidate(publicProfileProvider(p.uid));
+      ref.invalidate(myProfileProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = ref.watch(currentMarketUserProvider)?.uid ?? '';
+    final p =
+        ref.watch(publicProfileProvider(widget.profile.uid)).valueOrNull ??
+            widget.profile;
+    final mine = p.uid == me;
+    final links = ref.watch(friendLinksProvider).valueOrNull ?? const [];
+    final link = links
+        .where((l) => l.from == p.uid || l.to == p.uid)
+        .where((l) => l.status != FriendStatus.declined)
+        .firstOrNull;
+    final name = p.name.isEmpty ? context.tr('Utilisateur') : p.name;
+    final myCode = ref.watch(myProfileProvider).valueOrNull?.code ?? '';
+
+    Widget friendButton() {
+      if (link == null) {
+        return FilledButton.icon(
+          key: const Key('profile-add'),
+          onPressed: _busy ? null : () => _addFriend(p),
+          icon: const Icon(Icons.person_add_alt_1),
+          label: Text(context.tr('Envoyer une invitation d\'amitié')),
+        );
+      }
+      if (link.accepted) {
+        return OutlinedButton.icon(
+          onPressed: null,
+          icon: const Icon(Icons.check),
+          label: Text(context.tr('Vous êtes amis')),
+        );
+      }
+      if (link.incoming(me)) {
+        return FilledButton.icon(
+          key: const Key('profile-accept'),
+          onPressed: _busy
+              ? null
+              : () => _run(() async {
+                    await ref
+                        .read(socialCloudProvider)
+                        .respondFriend(link, true);
+                    ref
+                        .read(pushServiceProvider)
+                        .notify(PushKind.friendOk, link.id);
+                  }),
+          icon: const Icon(Icons.check),
+          label: Text(context.tr('Accepter sa demande d\'ami')),
+        );
+      }
+      return OutlinedButton.icon(
+        onPressed: _busy
+            ? null
+            : () =>
+                _run(() => ref.read(socialCloudProvider).removeFriend(link)),
+        icon: const Icon(Icons.hourglass_top),
+        label: Text(context.tr('Demande envoyée · Annuler')),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('Profil public')), actions: [
+        if (!mine)
+          PopupMenuButton<String>(
+            key: const Key('profile-menu'),
+            onSelected: (_) => reportSeller(context, ref,
+                sellerUid: p.uid,
+                subjectId: 'profile_${p.uid}',
+                subjectTitle: context.tr('Profil public')),
+            itemBuilder: (c) => [
+              PopupMenuItem(
+                  value: 'report',
+                  child: Text(c.tr('Signaler cet utilisateur'))),
+            ],
+          ),
+      ]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        CaCard(
+          child: Column(children: [
+            CircleAvatar(
+              radius: 40,
+              backgroundColor: CaTheme.yellow,
+              foregroundColor: CaTheme.ink,
+              child: Text(name.characters.first.toUpperCase(),
+                  style: const TextStyle(
+                      fontSize: 34, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 12),
+            Text(name,
+                style:
+                    const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            if (p.code.isNotEmpty)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('ID ', style: TextStyle(color: context.muted)),
+                SelectableText(p.code,
+                    key: const Key('profile-code'),
+                    style: CaTheme.mono(
+                        size: 16, weight: FontWeight.w700, letterSpacing: 3)),
+              ]),
+            const SizedBox(height: 8),
+            Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 14,
+                runSpacing: 4,
+                children: [
+                  if (p.wilaya.isNotEmpty)
+                    _meta(context, Icons.place_outlined, p.wilaya),
+                  if (p.since != null)
+                    _meta(
+                        context,
+                        Icons.event_outlined,
+                        context.tr('Membre depuis {d}', {
+                          'd':
+                              '${p.since!.month.toString().padLeft(2, '0')}/${p.since!.year}'
+                        })),
+                  _meta(context, Icons.lock_outline,
+                      context.tr('Messages chiffrés')),
+                ]),
+            if (p.bio.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(p.bio, textAlign: TextAlign.center),
+            ],
+            const SizedBox(height: 6),
+            SellerRatingRow(p.uid),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        if (mine) ...[
+          FilledButton.icon(
+            key: const Key('profile-edit'),
+            onPressed: () => _edit(p),
+            icon: const Icon(Icons.edit_outlined),
+            label: Text(context.tr('Modifier mon profil public')),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => shareInvite(context, p.code),
+            icon: const Icon(Icons.share),
+            label: Text(context.tr('Partager mon profil')),
+          ),
+          const SizedBox(height: 12),
+          Text(
+              context.tr(
+                  'C\'est ce que voient les autres utilisateurs. Ton e-mail et ton téléphone ne sont jamais montrés.'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.muted, fontSize: 13)),
+        ] else ...[
+          RadarLabel(context.tr('Entrer en contact')),
+          const SizedBox(height: 8),
+          friendButton(),
+          const SizedBox(height: 10),
+          FilledButton.tonalIcon(
+            key: const Key('profile-message'),
+            onPressed: () => openDirectChat(context, ref, p),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: Text(context.tr('Envoyer un message')),
+          ),
+          const SizedBox(height: 10),
+          if (myCode.isNotEmpty)
+            OutlinedButton.icon(
+              key: const Key('profile-invite'),
+              onPressed: () => shareInvite(context, myCode),
+              icon: const Icon(Icons.share),
+              label: Text(context.tr('Partager mon invitation')),
+            ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _meta(BuildContext context, IconData i, String t) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(i, size: 16, color: context.muted),
+        const SizedBox(width: 4),
+        Text(t, style: TextStyle(color: context.muted, fontSize: 13)),
+      ]);
+}
+
+class _EditProfileSheet extends ConsumerStatefulWidget {
+  final UserProfile profile;
+  const _EditProfileSheet({required this.profile});
+
+  @override
+  ConsumerState<_EditProfileSheet> createState() => _EditProfileState();
+}
+
+class _EditProfileState extends ConsumerState<_EditProfileSheet> {
+  late final _bio = TextEditingController(text: widget.profile.bio);
+  late String _wilaya = widget.profile.wilaya;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _bio.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(socialCloudProvider)
+          .updateProfile(widget.profile.uid, bio: _bio.text, wilaya: _wilaya);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(socialError(context, e))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final names = DzPlate.wilayas.entries
+        .map((e) => '${e.key.toString().padLeft(2, '0')} ${e.value}')
+        .toList();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.tr('Modifier mon profil public'),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              value: names.contains(_wilaya) ? _wilaya : null,
+              isExpanded: true,
+              decoration: InputDecoration(
+                  labelText: context.tr('Wilaya'),
+                  border: const OutlineInputBorder()),
+              items: [
+                DropdownMenuItem(
+                    value: '', child: Text(context.tr('Non précisée'))),
+                for (final n in names)
+                  DropdownMenuItem(value: n, child: Text(n)),
+              ],
+              onChanged: (v) => setState(() => _wilaya = v ?? ''),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('profile-bio'),
+              controller: _bio,
+              maxLength: kProfileBioMax,
+              maxLines: 3,
+              decoration: InputDecoration(
+                  labelText: context.tr('Présentation'),
+                  hintText: context.tr(
+                      'Ex. : passionné de mécanique, je vends des pièces Peugeot.'),
+                  border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 4),
+            FilledButton(
+              key: const Key('profile-save'),
+              onPressed: _busy ? null : _save,
+              child: Text(context.tr('Enregistrer')),
+            ),
+          ]),
     );
   }
 }

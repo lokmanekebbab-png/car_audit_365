@@ -18,9 +18,28 @@ class UserProfile {
   final String uid;
   final String name;
   final String code; // 6 caractères, ex. « K7Q2MX »
+  final String bio; // présentation libre (160 caractères max.)
+  final String wilaya;
+  final DateTime? since; // date d'inscription
   const UserProfile(
-      {required this.uid, required this.name, required this.code});
+      {required this.uid,
+      required this.name,
+      required this.code,
+      this.bio = '',
+      this.wilaya = '',
+      this.since});
+
+  UserProfile copyWith({String? name, String? bio, String? wilaya}) =>
+      UserProfile(
+          uid: uid,
+          name: name ?? this.name,
+          code: code,
+          bio: bio ?? this.bio,
+          wilaya: wilaya ?? this.wilaya,
+          since: since);
 }
+
+const kProfileBioMax = 160;
 
 class Contact {
   final UserProfile profile;
@@ -99,6 +118,9 @@ abstract class SocialCloud {
   Future<UserProfile?> profileByCode(String code);
   Future<UserProfile?> profile(String uid);
 
+  /// Met à jour la présentation et la wilaya affichées sur le profil public.
+  Future<void> updateProfile(String uid, {String? bio, String? wilaya});
+
   /// Enregistre le parrain (une seule fois) et renvoie son profil.
   Future<UserProfile> acceptInvite(String me, String code);
   Stream<List<Contact>> contacts(String me);
@@ -131,9 +153,9 @@ class FirestoreSocialCloud implements SocialCloud {
           'name': short,
           'code': code,
           'updatedAt': FieldValue.serverTimestamp()
-        });
+        }, SetOptions(merge: true));
       }
-      return UserProfile(uid: uid, name: short, code: code);
+      return _p(uid, {...cur.data()!, 'name': short});
     }
     for (var i = 0; i < 5; i++) {
       final code = newInviteCode();
@@ -143,7 +165,8 @@ class FirestoreSocialCloud implements SocialCloud {
               ..set(ref, {
                 'name': short,
                 'code': code,
-                'updatedAt': FieldValue.serverTimestamp()
+                'updatedAt': FieldValue.serverTimestamp(),
+                'since': FieldValue.serverTimestamp()
               }))
             .commit();
         return UserProfile(uid: uid, name: short, code: code);
@@ -156,7 +179,23 @@ class FirestoreSocialCloud implements SocialCloud {
   }
 
   UserProfile _p(String uid, Map<String, dynamic> m) => UserProfile(
-      uid: uid, name: '${m['name'] ?? ''}', code: '${m['code'] ?? ''}');
+      uid: uid,
+      name: '${m['name'] ?? ''}',
+      code: '${m['code'] ?? ''}',
+      bio: '${m['bio'] ?? ''}',
+      wilaya: '${m['wilaya'] ?? ''}',
+      since:
+          m['since'] is Timestamp ? (m['since'] as Timestamp).toDate() : null);
+
+  @override
+  Future<void> updateProfile(String uid, {String? bio, String? wilaya}) =>
+      _db.collection('market_profiles').doc(uid).set({
+        if (bio != null) 'bio': _cut(bio.trim(), kProfileBioMax),
+        if (wilaya != null) 'wilaya': _cut(wilaya, 40),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+  static String _cut(String s, int n) => s.length > n ? s.substring(0, n) : s;
 
   @override
   Future<UserProfile?> profile(String uid) async {
@@ -300,6 +339,12 @@ class MemorySocialCloud implements SocialCloud {
   Future<UserProfile?> profile(String uid) async => profiles[uid];
 
   @override
+  Future<void> updateProfile(String uid, {String? bio, String? wilaya}) async {
+    final p = profiles[uid];
+    if (p != null) profiles[uid] = p.copyWith(bio: bio, wilaya: wilaya);
+  }
+
+  @override
   Future<UserProfile?> profileByCode(String code) async => profiles.values
       .where((p) => p.code == normalizeInviteCode(code))
       .firstOrNull;
@@ -393,6 +438,16 @@ final myProfileProvider = FutureProvider<UserProfile?>((ref) async {
     return await ref
         .watch(socialCloudProvider)
         .ensureProfile(u.uid, u.displayName.contains('@') ? '' : u.displayName);
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Profil public d'un utilisateur (lu à la demande).
+final publicProfileProvider =
+    FutureProvider.autoDispose.family<UserProfile?, String>((ref, uid) async {
+  try {
+    return await ref.watch(socialCloudProvider).profile(uid);
   } catch (_) {
     return null;
   }
