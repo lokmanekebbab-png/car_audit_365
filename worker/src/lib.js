@@ -422,3 +422,26 @@ export function normalizeIce(r) {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- push
+// Textes des notifications (le contenu des messages reste chiffré : on
+// n'annonce jamais le texte, seulement l'expéditeur).
+const PUSH_TEXTS = {
+  message: { fr: ['{n}', 'Nouveau message chiffré'], ar: ['{n}', 'رسالة مشفّرة جديدة'], en: ['{n}', 'New encrypted message'], zh: ['{n}', '新的加密消息'] },
+  call_audio: { fr: ['Appel de {n}', 'Appel vocal entrant · touche pour répondre'], ar: ['مكالمة من {n}', 'مكالمة صوتية واردة · اضغط للرد'], en: ['Call from {n}', 'Incoming voice call · tap to answer'], zh: ['{n} 来电', '语音来电 · 点击接听'] },
+  call_video: { fr: ['Appel vidéo de {n}', 'Appel vidéo entrant · touche pour répondre'], ar: ['مكالمة فيديو من {n}', 'مكالمة فيديو واردة · اضغط للرد'], en: ['Video call from {n}', 'Incoming video call · tap to answer'], zh: ['{n} 视频来电', '视频来电 · 点击接听'] },
+  friend: { fr: ['Demande d\'ami', '{n} veut devenir ton ami'], ar: ['طلب صداقة', '{n} يريد أن يصبح صديقك'], en: ['Friend request', '{n} wants to be your friend'], zh: ['好友请求', '{n} 想加你为好友'] },
+  friend_ok: { fr: ['Nouvel ami', '{n} a accepté ta demande'], ar: ['صديق جديد', '{n} قبل طلبك'], en: ['New friend', '{n} accepted your request'], zh: ['新好友', '{n} 接受了你的请求'] },
+  order_paid: { fr: ['Nouvelle vente', '« {n} » a été payé : prépare l\'expédition'], ar: ['عملية بيع جديدة', 'تم دفع ثمن «{n}»: جهّز الشحن'], en: ['New sale', '"{n}" has been paid: get it ready to ship'], zh: ['新订单', '“{n}”已付款：请准备发货'] },
+  order_shipped: { fr: ['Commande expédiée', '« {n} » est en route'], ar: ['تم شحن الطلب', '«{n}» في الطريق'], en: ['Order shipped', '"{n}" is on its way'], zh: ['订单已发货', '“{n}”已发出'] },
+  order_received: { fr: ['Commande reçue', 'L\'acheteur a reçu « {n} »'], ar: ['تم استلام الطلب', 'استلم المشتري «{n}»'], en: ['Order received', 'The buyer received "{n}"'], zh: ['订单已收货', '买家已收到“{n}”'] },
+};
+export const PUSH_KINDS = Object.keys(PUSH_TEXTS);
+
+export function pushText(kind, lang, name) {
+  const t = PUSH_TEXTS[kind];
+  if (!t) return null;
+  const [title, body] = t[lang] || t.fr;
+  const n = String(name || '').slice(0, 60) || '—';
+  return { title: title.replace('{n}', n), body: body.replace('{n}', n) };
+}

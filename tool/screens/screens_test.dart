@@ -64,6 +64,7 @@ import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/marketplace/social.dart';
 import 'package:caraudit/marketplace/calls.dart';
+import 'package:caraudit/notifications/push_service.dart';
 import 'package:caraudit/ui/marketplace/call_screens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -163,6 +164,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       proCloudProvider.overrideWithValue(_pro),
       socialCloudProvider.overrideWithValue(_social),
       callSignalingProvider.overrideWithValue(MemoryCallSignaling()),
+      pushServiceProvider.overrideWithValue(NoopPushService()),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
           stolen: stolen,
           countries: stolen

@@ -49,4 +49,16 @@ void main() {
     expect(CallCrypto.safetyCode(call), ChatCrypto.safetyCode(k.other, k.mine));
     await expectLater(cc.keysFor('a', 'nobody'), throwsA(isA<CallException>()));
   });
+
+  test('un message envoyé déclenche la notification de l\'autre', () async {
+    final cloud = MemoryMarketCloud();
+    final vault = MemoryKeyVault();
+    final sent = <String>[];
+    final a = ChatService(cloud, ChatCrypto(vault), onSent: sent.add);
+    await ChatService(cloud, ChatCrypto(vault)).ensureKey('b');
+    final t = await a.openDirect(
+        me: 'a', myName: 'A', other: 'b', otherName: 'B');
+    await a.sendText(t, 'a', 'salut');
+    expect(sent, [t.id]);
+  });
 }

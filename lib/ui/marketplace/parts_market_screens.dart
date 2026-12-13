@@ -15,6 +15,7 @@ import 'package:caraudit/ui/marketplace/parts_screens.dart'
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/payment/chargily_payment.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/notifications/push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -962,15 +963,24 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                   labelText: context.tr('N° de suivi du colis (facultatif)'))),
           const SizedBox(height: 10),
           FilledButton.icon(
-            onPressed: () =>
-                ref.read(proCloudProvider).markShipped(o.id, _tracking.text),
+            onPressed: () async {
+              await ref
+                  .read(proCloudProvider)
+                  .markShipped(o.id, _tracking.text);
+              ref.read(pushServiceProvider).notify(PushKind.orderShipped, o.id);
+            },
             icon: const Icon(Icons.local_shipping_outlined),
             label: Text(context.tr('Marquer comme expédiée')),
           ),
         ],
         if (!widget.sales && o.status == OrderStatus.shipped)
           FilledButton.icon(
-            onPressed: () => ref.read(proCloudProvider).markReceived(o.id),
+            onPressed: () async {
+              await ref.read(proCloudProvider).markReceived(o.id);
+              ref
+                  .read(pushServiceProvider)
+                  .notify(PushKind.orderReceived, o.id);
+            },
             icon: const Icon(Icons.inventory_outlined),
             label: Text(context.tr('J\'ai reçu l\'article')),
           ),

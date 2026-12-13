@@ -6,6 +6,7 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/calls.dart';
 import 'package:caraudit/marketplace/market_cloud.dart';
+import 'package:caraudit/notifications/push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,6 +57,9 @@ class RtcCallController extends CallController {
   final CallSignaling sig;
   final CallCrypto crypto;
   final String me;
+
+  /// Fait sonner le téléphone de l'autre même application fermée (push).
+  void Function(String callId)? onRinging;
   @override
   final String otherName;
   @override
@@ -113,9 +117,11 @@ class RtcCallController extends CallController {
       required String myName,
       required String other,
       required String otherName,
-      required bool video}) {
+      required bool video,
+      void Function(String callId)? onRinging}) {
     final c = RtcCallController._(
         sig, crypto, me, otherName, video, CallPhase.preparing);
+    c.onRinging = onRinging;
     c._startOutgoing(other, myName);
     return c;
   }
@@ -220,6 +226,7 @@ class RtcCallController extends CallController {
           rp: keys.other,
           createdAt: DateTime.now());
       await sig.create(_info!);
+      onRinging?.call(id);
       _set(CallPhase.outgoing);
       _ring(true);
       _watchCall();
@@ -432,7 +439,9 @@ Future<void> startCall(BuildContext context, WidgetRef ref,
       myName: name,
       other: other,
       otherName: otherName,
-      video: video);
+      video: video,
+      onRinging: (id) =>
+          ref.read(pushServiceProvider).notify(PushKind.call, id));
   await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
       fullscreenDialog: true, builder: (_) => CallScreen(controller: c)));
 }

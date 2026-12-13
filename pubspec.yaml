@@ -46,6 +46,8 @@ dependencies:
   firebase_auth: 5.5.4
   cloud_firestore: 5.6.8
   google_sign_in: 6.2.2
+  # Notifications push (FCM, gratuit sur Spark). 15.2.6 = AGP 8.1.2.
+  firebase_messaging: 15.2.6
   cryptography: ^2.9.0
   # Appels audio/vidéo (WebRTC, chiffrés DTLS-SRTP). 1.1.0 = AGP 7.1.1 / compileSdk 31.
   flutter_webrtc: 1.1.0

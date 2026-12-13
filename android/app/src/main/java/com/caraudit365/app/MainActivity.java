@@ -108,6 +108,7 @@ public class MainActivity extends FlutterActivity {
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
+        createPushChannels();
         safetyChannel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), SAFETY);
         safetyChannel.setMethodCallHandler((call, result) -> {
                     switch (call.method) {
@@ -815,5 +816,34 @@ public class MainActivity extends FlutterActivity {
         }
         android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         if (v != null) v.cancel();
+    }
+
+    // Canaux des notifications push : appels (sonnerie, priorité max) et
+    // le reste (messages, amis, commandes).
+    private void createPushChannels() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        android.app.NotificationManager nm =
+                (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (nm.getNotificationChannel("caraudit_calls") == null) {
+            android.app.NotificationChannel c = new android.app.NotificationChannel(
+                    "caraudit_calls", "Appels", android.app.NotificationManager.IMPORTANCE_HIGH);
+            c.setDescription("Appels vocaux et vidéo entrants");
+            c.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
+                    new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build());
+            c.enableVibration(true);
+            c.setVibrationPattern(new long[]{0, 800, 1200, 800, 1200});
+            c.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(c);
+        }
+        if (nm.getNotificationChannel("caraudit_default") == null) {
+            android.app.NotificationChannel d = new android.app.NotificationChannel(
+                    "caraudit_default", "Messages et activité", android.app.NotificationManager.IMPORTANCE_HIGH);
+            d.setDescription("Messages, demandes d'ami, commandes");
+            nm.createNotificationChannel(d);
+        }
     }
 }

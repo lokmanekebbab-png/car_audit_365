@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // Communauté : type de compte, invitations et discussions entre utilisateurs.
 
 import 'package:caraudit/constants/app_theme.dart';
@@ -7,11 +9,13 @@ import 'package:caraudit/marketplace/market_cloud.dart';
 import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:caraudit/marketplace/social.dart';
+import 'package:caraudit/notifications/push_service.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
+import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -138,6 +142,35 @@ class AccountTypePrompt extends ConsumerStatefulWidget {
 
 class _PromptState extends ConsumerState<AccountTypePrompt> {
   final Set<String> _asked = {};
+  StreamSubscription<Map<String, String>>? _opened;
+
+  @override
+  void initState() {
+    super.initState();
+    _opened = ref.read(pushServiceProvider).opened.listen(_route);
+  }
+
+  @override
+  void dispose() {
+    _opened?.cancel();
+    super.dispose();
+  }
+
+  /// Notification touchée : ouvre l'écran correspondant. (Un appel qui
+  /// sonne encore s'affiche tout seul grâce à l'écoute des appels.)
+  void _route(Map<String, String> d) {
+    if (!mounted) return;
+    switch (d['kind']) {
+      case 'message':
+        openMessages(context);
+      case 'friend' || 'friend_ok':
+        marketPush(context, const InviteScreen());
+      case 'order_paid' || 'order_received':
+        marketPush(context, const OrdersScreen(sales: true));
+      case 'order_shipped':
+        marketPush(context, const OrdersScreen(sales: false));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +181,7 @@ class _PromptState extends ConsumerState<AccountTypePrompt> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           ref.read(chatServiceProvider).ensureKey(me.uid).catchError((_) => '');
+          ref.read(pushServiceProvider).register(me.uid, context.lang.name);
         });
       }
     }
@@ -319,6 +353,9 @@ Future<void> addFriendByCode(
     if (p == null) throw const SocialException('code_unknown');
     final friends =
         await cloud.requestFriend(me.uid, _firstName(me.displayName), p);
+    ref.read(pushServiceProvider).notify(
+        friends ? PushKind.friendOk : PushKind.friend,
+        friends ? '${p.uid}_${me.uid}' : '${me.uid}_${p.uid}');
     // Premier code saisi = parrain (une seule fois, silencieux sinon).
     try {
       await cloud.acceptInvite(me.uid, code);
@@ -564,7 +601,12 @@ class _RequestTile extends ConsumerWidget {
               style: IconButton.styleFrom(
                   backgroundColor: CaTheme.yellow,
                   foregroundColor: CaTheme.ink),
-              onPressed: () => run(() => cloud.respondFriend(link, true)),
+              onPressed: () => run(() async {
+                await cloud.respondFriend(link, true);
+                ref
+                    .read(pushServiceProvider)
+                    .notify(PushKind.friendOk, link.id);
+              }),
               icon: const Icon(Icons.check),
             ),
           ],

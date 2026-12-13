@@ -67,6 +67,7 @@ test('valeurs Firestore et VIN', () => {
 // ------------------------------------------------- routes (faux réseau)
 function fakeWorld() {
   const docs = new Map(); // chemin relatif → objet
+  const pushes = [];
   const checkouts = new Map();
   let n = 0;
   const root = 'projects/caraudit365/databases/(default)/documents';
@@ -85,6 +86,10 @@ function fakeWorld() {
       }
       const c = checkouts.get(u.pathname.split('/').pop());
       return c ? ok(c) : new Response('{}', { status: 404 });
+    }
+    if (u.host === 'fcm.googleapis.com') {
+      pushes.push(JSON.parse(init.body).message);
+      return ok({ name: 'm1' });
     }
     if (u.host === 'rtc.live.cloudflare.com') {
       assert.equal(init.headers.authorization, 'Bearer turn_tok');
@@ -113,7 +118,7 @@ function fakeWorld() {
     }
     throw new Error(`réseau inattendu ${url}`);
   };
-  return { docs, checkouts };
+  return { docs, checkouts, pushes };
 }
 
 const env = {
@@ -607,4 +612,37 @@ test('appels : serveurs ICE (STUN seul ou relais TURN Cloudflare)', async () => 
     delete env.TURN_KEY_ID;
     delete env.TURN_KEY_API_TOKEN;
   }
+});
+
+test('notifications push : seulement pour un événement réel', async () => {
+  const w = fakeWorld();
+  const ta = await idToken(goodClaims('a'));
+  const tb = await idToken(goodClaims('b'));
+  w.docs.set('push_tokens/b', { tokens: ['tokB'], lang: 'ar' });
+  w.docs.set('push_tokens/a', { tokens: ['tokA'], lang: 'fr' });
+  w.docs.set('market_threads/dm_a_b', { participants: ['a', 'b'], names: { a: 'Amine', b: 'Luka' }, lastFrom: 'a' });
+  const r = await call('/push', { body: { kind: 'message', ref: 'dm_a_b' }, token: ta });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.sent, 1);
+  assert.equal(w.pushes[0].token, 'tokB');
+  assert.equal(w.pushes[0].notification.title, 'Amine');
+  assert.equal(w.pushes[0].notification.body, 'رسالة مشفّرة جديدة');
+  // b n'a pas écrit le dernier message : refusé (pas de fausse notification).
+  assert.equal((await call('/push', { body: { kind: 'message', ref: 'dm_a_b' }, token: tb })).status, 403);
+  // Appel vidéo qui sonne.
+  w.docs.set('calls/c1', { caller: 'b', callee: 'a', callerName: 'Luka', video: true, status: 'ringing' });
+  assert.equal((await call('/push', { body: { kind: 'call', ref: 'c1' }, token: ta })).status, 403);
+  await call('/push', { body: { kind: 'call', ref: 'c1' }, token: tb });
+  const last = w.pushes.at(-1);
+  assert.equal(last.token, 'tokA');
+  assert.equal(last.notification.title, 'Appel vidéo de Luka');
+  assert.equal(last.android.notification.channel_id, 'caraudit_calls');
+  assert.equal(last.data.kind, 'call_video');
+  // Demande d'ami puis acceptation.
+  w.docs.set('friends/a_b', { from: 'a', to: 'b', fromName: 'Amine', toName: 'Luka', status: 'pending' });
+  assert.equal((await call('/push', { body: { kind: 'friend_ok', ref: 'a_b' }, token: tb })).status, 403);
+  assert.equal((await call('/push', { body: { kind: 'friend', ref: 'a_b' }, token: ta })).status, 200);
+  assert.equal(w.pushes.at(-1).notification.title, 'طلب صداقة');
+  assert.equal((await call('/push', { body: { kind: 'nope', ref: 'a_b' }, token: ta })).status, 400);
+  assert.equal((await call('/push', { body: { kind: 'friend', ref: '../x' }, token: ta })).status, 400);
 });

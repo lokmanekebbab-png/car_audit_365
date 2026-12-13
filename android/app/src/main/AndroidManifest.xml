@@ -77,6 +77,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/incident_paths" />
         </provider>
+        <!-- Notifications push (FCM) : canal et icône par défaut. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="caraudit_default" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@mipmap/ic_launcher" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

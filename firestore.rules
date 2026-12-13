@@ -487,6 +487,16 @@ service cloud.firestore {
       }
     }
 
+    // push_tokens/{uid} : jetons de notification du compte (lus seulement
+    // par le serveur, qui vérifie chaque événement avant d'envoyer).
+    match /push_tokens/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tokens', 'lang', 'updatedAt'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 5
+        && request.resource.data.lang in ['fr', 'ar', 'en', 'zh'];
+    }
+
     // Clés publiques de chiffrement (messagerie de bout en bout).
     match /market_keys/{uid} {
       allow read: if signedIn();

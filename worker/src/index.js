@@ -38,10 +38,10 @@ import {
   PRO_PRICE, PRO_DAYS, extendExpiry, PRO_DOC_KINDS, PRO_DOC_TYPES, PRO_DOC_LIMIT, proDocMatches,
   buildProDocKey, parseProDocKey, buildListingPhotoKey, parseListingPhotoKey, LISTING_PHOTO_LIMIT, LISTING_VIDEO_LIMIT, isMp4,
   invitePage, commissionOf, DELIVERY_MODES, DELIVERY_FEE_MAX, cleanShipping, newOrderId,
-  DEFAULT_STUN, TURN_TTL, normalizeIce,
+  DEFAULT_STUN, TURN_TTL, normalizeIce, pushText,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-13.4';
+const WORKER_VERSION = '2026-12-13.5';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -88,7 +88,7 @@ let tokenCache = { at: 0, token: null };
 async function gToken(env) {
   if (tokenCache.token && Date.now() - tokenCache.at < 50 * 60_000) return tokenCache.token;
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
-  const assertion = await signServiceJwt(sa, 'https://www.googleapis.com/auth/datastore');
+  const assertion = await signServiceJwt(sa, 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging');
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -157,7 +157,11 @@ async function creditPayment(env, checkout) {
   const md = checkout.metadata || {};
   if (md.kind === 'garage') return creditGarage(env, checkout);
   if (md.kind === 'pro') return creditPro(env, checkout);
-  if (md.kind === 'order') return creditOrder(env, checkout);
+  if (md.kind === 'order') {
+    const r = await creditOrder(env, checkout);
+    if (r.credited && !r.refundDue && r.seller) await sendPush(env, r.seller, 'order_paid', r.title, { ref: r.order });
+    return r;
+  }
   const uid = md.uid;
   const reports = Number(md.reports);
   if (!uid || !OFFERS[reports] || OFFERS[reports] !== Number(checkout.amount)) {
@@ -290,9 +294,89 @@ async function creditOrder(env, checkout) {
           lastFrom: '', lastType: '', lastAt: now, order: id,
         }),
       ],
-      result: { credited: true },
+      result: { credited: true, seller: o.sellerUid, title: o.partTitle, order: id },
     };
   });
+}
+
+// ------------------------------------------------------------ notifications
+/** Envoie une notification à tous les téléphones de [uid] (jamais bloquant). */
+async function sendPush(env, uid, kind, name, data = {}) {
+  try {
+    const d = await fs(env, 'GET', `${fsRoot(env)}/push_tokens/${uid}`);
+    const p = d ? fieldsToObj(d.fields) : null;
+    const tokens = Array.isArray(p?.tokens) ? p.tokens.filter((t) => typeof t === 'string').slice(-5) : [];
+    const text = pushText(kind, p?.lang, name);
+    if (!tokens.length || !text) return 0;
+    let sent = 0;
+    for (const token of tokens) {
+      const call = kind.startsWith('call_');
+      const r = await fetch(`https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await gToken(env)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          message: {
+            token,
+            notification: text,
+            data: Object.fromEntries(Object.entries({ kind, ...data }).map(([k, v]) => [k, String(v)])),
+            android: {
+              priority: 'HIGH',
+              ttl: call ? '45s' : '86400s',
+              notification: { channel_id: call ? 'caraudit_calls' : 'caraudit_default', tag: `${kind}:${data.ref || ''}` },
+            },
+          },
+        }),
+      });
+      if (r.ok) sent++;
+    }
+    return sent;
+  } catch {
+    return 0;
+  }
+}
+
+/** POST /push : l'app signale un événement ; le serveur vérifie qu'il est réel. */
+async function pushRoute(env, user, body) {
+  const kind = String(body.kind || '');
+  const ref = String(body.ref || '');
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(ref)) throw new HttpError(400, 'bad_ref');
+  const get = async (rel) => {
+    const d = await fs(env, 'GET', `${fsRoot(env)}/${rel}`);
+    return d ? fieldsToObj(d.fields) : null;
+  };
+  let to = null;
+  let name = '';
+  let k = kind;
+  if (kind === 'message') {
+    const t = await get(`market_threads/${ref}`);
+    if (!t || !Array.isArray(t.participants) || !t.participants.includes(user.uid) || t.lastFrom !== user.uid) throw new HttpError(403, 'forbidden');
+    to = t.participants.find((u) => u !== user.uid);
+    name = t.names?.[user.uid] || '';
+  } else if (kind === 'call') {
+    const c = await get(`calls/${ref}`);
+    if (!c || c.caller !== user.uid || c.status !== 'ringing') throw new HttpError(403, 'forbidden');
+    to = c.callee;
+    name = c.callerName;
+    k = c.video ? 'call_video' : 'call_audio';
+  } else if (kind === 'friend' || kind === 'friend_ok') {
+    const f = await get(`friends/${ref}`);
+    if (!f) throw new HttpError(403, 'forbidden');
+    if (kind === 'friend' && f.from === user.uid && f.status === 'pending') { to = f.to; name = f.fromName; }
+    else if (kind === 'friend_ok' && f.to === user.uid && f.status === 'accepted') { to = f.from; name = f.toName; }
+    else throw new HttpError(403, 'forbidden');
+  } else if (kind === 'order_shipped' || kind === 'order_received') {
+    const o = await get(`market_orders/${ref}`);
+    if (!o) throw new HttpError(403, 'forbidden');
+    if (kind === 'order_shipped' && o.sellerUid === user.uid && o.status === 'shipped') to = o.buyerUid;
+    else if (kind === 'order_received' && o.buyerUid === user.uid && o.status === 'received') to = o.sellerUid;
+    else throw new HttpError(403, 'forbidden');
+    name = o.partTitle;
+  } else {
+    throw new HttpError(400, 'bad_kind');
+  }
+  if (!to || to === user.uid) throw new HttpError(403, 'forbidden');
+  const sent = await sendPush(env, to, k, name, { ref });
+  return json({ ok: true, sent });
 }
 
 async function orderCheckout(env, user, url, body) {
@@ -828,6 +912,8 @@ async function route(req, env) {
   if (req.method === 'DELETE' && p.startsWith('/sos/')) return sosDeleteRoute(env, user, p);
 
   const body = await req.json().catch(() => ({}));
+
+  if (req.method === 'POST' && p === '/push') return pushRoute(env, user, body);
 
   if (req.method === 'POST' && p === '/checkout') {
     const reports = Number(body.reports);
