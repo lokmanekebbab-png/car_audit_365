@@ -495,17 +495,33 @@ class _ProfileCard extends StatelessWidget {
         u.displayName.isEmpty ? '?' : u.displayName[0].toUpperCase();
     return CaCard(
       child: Row(children: [
-        CircleAvatar(
-          radius: 26,
-          backgroundColor: CaTheme.yellow,
-          foregroundImage:
-              u.photoUrl == null ? null : NetworkImage(u.photoUrl!),
-          child: Text(initials,
-              style: const TextStyle(
-                  color: CaTheme.ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 20)),
-        ),
+        Consumer(builder: (context, ref, _) {
+          final mine = ref.watch(myProfileProvider).valueOrNull;
+          if (mine != null && mine.avatar.isNotEmpty) {
+            return GestureDetector(
+              onTap: () => openPublicProfile(context, mine),
+              child: UserAvatar(
+                  uid: mine.uid,
+                  name: mine.name,
+                  radius: 26,
+                  avatarKey: mine.avatar),
+            );
+          }
+          return GestureDetector(
+            onTap: mine == null ? null : () => openPublicProfile(context, mine),
+            child: CircleAvatar(
+              radius: 26,
+              backgroundColor: CaTheme.yellow,
+              foregroundImage:
+                  u.photoUrl == null ? null : NetworkImage(u.photoUrl!),
+              child: Text(initials,
+                  style: const TextStyle(
+                      color: CaTheme.ink,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 20)),
+            ),
+          );
+        }),
         const SizedBox(width: 14),
         Expanded(
           child:

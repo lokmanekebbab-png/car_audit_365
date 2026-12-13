@@ -468,7 +468,12 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt', 'bio', 'wilaya', 'since', 'city', 'job', 'role', 'seller', 'activity',
-             'langs', 'brands', 'msgFrom', 'proVerified'])
+             'langs', 'brands', 'msgFrom', 'proVerified', 'avatar', 'cover'])
+        // Photos de profil et de couverture : JPEG envoyés par l'utilisateur lui-même.
+        && (request.resource.data.get('avatar', '') == ''
+            || request.resource.data.get('avatar', '').matches('mp/' + uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]jpg'))
+        && (request.resource.data.get('cover', '') == ''
+            || request.resource.data.get('cover', '').matches('mp/' + uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]jpg'))
         && request.resource.data.get('langs', []) is list && request.resource.data.get('langs', []).size() <= 6
         && request.resource.data.get('brands', []) is list && request.resource.data.get('brands', []).size() <= 8
         && request.resource.data.get('msgFrom', 'all') in ['all', 'friends']

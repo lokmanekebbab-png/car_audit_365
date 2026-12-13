@@ -30,6 +30,8 @@ class UserProfile {
   final List<String> brands; // marques de prédilection / spécialité
   final String msgFrom; // all | friends : qui peut m'écrire
   final bool proVerified; // posé par l'administrateur (RC/NIF/NIS contrôlés)
+  final String avatar; // photo de profil (clé serveur mp/{uid}/….jpg)
+  final String cover; // photo de couverture
   const UserProfile(
       {required this.uid,
       required this.name,
@@ -45,7 +47,28 @@ class UserProfile {
       this.langs = const [],
       this.brands = const [],
       this.msgFrom = 'all',
-      this.proVerified = false});
+      this.proVerified = false,
+      this.avatar = '',
+      this.cover = ''});
+
+  UserProfile withPhotos({String? avatar, String? cover}) => UserProfile(
+      uid: uid,
+      name: name,
+      code: code,
+      since: since,
+      proVerified: proVerified,
+      bio: bio,
+      wilaya: wilaya,
+      city: city,
+      job: job,
+      role: role,
+      seller: seller,
+      activity: activity,
+      langs: langs,
+      brands: brands,
+      msgFrom: msgFrom,
+      avatar: avatar ?? this.avatar,
+      cover: cover ?? this.cover);
 
   bool get sells => role == 'seller' || role == 'both';
   bool get isPro => sells && seller == 'pro';
@@ -59,6 +82,8 @@ class UserProfile {
         code: code,
         since: since,
         proVerified: proVerified,
+        avatar: avatar,
+        cover: cover,
         bio: m.bio,
         wilaya: m.wilaya,
         city: m.city,
@@ -86,6 +111,7 @@ class UserProfile {
   /// Taux de remplissage du profil (0 à 1), pour inciter à le compléter.
   double get completeness {
     final checks = [
+      avatar.isNotEmpty,
       bio.isNotEmpty,
       wilaya.isNotEmpty,
       city.isNotEmpty,
@@ -268,6 +294,9 @@ abstract class SocialCloud {
   /// Met à jour la présentation et la wilaya affichées sur le profil public.
   Future<void> updateProfile(String uid, ProfileEdit e);
 
+  /// Change la photo de profil et/ou de couverture ('' = retirer).
+  Future<void> updatePhotos(String uid, {String? avatar, String? cover});
+
   /// Enregistre le parrain (une seule fois) et renvoie son profil.
   Future<UserProfile> acceptInvite(String me, String code);
   Stream<List<Contact>> contacts(String me);
@@ -341,7 +370,17 @@ class FirestoreSocialCloud implements SocialCloud {
       langs: [for (final x in (m['langs'] as List?) ?? const []) '$x'],
       brands: [for (final x in (m['brands'] as List?) ?? const []) '$x'],
       msgFrom: m['msgFrom'] == 'friends' ? 'friends' : 'all',
-      proVerified: m['proVerified'] == true);
+      proVerified: m['proVerified'] == true,
+      avatar: '${m['avatar'] ?? ''}',
+      cover: '${m['cover'] ?? ''}');
+
+  @override
+  Future<void> updatePhotos(String uid, {String? avatar, String? cover}) =>
+      _db.collection('market_profiles').doc(uid).set({
+        if (avatar != null) 'avatar': avatar,
+        if (cover != null) 'cover': cover,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 
   @override
   Future<void> updateProfile(String uid, ProfileEdit e) =>
@@ -490,6 +529,12 @@ class MemorySocialCloud implements SocialCloud {
 
   @override
   Future<UserProfile?> profile(String uid) async => profiles[uid];
+
+  @override
+  Future<void> updatePhotos(String uid, {String? avatar, String? cover}) async {
+    final p = profiles[uid];
+    if (p != null) profiles[uid] = p.withPhotos(avatar: avatar, cover: cover);
+  }
 
   @override
   Future<void> updateProfile(String uid, ProfileEdit e) async {

@@ -318,6 +318,14 @@ final _media = MemoryMediaService();
 final _social = MemorySocialCloud();
 final _reels = MemoryReelsCloud();
 
+void _seedAvatars() {
+  Uint8List crop(String f, bool cover) =>
+      cropProfilePhoto((File(f).readAsBytesSync(), cover))!;
+  _pro.files['mp/u1/avatar.jpg'] = crop('assets/clio_samples/2.jpeg', false);
+  _pro.files['mp/u1/cover.jpg'] = crop('tool/screens/samples/clio1.jpg', true);
+  _pro.files['mp/u4/avatar.jpg'] = crop('assets/partner_samples/2.jpeg', false);
+}
+
 void _seedReels() {
   final now = DateTime.now();
   final imgs = [
@@ -424,7 +432,9 @@ Future<void> _seedSocial() async {
       activity: 'Pièces détachées',
       langs: ['ar', 'dz', 'fr'],
       brands: ['Volkswagen', 'Seat', 'Skoda', 'Audi'],
-      proVerified: true);
+      proVerified: true,
+      avatar: 'mp/u1/avatar.jpg',
+      cover: 'mp/u1/cover.jpg');
   _social.profiles['u3'] =
       const UserProfile(uid: 'u3', name: 'Amine', code: 'R4D8TZ');
   _social.profiles['u4'] = UserProfile(
@@ -440,7 +450,8 @@ Future<void> _seedSocial() async {
       seller: 'pro',
       activity: 'Garage / mécanique',
       langs: ['ar', 'dz', 'tz', 'fr'],
-      brands: ['Renault', 'Dacia', 'Peugeot']);
+      brands: ['Renault', 'Dacia', 'Peugeot'],
+      avatar: 'mp/u4/avatar.jpg');
   _social.profiles['u9'] = UserProfile(
       uid: 'u9',
       name: 'Walid',
@@ -947,6 +958,7 @@ void main() {
     _seedPro();
     await _seedSocial();
     _seedReels();
+    _seedAvatars();
     FallWatcher.debugDisabled = true;
     VehiclePreviewScreen.minScan = Duration.zero;
     SearchSound.enabled = false;
@@ -1715,4 +1727,9 @@ void main() {
       'market 150 pieces sponsorisees',
       (t) => shot(t, '150_pieces_sponsorisees', const PartsHomeScreen(),
           user: luka));
+  testWidgets(
+      'market 151 changer photo',
+      (t) => shot(t, '151_changer_photo',
+          PublicProfileScreen(profile: _social.profiles['u1']!),
+          user: luka, tap: 'profile-avatar'));
 }

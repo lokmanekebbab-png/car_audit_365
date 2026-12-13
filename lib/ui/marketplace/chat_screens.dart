@@ -239,14 +239,7 @@ class _ThreadTile extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: () => marketPush(context, ChatScreen(thread: t)),
-        leading: CircleAvatar(
-          backgroundColor: CaTheme.yellow,
-          foregroundColor: CaTheme.ink,
-          child: Text((t.otherName(me).isEmpty ? '?' : t.otherName(me))
-              .characters
-              .first
-              .toUpperCase()),
-        ),
+        leading: UserAvatar(uid: t.otherUid(me), name: t.otherName(me)),
         title: Row(children: [
           Expanded(
             child: Text(

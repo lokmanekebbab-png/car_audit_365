@@ -467,4 +467,6 @@ const Map<String, Tr> kProTranslations = {
   'Ton annonce passe en tête des résultats et de l\'accueil Marketplace.': Tr('يظهر إعلانك في أعلى النتائج والصفحة الرئيسية للسوق.', 'Your listing goes to the top of results and the Marketplace home.', '你的广告将置顶于搜索结果和市场首页。'),
   'Ta pièce passe en tête de la liste des pièces et accessoires.': Tr('تظهر قطعتك في أعلى قائمة القطع والإكسسوارات.', 'Your part goes to the top of the parts and accessories list.', '你的配件将置顶于零件与配件列表。'),
   'Vidéo trop longue ({n} secondes au maximum).': Tr('الفيديو طويل جدًا ({n} ثانية كحد أقصى).', 'Video too long ({n} seconds max).', '视频过长（最长 {n} 秒）。'),
+  'Retirer la photo': Tr('إزالة الصورة', 'Remove photo', '移除照片'),
+  'Image illisible. Choisis une photo JPEG ou PNG.': Tr('صورة غير مقروءة. اختر صورة JPEG أو PNG.', 'Unreadable image. Choose a JPEG or PNG photo.', '无法读取图片。请选择 JPEG 或 PNG 照片。'),
 };
