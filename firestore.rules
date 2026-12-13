@@ -457,6 +457,45 @@ service cloud.firestore {
       }
     }
 
+    // ---- Stories : photo ou vidéo visible 24 h. viewers = ['*'] (tout le
+    // monde) ou la liste des amis choisie par l'auteur (+ lui-même).
+    match /market_stories/{id} {
+      allow read: if signedIn() && ('*' in resource.data.viewers
+        || request.auth.uid in resource.data.viewers);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'media', 'type', 'duration',
+             'text', 'bg', 'viewers', 'createdAt', 'expiresAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 40
+        && request.resource.data.type in ['photo', 'video', 'text']
+        && request.resource.data.media is string
+        && (request.resource.data.type == 'text'
+            ? request.resource.data.media == ''
+            : request.resource.data.media.matches('mp/' + request.auth.uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]'
+                + (request.resource.data.type == 'video' ? 'mp4' : 'jpg')))
+        && request.resource.data.duration is int && request.resource.data.duration >= 1 && request.resource.data.duration <= 30
+        && request.resource.data.text is string && request.resource.data.text.size() <= 200
+        && request.resource.data.bg is int
+        && request.resource.data.viewers == ['*']
+        && request.resource.data.createdAt == request.time
+        // 24 h à partir de l'horloge du téléphone (tolérance d'une heure).
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time + duration.value(23, 'h')
+        && request.resource.data.expiresAt <= request.time + duration.value(25, 'h');
+      allow update: if false;
+      allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+
+      // « Vu par » : chacun note sa propre vue ; seul l'auteur lit la liste.
+      match /views/{uid} {
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'at'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.at == request.time;
+        allow read: if signedIn() && (request.auth.uid == uid
+          || get(/databases/$(database)/documents/market_stories/$(id)).data.ownerUid == request.auth.uid);
+      }
+    }
+
     function areFriends(a, b) {
       return (exists(/databases/$(database)/documents/friends/$(a + '_' + b))
                 && get(/databases/$(database)/documents/friends/$(a + '_' + b)).data.status == 'accepted')
@@ -468,7 +507,12 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt', 'bio', 'wilaya', 'since', 'city', 'job', 'role', 'seller', 'activity',
-             'langs', 'brands', 'msgFrom', 'proVerified'])
+             'langs', 'brands', 'msgFrom', 'proVerified', 'avatar', 'cover'])
+        // Photos de profil et de couverture : JPEG envoyés par l'utilisateur lui-même.
+        && (request.resource.data.get('avatar', '') == ''
+            || request.resource.data.get('avatar', '').matches('mp/' + uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]jpg'))
+        && (request.resource.data.get('cover', '') == ''
+            || request.resource.data.get('cover', '').matches('mp/' + uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]jpg'))
         && request.resource.data.get('langs', []) is list && request.resource.data.get('langs', []).size() <= 6
         && request.resource.data.get('brands', []) is list && request.resource.data.get('brands', []).size() <= 8
         && request.resource.data.get('msgFrom', 'all') in ['all', 'friends']

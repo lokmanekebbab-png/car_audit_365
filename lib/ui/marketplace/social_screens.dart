@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 // Communauté : type de compte, invitations et discussions entre utilisateurs.
 
@@ -12,6 +13,7 @@ import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:caraudit/marketplace/reels.dart';
 import 'package:caraudit/marketplace/social.dart';
+import 'package:caraudit/marketplace/stories.dart';
 import 'package:caraudit/notifications/push_service.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
@@ -20,10 +22,15 @@ import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/marketplace/reels_screens.dart';
+import 'package:caraudit/ui/marketplace/stories_screens.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/helpers/rear_camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -312,6 +319,7 @@ String socialError(BuildContext context, Object e) =>
       'already_invited' => 'Tu as déjà utilisé un code d\'invitation.',
       'already_friends' => 'Vous êtes déjà amis.',
       'already_requested' => 'Demande déjà envoyée, en attente de réponse.',
+      'bad_image' => 'Image illisible. Choisis une photo JPEG ou PNG.',
       _ => 'Impossible pour le moment. Vérifie ta connexion puis réessaie.',
     });
 
@@ -539,11 +547,199 @@ class _InviteState extends ConsumerState<InviteScreen> {
   }
 }
 
-Widget _avatar(String name) => CircleAvatar(
+/// Recadre une photo : carré 512 px (profil) ou 3:1 1500 px (couverture),
+/// orientation EXIF appliquée, JPEG. Null si l'image est illisible.
+Uint8List? cropProfilePhoto((Uint8List, bool) a) {
+  final (bytes, cover) = a;
+  final d = img.decodeImage(bytes);
+  if (d == null) return null;
+  var im = img.bakeOrientation(d);
+  final ratio = cover ? 3.0 : 1.0;
+  var w = im.width, h = (im.width / ratio).round();
+  if (h > im.height) {
+    h = im.height;
+    w = (h * ratio).round();
+  }
+  im = img.copyCrop(im,
+      x: (im.width - w) ~/ 2, y: (im.height - h) ~/ 2, width: w, height: h);
+  final target = cover ? 1500 : 512;
+  if (im.width > target) im = img.copyResize(im, width: target);
+  return Uint8List.fromList(img.encodeJpg(im, quality: 85));
+}
+
+/// Photo de profil d'un utilisateur (ou son initiale).
+class UserAvatar extends ConsumerWidget {
+  final String uid;
+  final String name;
+  final double radius;
+  final String? avatarKey; // connu : évite de relire le profil
+  const UserAvatar(
+      {super.key,
+      required this.uid,
+      required this.name,
+      this.radius = 20,
+      this.avatarKey});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = avatarKey ??
+        (uid.isEmpty
+            ? ''
+            : ref.watch(publicProfileProvider(uid)).valueOrNull?.avatar ?? '');
+    final photo =
+        key.isEmpty ? null : ref.watch(listingPhotoProvider(key)).valueOrNull;
+    return CircleAvatar(
+      radius: radius,
       backgroundColor: CaTheme.yellow,
       foregroundColor: CaTheme.ink,
-      child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase()),
+      backgroundImage: photo == null ? null : MemoryImage(photo),
+      child: photo != null
+          ? null
+          : Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              style: TextStyle(
+                  fontSize: radius * .8, fontWeight: FontWeight.w800)),
     );
+  }
+}
+
+/// Couverture + photo de profil (avec boutons « changer » sur mon profil).
+class ProfileHeaderPhotos extends ConsumerWidget {
+  final UserProfile profile;
+  final bool mine;
+  final bool busy;
+  final void Function(bool cover) onPick;
+  const ProfileHeaderPhotos(
+      {super.key,
+      required this.profile,
+      required this.mine,
+      required this.onPick,
+      this.busy = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = profile;
+    final cover = p.cover.isEmpty
+        ? null
+        : ref.watch(listingPhotoProvider(p.cover)).valueOrNull;
+    Widget camera(String key, VoidCallback onTap) => Material(
+          color: Colors.black54,
+          shape: const CircleBorder(),
+          child: InkWell(
+            key: Key(key),
+            customBorder: const CircleBorder(),
+            onTap: busy ? null : onTap,
+            child: const Padding(
+              padding: EdgeInsets.all(8),
+              child: Icon(Icons.photo_camera, color: Colors.white, size: 20),
+            ),
+          ),
+        );
+    return SizedBox(
+      height: 190,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 140,
+          child: cover != null
+              ? Image.memory(cover, fit: BoxFit.cover, gaplessPlayback: true)
+              : const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF1B1B1B), Color(0xFF3A3220)]),
+                  ),
+                  child: RadarCoverPattern()),
+        ),
+        if (mine)
+          PositionedDirectional(
+              top: 10,
+              end: 10,
+              child: camera('profile-cover', () => onPick(true))),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Center(
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor, shape: BoxShape.circle),
+                child: Builder(builder: (context) {
+                  final g = ref
+                      .watch(storyGroupsProvider)
+                      .where((g) => g.uid == p.uid)
+                      .firstOrNull;
+                  final avatar = UserAvatar(
+                      uid: p.uid,
+                      name: p.name,
+                      radius: g == null ? 46 : 41,
+                      avatarKey: p.avatar);
+                  if (g == null) return avatar;
+                  final seen = ref.watch(seenStoriesProvider);
+                  return GestureDetector(
+                    key: const Key('profile-story'),
+                    onTap: () => openStories(context, [g], 0),
+                    child: StoryRing(
+                        unseen: g.stories.any((s) => !seen.contains(s.id)),
+                        child: avatar),
+                  );
+                }),
+              ),
+              if (p.isPro && p.proVerified)
+                Positioned(
+                  left: 2,
+                  bottom: 4,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        shape: BoxShape.circle),
+                    child: const Icon(Icons.verified,
+                        color: Color(0xFF1E88E5), size: 24),
+                  ),
+                ),
+              if (mine)
+                Positioned(
+                    right: -2,
+                    bottom: 2,
+                    child: camera('profile-avatar', () => onPick(false))),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Motif discret (points) quand il n'y a pas de couverture.
+class RadarCoverPattern extends StatelessWidget {
+  const RadarCoverPattern({super.key});
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _DotsPainter(), child: const SizedBox.expand());
+}
+
+class _DotsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = CaTheme.yellow.withValues(alpha: .22);
+    for (double x = 8; x < size.width; x += 18) {
+      for (double y = 8; y < size.height; y += 18) {
+        canvas.drawCircle(Offset(x, y), 1.3, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+Widget _avatar(String name, [String uid = '']) =>
+    UserAvatar(uid: uid, name: name);
 
 class _RequestTile extends ConsumerWidget {
   final FriendLink link;
@@ -575,7 +771,7 @@ class _RequestTile extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
           child: Row(children: [
-            _avatar(name),
+            _avatar(name, link.otherUid(me)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -639,7 +835,7 @@ class BuddyTile extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: _avatar(p.name),
+        leading: _avatar(p.name, p.uid),
         title: Text(p.name.isEmpty ? context.tr('Utilisateur') : p.name,
             style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle:
@@ -892,6 +1088,59 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
     });
   }
 
+  /// Choisit, recadre et envoie la photo de profil ou de couverture.
+  Future<void> _changePhoto(UserProfile p, {required bool cover}) async {
+    final has = cover ? p.cover.isNotEmpty : p.avatar.isNotEmpty;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(c.tr('Choisir dans la galerie')),
+            onTap: () => Navigator.pop(c, 'gallery'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(c.tr('Prendre une photo')),
+            onTap: () => Navigator.pop(c, 'camera'),
+          ),
+          if (has)
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: Text(c.tr('Retirer la photo')),
+              onTap: () => Navigator.pop(c, 'remove'),
+            ),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final social = ref.read(socialCloudProvider);
+    final media = ref.read(proCloudProvider);
+    final old = cover ? p.cover : p.avatar;
+    await _run(() async {
+      var key = '';
+      if (choice != 'remove') {
+        final x = await RearCamera.pick(
+            source:
+                choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+            maxWidth: 2000,
+            imageQuality: 90);
+        if (x == null) return;
+        final jpg =
+            await compute(cropProfilePhoto, (await x.readAsBytes(), cover));
+        if (jpg == null) throw const SocialException('bad_image');
+        key = await media.uploadListingPhoto(jpg);
+      }
+      await social.updatePhotos(p.uid,
+          avatar: cover ? null : key, cover: cover ? key : null);
+      if (old.isNotEmpty) media.deleteListingMedia(old);
+      ref.invalidate(publicProfileProvider(p.uid));
+      ref.invalidate(myProfileProvider);
+    });
+  }
+
   Future<void> _edit(UserProfile p) async {
     final saved = await Navigator.of(context).push<bool>(
         MaterialPageRoute(builder: (_) => EditPublicProfileScreen(profile: p)));
@@ -988,85 +1237,76 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         CaCard(
+          padding: EdgeInsets.zero,
           child: Column(children: [
-            Stack(clipBehavior: Clip.none, children: [
-              CircleAvatar(
-                radius: 40,
-                backgroundColor: CaTheme.yellow,
-                foregroundColor: CaTheme.ink,
-                child: Text(name.characters.first.toUpperCase(),
+            ProfileHeaderPhotos(
+                profile: p,
+                mine: mine,
+                busy: _busy,
+                onPick: (cover) => _changePhoto(p, cover: cover)),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(children: [
+                const SizedBox(height: 12),
+                Text(name,
                     style: const TextStyle(
-                        fontSize: 34, fontWeight: FontWeight.w800)),
-              ),
-              if (p.isPro && p.proVerified)
-                Positioned(
-                  right: -2,
-                  bottom: -2,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        shape: BoxShape.circle),
-                    child: const Icon(Icons.verified,
-                        color: Color(0xFF1E88E5), size: 24),
-                  ),
-                ),
-            ]),
-            const SizedBox(height: 12),
-            Text(name,
-                style:
-                    const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            if (p.isPro && p.activity.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(context.tr(p.activity),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600)),
-            ] else if (p.job.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(p.job,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600)),
-            ],
-            const SizedBox(height: 6),
-            if (p.code.isNotEmpty)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('ID ', style: TextStyle(color: context.muted)),
-                SelectableText(p.code,
-                    key: const Key('profile-code'),
-                    style: CaTheme.mono(
-                        size: 16, weight: FontWeight.w700, letterSpacing: 3)),
+                        fontSize: 24, fontWeight: FontWeight.w800)),
+                if (p.isPro && p.activity.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(context.tr(p.activity),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w600)),
+                ] else if (p.job.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(p.job,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w600)),
+                ],
+                const SizedBox(height: 6),
+                if (p.code.isNotEmpty)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('ID ', style: TextStyle(color: context.muted)),
+                    SelectableText(p.code,
+                        key: const Key('profile-code'),
+                        style: CaTheme.mono(
+                            size: 16,
+                            weight: FontWeight.w700,
+                            letterSpacing: 3)),
+                  ]),
+                const SizedBox(height: 10),
+                Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (p.role.isNotEmpty)
+                        _chip(context, Icons.swap_horiz,
+                            context.tr(kRoleLabels[p.role] ?? '')),
+                      if (p.sells && p.seller == 'private')
+                        _chip(context, Icons.person_outline,
+                            context.tr('Vendeur particulier')),
+                      if (p.isPro)
+                        _chip(
+                            context,
+                            p.proVerified
+                                ? Icons.verified
+                                : Icons.storefront_outlined,
+                            context.tr(p.proVerified
+                                ? 'Professionnel vérifié'
+                                : 'Professionnel · vérification en cours'),
+                            strong: p.proVerified),
+                    ]),
+                if (p.bio.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(p.bio, textAlign: TextAlign.center),
+                ],
+                const SizedBox(height: 6),
+                SellerRatingRow(p.uid),
               ]),
-            const SizedBox(height: 10),
-            Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  if (p.role.isNotEmpty)
-                    _chip(context, Icons.swap_horiz,
-                        context.tr(kRoleLabels[p.role] ?? '')),
-                  if (p.sells && p.seller == 'private')
-                    _chip(context, Icons.person_outline,
-                        context.tr('Vendeur particulier')),
-                  if (p.isPro)
-                    _chip(
-                        context,
-                        p.proVerified
-                            ? Icons.verified
-                            : Icons.storefront_outlined,
-                        context.tr(p.proVerified
-                            ? 'Professionnel vérifié'
-                            : 'Professionnel · vérification en cours'),
-                        strong: p.proVerified),
-                ]),
-            if (p.bio.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(p.bio, textAlign: TextAlign.center),
-            ],
-            const SizedBox(height: 6),
-            SellerRatingRow(p.uid),
+            ),
           ]),
         ),
         const SizedBox(height: 12),

@@ -63,6 +63,8 @@ import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/marketplace/reels.dart';
+import 'package:caraudit/marketplace/stories.dart';
+import 'package:caraudit/ui/marketplace/stories_screens.dart';
 import 'package:caraudit/ui/marketplace/reels_screens.dart';
 import 'package:caraudit/marketplace/social.dart';
 import 'package:caraudit/marketplace/calls.dart';
@@ -166,6 +168,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       proCloudProvider.overrideWithValue(_pro),
       socialCloudProvider.overrideWithValue(_social),
       reelsCloudProvider.overrideWithValue(_reels),
+      storiesCloudProvider.overrideWithValue(_stories),
       callSignalingProvider.overrideWithValue(MemoryCallSignaling()),
       pushServiceProvider.overrideWithValue(NoopPushService()),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
@@ -317,6 +320,64 @@ final _media = MemoryMediaService();
 // Communauté : profils, parrainages, discussion directe.
 final _social = MemorySocialCloud();
 final _reels = MemoryReelsCloud();
+final _stories = MemoryStoriesCloud();
+
+void _seedStories() {
+  final now = DateTime.now();
+  _pro.files['mp/u1/st1.jpg'] =
+      File('tool/screens/samples/clio3.jpg').readAsBytesSync();
+  _pro.files['mp/u4/st2.jpg'] =
+      File('assets/nissan_samples/1.jpeg').readAsBytesSync();
+  _pro.files['mp/u3/st4.jpg'] =
+      File('assets/clio_samples/4.jpeg').readAsBytesSync();
+  Story st(String id, String uid, String name, String type,
+          {String media = '',
+          String text = '',
+          int bg = 0,
+          int hours = 1,
+          bool friends = false}) =>
+      Story(
+          id: id,
+          ownerUid: uid,
+          ownerName: name,
+          type: type,
+          media: media,
+          text: text,
+          bg: bg,
+          friendsOnly: friends,
+          createdAt: now.subtract(Duration(hours: hours)),
+          expiresAt: now.add(Duration(hours: 24 - hours)));
+  _stories.stories.addAll([
+    st('st1', 'u1', 'Luka', 'photo',
+        media: 'mp/u1/st1.jpg', text: 'Prête pour la vente !', bg: 1, hours: 2),
+    st('st2', 'u4', 'Karim', 'photo',
+        media: 'mp/u4/st2.jpg',
+        text: 'Arrivage de plaquettes Bosch ce matin',
+        bg: 0,
+        hours: 3),
+    st('st3', 'u4', 'Karim', 'text',
+        text: 'Garage ouvert ce samedi de 8 h à 14 h', bg: 2, hours: 1),
+    st('st5', 'u5', 'Yasmine', 'text',
+        text: 'Qui connaît un bon carrossier à Oran ?',
+        bg: 5,
+        hours: 5,
+        friends: true),
+    st('st4', 'u3', 'Amine', 'photo', media: 'mp/u3/st4.jpg', hours: 9),
+  ]);
+  _stories.seenBy['st1'] = [
+    StoryView('u4', 'Karim', now.subtract(const Duration(minutes: 20))),
+    StoryView('u5', 'Yasmine', now.subtract(const Duration(minutes: 50))),
+    StoryView('u9', 'Walid', now.subtract(const Duration(hours: 1))),
+  ];
+}
+
+void _seedAvatars() {
+  Uint8List crop(String f, bool cover) =>
+      cropProfilePhoto((File(f).readAsBytesSync(), cover))!;
+  _pro.files['mp/u1/avatar.jpg'] = crop('assets/clio_samples/2.jpeg', false);
+  _pro.files['mp/u1/cover.jpg'] = crop('tool/screens/samples/clio1.jpg', true);
+  _pro.files['mp/u4/avatar.jpg'] = crop('assets/partner_samples/2.jpeg', false);
+}
 
 void _seedReels() {
   final now = DateTime.now();
@@ -355,7 +416,10 @@ void _seedReels() {
           createdAt: now.subtract(Duration(hours: hours)),
           boostUntil: boost ? now.add(const Duration(days: 6)) : null);
   _reels.reels.addAll([
-    reel(0, 'u1', 'Luka',
+    reel(
+        0,
+        'u1',
+        'Luka',
         'Clio 4 Limited 2018 : tour complet avant la vente. Carnet à jour, vérifiée CarAudit365.',
         'car',
         brand: 'Renault',
@@ -364,7 +428,10 @@ void _seedReels() {
         comments: 86,
         hours: 20,
         boost: true),
-    reel(1, 'u4', 'Karim',
+    reel(
+        1,
+        'u4',
+        'Karim',
         'Vidange + filtres sur Nissan Sunny en 12 minutes. Les bonnes références à demander.',
         'repair',
         brand: 'Nissan',
@@ -379,8 +446,7 @@ void _seedReels() {
     reel(3, 'u3', 'Amine', 'Road trip Constantine → Djanet avec ma Clio.',
         'trip',
         brand: 'Renault', likes: 9100, comments: 530, hours: 48, duration: 75),
-    reel(4, 'u9', 'Walid', '3 conseils avant d\'acheter une occasion.',
-        'tips',
+    reel(4, 'u9', 'Walid', '3 conseils avant d\'acheter une occasion.', 'tips',
         likes: 410, comments: 37, hours: 3, duration: 41),
     reel(5, 'u6', 'Nadia', 'Avant / après polissage des optiques.', 'repair',
         likes: 220, comments: 9, hours: 2, duration: 24),
@@ -407,6 +473,7 @@ void _seedReels() {
         at: now.subtract(const Duration(hours: 8))),
   ];
 }
+
 late ChatThread _dm;
 
 Future<void> _seedSocial() async {
@@ -415,7 +482,8 @@ Future<void> _seedSocial() async {
       name: 'Luka',
       code: 'K7Q2MX',
       wilaya: '25 Constantine',
-      bio: 'Passionné d\'automobile. Je vends des pièces Volkswagen d\'origine.',
+      bio:
+          'Passionné d\'automobile. Je vends des pièces Volkswagen d\'origine.',
       since: DateTime(2026, 12, 11),
       city: 'El Khroub',
       job: 'Gérant de magasin',
@@ -424,7 +492,9 @@ Future<void> _seedSocial() async {
       activity: 'Pièces détachées',
       langs: ['ar', 'dz', 'fr'],
       brands: ['Volkswagen', 'Seat', 'Skoda', 'Audi'],
-      proVerified: true);
+      proVerified: true,
+      avatar: 'mp/u1/avatar.jpg',
+      cover: 'mp/u1/cover.jpg');
   _social.profiles['u3'] =
       const UserProfile(uid: 'u3', name: 'Amine', code: 'R4D8TZ');
   _social.profiles['u4'] = UserProfile(
@@ -440,7 +510,8 @@ Future<void> _seedSocial() async {
       seller: 'pro',
       activity: 'Garage / mécanique',
       langs: ['ar', 'dz', 'tz', 'fr'],
-      brands: ['Renault', 'Dacia', 'Peugeot']);
+      brands: ['Renault', 'Dacia', 'Peugeot'],
+      avatar: 'mp/u4/avatar.jpg');
   _social.profiles['u9'] = UserProfile(
       uid: 'u9',
       name: 'Walid',
@@ -947,6 +1018,8 @@ void main() {
     _seedPro();
     await _seedSocial();
     _seedReels();
+    _seedAvatars();
+    _seedStories();
     FallWatcher.debugDisabled = true;
     VehiclePreviewScreen.minScan = Duration.zero;
     SearchSound.enabled = false;
@@ -1654,7 +1727,9 @@ void main() {
           user: luka));
   testWidgets(
       'market 138 profil public ami',
-      (t) => shot(t, '138_profil_public_ami',
+      (t) => shot(
+          t,
+          '138_profil_public_ami',
           const PublicProfileScreen(
               profile: UserProfile(uid: 'u6', name: 'Nadia', code: 'N3F7KD')),
           user: luka));
@@ -1690,8 +1765,7 @@ void main() {
       'market 145 reels commentaires',
       (t) => shot(t, '145_reels_commentaires', const ReelsFeedScreen(),
           user: luka, tap: 'reel-comments', settle: false));
-  testWidgets(
-      'market 146 mes reels',
+  testWidgets('market 146 mes reels',
       (t) => shot(t, '146_mes_reels', const MyReelsScreen(), user: luka));
   testWidgets(
       'market 147 boost',
@@ -1705,7 +1779,8 @@ void main() {
           ReelComposerScreen(
               path: '',
               demoDuration: const Duration(seconds: 42),
-              demoThumb: File('tool/screens/samples/clio3.jpg').readAsBytesSync()),
+              demoThumb:
+                  File('tool/screens/samples/clio3.jpg').readAsBytesSync()),
           user: luka));
   testWidgets(
       'market 149 reels arabe',
@@ -1715,4 +1790,47 @@ void main() {
       'market 150 pieces sponsorisees',
       (t) => shot(t, '150_pieces_sponsorisees', const PartsHomeScreen(),
           user: luka));
+  testWidgets(
+      'market 151 changer photo',
+      (t) => shot(t, '151_changer_photo',
+          PublicProfileScreen(profile: _social.profiles['u1']!),
+          user: luka, tap: 'profile-avatar'));
+  StoryGroup grp(String uid) => StoryGroup(
+      uid,
+      _stories.stories.firstWhere((x) => x.ownerUid == uid).ownerName,
+      _stories.stories.where((x) => x.ownerUid == uid).toList());
+  testWidgets(
+      'market 152 story photo',
+      (t) => shot(t, '152_story_photo',
+          StoryViewerScreen(groups: [grp('u4')], autoplay: false),
+          user: luka, settle: false));
+  testWidgets(
+      'market 153 story texte',
+      (t) => shot(t, '153_story_texte',
+          StoryViewerScreen(groups: [grp('u5')], autoplay: false),
+          user: luka, settle: false));
+  testWidgets(
+      'market 154 ma story vues',
+      (t) => shot(t, '154_ma_story_vues',
+          StoryViewerScreen(groups: [grp('u1')], autoplay: false),
+          user: luka, settle: false, tap: 'story-views'));
+  testWidgets(
+      'market 155 nouvelle story texte',
+      (t) => shot(t, '155_nouvelle_story_texte',
+          const StoryComposerScreen(type: 'text'),
+          user: luka));
+  testWidgets(
+      'market 156 nouvelle story photo',
+      (t) => shot(
+          t,
+          '156_nouvelle_story_photo',
+          StoryComposerScreen(
+              type: 'photo',
+              photo: File('assets/clio_samples/1.jpeg').readAsBytesSync()),
+          user: luka));
+  testWidgets(
+      'market 157 story arabe',
+      (t) => shot(t, '157_story_arabe',
+          StoryViewerScreen(groups: [grp('u4')], autoplay: false),
+          user: luka, lang: AppLang.ar, settle: false));
 }

@@ -444,16 +444,8 @@ class ReelPage extends ConsumerWidget {
                     UserProfile(
                         uid: reel.ownerUid, name: reel.ownerName, code: '')),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  CircleAvatar(
-                    radius: 17,
-                    backgroundColor: CaTheme.yellow,
-                    foregroundColor: CaTheme.ink,
-                    child: Text(
-                        reel.ownerName.isEmpty
-                            ? '?'
-                            : reel.ownerName.characters.first.toUpperCase(),
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                  ),
+                  UserAvatar(
+                      uid: reel.ownerUid, name: reel.ownerName, radius: 17),
                   const SizedBox(width: 8),
                   Text(reel.ownerName,
                       style: const TextStyle(
@@ -771,13 +763,7 @@ class _CommentsState extends ConsumerState<ReelCommentsSheet> {
                 : ListView(children: [
                     for (final c in list)
                       ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: CaTheme.yellow,
-                          foregroundColor: CaTheme.ink,
-                          child: Text(c.name.isEmpty
-                              ? '?'
-                              : c.name.characters.first.toUpperCase()),
-                        ),
+                        leading: UserAvatar(uid: c.uid, name: c.name),
                         title: Text(c.name,
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
