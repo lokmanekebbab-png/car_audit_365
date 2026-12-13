@@ -288,6 +288,14 @@ class FirestoreProCloud implements ProCloud {
         'status': approve ? 'approved' : 'rejected',
         'reviewNote': note.trim(),
         'reviewedAt': FieldValue.serverTimestamp(),
+      }).then((_) async {
+        // Badge « Professionnel vérifié » sur le profil public.
+        try {
+          await _db
+              .collection('market_profiles')
+              .doc(uid)
+              .update({'proVerified': approve});
+        } catch (_) {}
       });
 
   @override

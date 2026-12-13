@@ -385,10 +385,28 @@ service cloud.firestore {
 
     // Communauté : profil public minimal (prénom + identifiant d'invitation),
     // codes d'invitation et parrainages. Aucun e-mail ni téléphone public.
+    function areFriends(a, b) {
+      return (exists(/databases/$(database)/documents/friends/$(a + '_' + b))
+                && get(/databases/$(database)/documents/friends/$(a + '_' + b)).data.status == 'accepted')
+        || (exists(/databases/$(database)/documents/friends/$(b + '_' + a))
+                && get(/databases/$(database)/documents/friends/$(b + '_' + a)).data.status == 'accepted');
+    }
+
     match /market_profiles/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt', 'bio', 'wilaya', 'since'])
+        && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt', 'bio', 'wilaya', 'since', 'city', 'job', 'role', 'seller', 'activity',
+             'langs', 'brands', 'msgFrom', 'proVerified'])
+        && request.resource.data.get('langs', []) is list && request.resource.data.get('langs', []).size() <= 6
+        && request.resource.data.get('brands', []) is list && request.resource.data.get('brands', []).size() <= 8
+        && request.resource.data.get('msgFrom', 'all') in ['all', 'friends']
+        // « Professionnel vérifié » : posé uniquement par l'administrateur.
+        && request.resource.data.get('proVerified', false) == (resource == null ? false : resource.data.get('proVerified', false))
+        && request.resource.data.get('city', '') is string && request.resource.data.get('city', '').size() <= 40
+        && request.resource.data.get('job', '') is string && request.resource.data.get('job', '').size() <= 40
+        && request.resource.data.get('role', '') in ['', 'buyer', 'seller', 'both']
+        && request.resource.data.get('seller', '') in ['', 'private', 'pro']
+        && request.resource.data.get('activity', '') is string && request.resource.data.get('activity', '').size() <= 60
         && request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 160
         && request.resource.data.get('wilaya', '') is string && request.resource.data.get('wilaya', '').size() <= 40
         && (resource == null
@@ -399,6 +417,9 @@ service cloud.firestore {
         && request.resource.data.code is string
         && (resource == null || resource.data.code == request.resource.data.code)
         && getAfter(/databases/$(database)/documents/invite_codes/$(request.resource.data.code)).data.uid == uid;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['proVerified'])
+        && request.resource.data.proVerified is bool;
       allow delete: if false;
     }
     match /invite_codes/{code} {
@@ -532,7 +553,10 @@ service cloud.firestore {
         && tid == 'dm_' + (request.auth.uid < request.resource.data.sellerUid
              ? request.auth.uid + '_' + request.resource.data.sellerUid
              : request.resource.data.sellerUid + '_' + request.auth.uid)
-        && exists(/databases/$(database)/documents/market_profiles/$(request.resource.data.sellerUid));
+        && exists(/databases/$(database)/documents/market_profiles/$(request.resource.data.sellerUid))
+        // « Messages : amis uniquement » : il faut être ami pour ouvrir la discussion.
+        && (get(/databases/$(database)/documents/market_profiles/$(request.resource.data.sellerUid)).data.get('msgFrom', 'all') == 'all'
+            || areFriends(request.auth.uid, request.resource.data.sellerUid));
       allow create: if signedIn()
         && request.resource.data.buyerUid == request.auth.uid
         && tid == request.resource.data.listingId + '_' + request.auth.uid

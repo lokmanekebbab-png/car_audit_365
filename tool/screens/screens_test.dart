@@ -316,7 +316,15 @@ Future<void> _seedSocial() async {
       code: 'K7Q2MX',
       wilaya: '25 Constantine',
       bio: 'Passionné d\'automobile. Je vends des pièces Volkswagen d\'origine.',
-      since: DateTime(2026, 12, 11));
+      since: DateTime(2026, 12, 11),
+      city: 'El Khroub',
+      job: 'Gérant de magasin',
+      role: 'both',
+      seller: 'pro',
+      activity: 'Pièces détachées',
+      langs: ['ar', 'dz', 'fr'],
+      brands: ['Volkswagen', 'Seat', 'Skoda', 'Audi'],
+      proVerified: true);
   _social.profiles['u3'] =
       const UserProfile(uid: 'u3', name: 'Amine', code: 'R4D8TZ');
   _social.profiles['u4'] = UserProfile(
@@ -324,15 +332,28 @@ Future<void> _seedSocial() async {
       name: 'Karim',
       code: 'B9W3NP',
       wilaya: '16 Alger',
-      bio: 'Mécanicien à Bab Ezzouar. Diagnostic et entretien toutes marques.',
-      since: DateTime(2026, 12, 12));
+      bio: 'Diagnostic et entretien toutes marques.',
+      since: DateTime(2026, 12, 12),
+      city: 'Bab Ezzouar',
+      job: 'Mécanicien',
+      role: 'seller',
+      seller: 'pro',
+      activity: 'Garage / mécanique',
+      langs: ['ar', 'dz', 'tz', 'fr'],
+      brands: ['Renault', 'Dacia', 'Peugeot']);
   _social.profiles['u9'] = UserProfile(
       uid: 'u9',
       name: 'Walid',
       code: 'T5M8QA',
       wilaya: '31 Oran',
       bio: 'Je cherche une Golf 7 TDI en bon état.',
-      since: DateTime(2026, 12, 13));
+      since: DateTime(2026, 12, 13),
+      city: 'Bir El Djir',
+      job: 'Enseignant',
+      role: 'buyer',
+      langs: ['ar', 'fr', 'en'],
+      brands: ['Volkswagen'],
+      msgFrom: 'friends');
   _social.profiles['u5'] =
       const UserProfile(uid: 'u5', name: 'Yasmine', code: 'H2C6VL');
   _social.invitedBy['u1'] = 'u4';
@@ -1543,11 +1564,16 @@ void main() {
   testWidgets(
       'market 140 modifier profil',
       (t) => shot(t, '140_modifier_profil',
-          PublicProfileScreen(profile: _social.profiles['u1']!),
-          user: luka, tap: 'profile-edit'));
+          EditPublicProfileScreen(profile: _social.profiles['u1']!),
+          user: luka));
   testWidgets(
       'market 141 profil arabe',
       (t) => shot(t, '141_profil_public_arabe',
           PublicProfileScreen(profile: _social.profiles['u9']!),
           user: luka, lang: AppLang.ar));
+  testWidgets(
+      'market 142 profil pro en verification',
+      (t) => shot(t, '142_profil_pro_garage',
+          PublicProfileScreen(profile: _social.profiles['u4']!),
+          user: luka));
 }

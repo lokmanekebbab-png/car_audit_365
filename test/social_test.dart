@@ -48,10 +48,33 @@ void main() {
   test('profil public : présentation et wilaya', () async {
     final c = MemorySocialCloud();
     await c.ensureProfile('a', 'Luka K');
-    await c.updateProfile('a', bio: 'Pièces VW', wilaya: '25 Constantine');
-    final p = await c.profile('a');
+    await c.updateProfile(
+        'a',
+        const ProfileEdit(
+            bio: 'Pièces VW',
+            wilaya: '25 Constantine',
+            city: 'El Khroub',
+            job: 'Mécanicien',
+            role: 'both',
+            seller: 'pro',
+            activity: 'Garage / mécanique',
+            langs: ['fr', 'ar', 'xx'],
+            brands: ['Volkswagen', 'Volkswagen', ' Seat ']));
+    var p = await c.profile('a');
     expect(p!.bio, 'Pièces VW');
     expect(p.wilaya, '25 Constantine');
+    expect(p.city, 'El Khroub');
+    expect(p.activity, 'Garage / mécanique');
+    expect(p.isPro, isTrue);
+    expect(p.langs, ['ar', 'fr']);
+    expect(p.brands, ['Volkswagen', 'Seat']);
     expect(p.name, 'Luka');
+    // Un acheteur n'a ni type de vendeur ni activité.
+    await c.updateProfile(
+        'a', const ProfileEdit(role: 'buyer', seller: 'pro', activity: 'X'));
+    p = await c.profile('a');
+    expect(p!.seller, '');
+    expect(p.activity, '');
+    expect(p.isPro, isFalse);
   });
 }

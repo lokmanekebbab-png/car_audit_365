@@ -21,22 +21,169 @@ class UserProfile {
   final String bio; // présentation libre (160 caractères max.)
   final String wilaya;
   final DateTime? since; // date d'inscription
+  final String city; // ville de résidence
+  final String job; // métier
+  final String role; // '' | buyer | seller | both
+  final String seller; // '' | private | pro (si vendeur)
+  final String activity; // activité professionnelle (si pro)
+  final List<String> langs; // langues parlées (ar, fr, tz, en)
+  final List<String> brands; // marques de prédilection / spécialité
+  final String msgFrom; // all | friends : qui peut m'écrire
+  final bool proVerified; // posé par l'administrateur (RC/NIF/NIS contrôlés)
   const UserProfile(
       {required this.uid,
       required this.name,
       required this.code,
       this.bio = '',
       this.wilaya = '',
-      this.since});
+      this.since,
+      this.city = '',
+      this.job = '',
+      this.role = '',
+      this.seller = '',
+      this.activity = '',
+      this.langs = const [],
+      this.brands = const [],
+      this.msgFrom = 'all',
+      this.proVerified = false});
 
-  UserProfile copyWith({String? name, String? bio, String? wilaya}) =>
-      UserProfile(
-          uid: uid,
-          name: name ?? this.name,
-          code: code,
-          bio: bio ?? this.bio,
-          wilaya: wilaya ?? this.wilaya,
-          since: since);
+  bool get sells => role == 'seller' || role == 'both';
+  bool get isPro => sells && seller == 'pro';
+  bool get friendsOnly => msgFrom == 'friends';
+
+  UserProfile withEdit(ProfileEdit e) {
+    final m = e.clean();
+    return UserProfile(
+        uid: uid,
+        name: name,
+        code: code,
+        since: since,
+        proVerified: proVerified,
+        bio: m.bio,
+        wilaya: m.wilaya,
+        city: m.city,
+        job: m.job,
+        role: m.role,
+        seller: m.seller,
+        activity: m.activity,
+        langs: m.langs,
+        brands: m.brands,
+        msgFrom: m.msgFrom);
+  }
+
+  ProfileEdit get edit => ProfileEdit(
+      bio: bio,
+      wilaya: wilaya,
+      city: city,
+      job: job,
+      role: role,
+      seller: seller,
+      activity: activity,
+      langs: langs,
+      brands: brands,
+      msgFrom: msgFrom);
+
+  /// Taux de remplissage du profil (0 à 1), pour inciter à le compléter.
+  double get completeness {
+    final checks = [
+      bio.isNotEmpty,
+      wilaya.isNotEmpty,
+      city.isNotEmpty,
+      job.isNotEmpty,
+      role.isNotEmpty,
+      langs.isNotEmpty,
+      brands.isNotEmpty,
+      !sells || seller.isNotEmpty,
+      !isPro || activity.isNotEmpty,
+    ];
+    return checks.where((c) => c).length / checks.length;
+  }
+}
+
+const kProfileRoles = ['buyer', 'seller', 'both'];
+const kSellerKinds = ['private', 'pro'];
+const kProfileLangs = ['ar', 'dz', 'tz', 'fr', 'en'];
+const kProfileBrandsMax = 8;
+
+/// Activités proposées aux vendeurs professionnels.
+const kProActivities = [
+  'Pièces détachées',
+  'Garage / mécanique',
+  'Concessionnaire / showroom',
+  'Vente de véhicules d\'occasion',
+  'Carrosserie / peinture',
+  'Pneus et jantes',
+  'Électricité automobile',
+  'Accessoires auto',
+  'Huiles et lubrifiants',
+  'Dépannage / remorquage',
+  'Lavage / esthétique auto',
+  'Location de véhicules',
+  'Auto-école',
+];
+
+/// Champs modifiables du profil public.
+class ProfileEdit {
+  final String bio, wilaya, city, job, role, seller, activity, msgFrom;
+  final List<String> langs, brands;
+  const ProfileEdit(
+      {this.bio = '',
+      this.wilaya = '',
+      this.city = '',
+      this.job = '',
+      this.role = '',
+      this.seller = '',
+      this.activity = '',
+      this.langs = const [],
+      this.brands = const [],
+      this.msgFrom = 'all'});
+
+  static String _cut(String s, int n) {
+    final t = s.trim();
+    return t.length > n ? t.substring(0, n) : t;
+  }
+
+  /// Valeurs nettoyées et cohérentes : un acheteur n'a pas de type de
+  /// vendeur, un particulier n'a pas d'activité professionnelle.
+  ProfileEdit clean() {
+    final r = kProfileRoles.contains(role) ? role : '';
+    final sells = r == 'seller' || r == 'both';
+    final k = sells && kSellerKinds.contains(seller) ? seller : '';
+    return ProfileEdit(
+      bio: _cut(bio, kProfileBioMax),
+      wilaya: _cut(wilaya, 40),
+      city: _cut(city, 40),
+      job: _cut(job, 40),
+      role: r,
+      seller: k,
+      activity: k == 'pro' ? _cut(activity, 60) : '',
+      langs: [
+        for (final l in kProfileLangs)
+          if (langs.contains(l)) l
+      ],
+      brands: [
+        for (final b in brands.map((b) => _cut(b, 30)).toSet())
+          if (b.isNotEmpty) b
+      ].take(kProfileBrandsMax).toList(),
+      msgFrom: msgFrom == 'friends' ? 'friends' : 'all',
+    );
+  }
+
+  Map<String, Object> toMap() {
+    final c = clean();
+    return {
+      'bio': c.bio,
+      'wilaya': c.wilaya,
+      'city': c.city,
+      'job': c.job,
+      'role': c.role,
+      'seller': c.seller,
+      'activity': c.activity,
+      'langs': c.langs,
+      'brands': c.brands,
+      'msgFrom': c.msgFrom,
+    };
+  }
 }
 
 const kProfileBioMax = 160;
@@ -119,7 +266,7 @@ abstract class SocialCloud {
   Future<UserProfile?> profile(String uid);
 
   /// Met à jour la présentation et la wilaya affichées sur le profil public.
-  Future<void> updateProfile(String uid, {String? bio, String? wilaya});
+  Future<void> updateProfile(String uid, ProfileEdit e);
 
   /// Enregistre le parrain (une seule fois) et renvoie son profil.
   Future<UserProfile> acceptInvite(String me, String code);
@@ -185,17 +332,23 @@ class FirestoreSocialCloud implements SocialCloud {
       bio: '${m['bio'] ?? ''}',
       wilaya: '${m['wilaya'] ?? ''}',
       since:
-          m['since'] is Timestamp ? (m['since'] as Timestamp).toDate() : null);
+          m['since'] is Timestamp ? (m['since'] as Timestamp).toDate() : null,
+      city: '${m['city'] ?? ''}',
+      job: '${m['job'] ?? ''}',
+      role: '${m['role'] ?? ''}',
+      seller: '${m['seller'] ?? ''}',
+      activity: '${m['activity'] ?? ''}',
+      langs: [for (final x in (m['langs'] as List?) ?? const []) '$x'],
+      brands: [for (final x in (m['brands'] as List?) ?? const []) '$x'],
+      msgFrom: m['msgFrom'] == 'friends' ? 'friends' : 'all',
+      proVerified: m['proVerified'] == true);
 
   @override
-  Future<void> updateProfile(String uid, {String? bio, String? wilaya}) =>
+  Future<void> updateProfile(String uid, ProfileEdit e) =>
       _db.collection('market_profiles').doc(uid).set({
-        if (bio != null) 'bio': _cut(bio.trim(), kProfileBioMax),
-        if (wilaya != null) 'wilaya': _cut(wilaya, 40),
+        ...e.toMap(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-
-  static String _cut(String s, int n) => s.length > n ? s.substring(0, n) : s;
 
   @override
   Future<UserProfile?> profile(String uid) async {
@@ -339,9 +492,9 @@ class MemorySocialCloud implements SocialCloud {
   Future<UserProfile?> profile(String uid) async => profiles[uid];
 
   @override
-  Future<void> updateProfile(String uid, {String? bio, String? wilaya}) async {
+  Future<void> updateProfile(String uid, ProfileEdit e) async {
     final p = profiles[uid];
-    if (p != null) profiles[uid] = p.copyWith(bio: bio, wilaya: wilaya);
+    if (p != null) profiles[uid] = p.withEdit(e);
   }
 
   @override

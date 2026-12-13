@@ -7,12 +7,14 @@ import 'package:caraudit/helpers/dz_plate.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/chat_service.dart';
 import 'package:caraudit/marketplace/market_cloud.dart';
+import 'package:caraudit/marketplace/market_models.dart';
 import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:caraudit/marketplace/social.dart';
 import 'package:caraudit/notifications/push_service.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
+import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
@@ -802,8 +804,45 @@ Future<void> openProfileByCode(
   }
 }
 
-/// Profil public : prénom, identifiant, wilaya, présentation, avis vendeur,
-/// et les trois façons d'entrer en contact (ami, message, invitation).
+const kRoleLabels = {
+  'buyer': 'Acheteur',
+  'seller': 'Vendeur',
+  'both': 'Acheteur et vendeur',
+};
+const kSellerLabels = {'private': 'Particulier', 'pro': 'Professionnel'};
+const kLangLabels = {
+  'ar': 'Arabe',
+  'dz': 'Darija',
+  'tz': 'Tamazight',
+  'fr': 'Français',
+  'en': 'Anglais',
+};
+const kPopularBrands = [
+  'Renault',
+  'Peugeot',
+  'Volkswagen',
+  'Hyundai',
+  'Kia',
+  'Toyota',
+  'Dacia',
+  'Seat',
+  'Citroën',
+  'Fiat',
+  'Chery',
+  'Geely',
+  'Suzuki',
+  'Nissan',
+  'Skoda',
+  'Mercedes-Benz',
+  'BMW',
+  'Audi',
+  'Ford',
+  'Opel',
+];
+
+/// Profil public : identité, rôle (acheteur / vendeur particulier ou pro),
+/// activité, ville, métier, langues, marques, annonces, avis — et les trois
+/// façons d'entrer en contact (ami, message, invitation).
 class PublicProfileScreen extends ConsumerStatefulWidget {
   final UserProfile profile;
   const PublicProfileScreen({super.key, required this.profile});
@@ -852,11 +891,8 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
   }
 
   Future<void> _edit(UserProfile p) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _EditProfileSheet(profile: p),
-    );
+    final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => EditPublicProfileScreen(profile: p)));
     if (saved == true) {
       ref.invalidate(publicProfileProvider(p.uid));
       ref.invalidate(myProfileProvider);
@@ -875,8 +911,15 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
         .where((l) => l.from == p.uid || l.to == p.uid)
         .where((l) => l.status != FriendStatus.declined)
         .firstOrNull;
+    final friends = link?.accepted ?? false;
     final name = p.name.isEmpty ? context.tr('Utilisateur') : p.name;
     final myCode = ref.watch(myProfileProvider).valueOrNull?.code ?? '';
+    final cars = ref
+        .watch(allListingsProvider)
+        .where(
+            (l) => l.ownerUid == p.uid && l.status == ListingStatus.published)
+        .toList();
+    final place = [p.city, p.wilaya].where((x) => x.isNotEmpty).join(' · ');
 
     Widget friendButton() {
       if (link == null) {
@@ -921,6 +964,8 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
       );
     }
 
+    final canMessage = !p.friendsOnly || friends;
+
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Profil public')), actions: [
         if (!mine)
@@ -940,19 +985,47 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         CaCard(
           child: Column(children: [
-            CircleAvatar(
-              radius: 40,
-              backgroundColor: CaTheme.yellow,
-              foregroundColor: CaTheme.ink,
-              child: Text(name.characters.first.toUpperCase(),
-                  style: const TextStyle(
-                      fontSize: 34, fontWeight: FontWeight.w800)),
-            ),
+            Stack(clipBehavior: Clip.none, children: [
+              CircleAvatar(
+                radius: 40,
+                backgroundColor: CaTheme.yellow,
+                foregroundColor: CaTheme.ink,
+                child: Text(name.characters.first.toUpperCase(),
+                    style: const TextStyle(
+                        fontSize: 34, fontWeight: FontWeight.w800)),
+              ),
+              if (p.isPro && p.proVerified)
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        shape: BoxShape.circle),
+                    child: const Icon(Icons.verified,
+                        color: Color(0xFF1E88E5), size: 24),
+                  ),
+                ),
+            ]),
             const SizedBox(height: 12),
             Text(name,
                 style:
                     const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
+            if (p.isPro && p.activity.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(context.tr(p.activity),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600)),
+            ] else if (p.job.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(p.job,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600)),
+            ],
+            const SizedBox(height: 6),
             if (p.code.isNotEmpty)
               Row(mainAxisSize: MainAxisSize.min, children: [
                 Text('ID ', style: TextStyle(color: context.muted)),
@@ -961,24 +1034,28 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
                     style: CaTheme.mono(
                         size: 16, weight: FontWeight.w700, letterSpacing: 3)),
               ]),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Wrap(
                 alignment: WrapAlignment.center,
-                spacing: 14,
-                runSpacing: 4,
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  if (p.wilaya.isNotEmpty)
-                    _meta(context, Icons.place_outlined, p.wilaya),
-                  if (p.since != null)
-                    _meta(
+                  if (p.role.isNotEmpty)
+                    _chip(context, Icons.swap_horiz,
+                        context.tr(kRoleLabels[p.role] ?? '')),
+                  if (p.sells && p.seller == 'private')
+                    _chip(context, Icons.person_outline,
+                        context.tr('Vendeur particulier')),
+                  if (p.isPro)
+                    _chip(
                         context,
-                        Icons.event_outlined,
-                        context.tr('Membre depuis {d}', {
-                          'd':
-                              '${p.since!.month.toString().padLeft(2, '0')}/${p.since!.year}'
-                        })),
-                  _meta(context, Icons.lock_outline,
-                      context.tr('Messages chiffrés')),
+                        p.proVerified
+                            ? Icons.verified
+                            : Icons.storefront_outlined,
+                        context.tr(p.proVerified
+                            ? 'Professionnel vérifié'
+                            : 'Professionnel · vérification en cours'),
+                        strong: p.proVerified),
                 ]),
             if (p.bio.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -988,8 +1065,86 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
             SellerRatingRow(p.uid),
           ]),
         ),
+        const SizedBox(height: 12),
+        CaCard(
+          child: Column(children: [
+            if (place.isNotEmpty)
+              _info(context, Icons.place_outlined, 'Réside à', place),
+            if (p.job.isNotEmpty)
+              _info(context, Icons.work_outline, 'Métier', p.job),
+            if (p.langs.isNotEmpty)
+              _info(
+                  context,
+                  Icons.translate,
+                  'Parle',
+                  p.langs
+                      .map((l) => context.tr(kLangLabels[l] ?? l))
+                      .join(', ')),
+            if (p.since != null)
+              _info(context, Icons.event_outlined, 'Membre depuis',
+                  '${p.since!.month.toString().padLeft(2, '0')}/${p.since!.year}'),
+            _info(
+                context,
+                p.friendsOnly ? Icons.group_outlined : Icons.lock_outline,
+                'Messages',
+                context.tr(p.friendsOnly
+                    ? 'Chiffrés · amis uniquement'
+                    : 'Chiffrés de bout en bout')),
+            if (p.brands.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: RadarLabel(context.tr(
+                    p.isPro ? 'Marques de spécialité' : 'Marques préférées')),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final b in p.brands)
+                    Chip(label: Text(b), visualDensity: VisualDensity.compact),
+                ]),
+              ),
+            ],
+          ]),
+        ),
+        if (cars.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          RadarLabel(
+              '${context.tr('Ses véhicules en vente')} (${cars.length})'),
+          const SizedBox(height: 8),
+          for (final l in cars)
+            ListingCard(
+                listing: l,
+                now: DateTime.now(),
+                onTap: () =>
+                    marketPush(context, ListingDetailScreen(id: l.id))),
+        ],
         const SizedBox(height: 16),
         if (mine) ...[
+          if (p.completeness < 1) ...[
+            CaCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                        context.tr('Profil complété à {n} %',
+                            {'n': (p.completeness * 100).round()}),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                        value: p.completeness,
+                        minHeight: 6,
+                        borderRadius: BorderRadius.circular(3)),
+                    const SizedBox(height: 8),
+                    Text(
+                        context.tr(
+                            'Un profil complet inspire confiance : les acheteurs et les vendeurs répondent plus vite.'),
+                        style: TextStyle(color: context.muted, fontSize: 13)),
+                  ]),
+            ),
+            const SizedBox(height: 12),
+          ],
           FilledButton.icon(
             key: const Key('profile-edit'),
             onPressed: () => _edit(p),
@@ -1002,6 +1157,14 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
             icon: const Icon(Icons.share),
             label: Text(context.tr('Partager mon profil')),
           ),
+          if (p.sells && p.seller == 'pro' && !p.proVerified) ...[
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () => marketPush(context, const ProSpaceScreen()),
+              icon: const Icon(Icons.verified_outlined),
+              label: Text(context.tr('Obtenir le badge Professionnel vérifié')),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(
               context.tr(
@@ -1015,10 +1178,20 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
           const SizedBox(height: 10),
           FilledButton.tonalIcon(
             key: const Key('profile-message'),
-            onPressed: () => openDirectChat(context, ref, p),
+            onPressed:
+                canMessage ? () => openDirectChat(context, ref, p) : null,
             icon: const Icon(Icons.chat_bubble_outline),
             label: Text(context.tr('Envoyer un message')),
           ),
+          if (!canMessage)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                  context.tr(
+                      'Cette personne n\'accepte que les messages de ses amis : envoie d\'abord une invitation d\'amitié.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.muted, fontSize: 13)),
+            ),
           const SizedBox(height: 10),
           if (myCode.isNotEmpty)
             OutlinedButton.icon(
@@ -1032,39 +1205,98 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
     );
   }
 
-  Widget _meta(BuildContext context, IconData i, String t) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(i, size: 16, color: context.muted),
-        const SizedBox(width: 4),
-        Text(t, style: TextStyle(color: context.muted, fontSize: 13)),
-      ]);
+  Widget _chip(BuildContext context, IconData i, String t,
+          {bool strong = false}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: strong
+              ? const Color(0xFF1E88E5).withValues(alpha: .12)
+              : CaTheme.yellow.withValues(alpha: .18),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(i, size: 15, color: strong ? const Color(0xFF1E88E5) : null),
+          const SizedBox(width: 5),
+          Text(t,
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ]),
+      );
+
+  Widget _info(BuildContext context, IconData i, String label, String v) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Icon(i, size: 20, color: context.muted),
+          const SizedBox(width: 10),
+          SizedBox(
+              width: 132,
+              child: Text(context.tr(label),
+                  style: TextStyle(color: context.muted))),
+          Expanded(
+              child:
+                  Text(v, style: const TextStyle(fontWeight: FontWeight.w600))),
+        ]),
+      );
 }
 
-class _EditProfileSheet extends ConsumerStatefulWidget {
+/// Modification du profil public.
+class EditPublicProfileScreen extends ConsumerStatefulWidget {
   final UserProfile profile;
-  const _EditProfileSheet({required this.profile});
+  const EditPublicProfileScreen({super.key, required this.profile});
 
   @override
-  ConsumerState<_EditProfileSheet> createState() => _EditProfileState();
+  ConsumerState<EditPublicProfileScreen> createState() => _EditProfileState();
 }
 
-class _EditProfileState extends ConsumerState<_EditProfileSheet> {
-  late final _bio = TextEditingController(text: widget.profile.bio);
-  late String _wilaya = widget.profile.wilaya;
+class _EditProfileState extends ConsumerState<EditPublicProfileScreen> {
+  late final ProfileEdit _init = widget.profile.edit;
+  late final _bio = TextEditingController(text: _init.bio);
+  late final _city = TextEditingController(text: _init.city);
+  late final _job = TextEditingController(text: _init.job);
+  late final _brand = TextEditingController();
+  late String _wilaya = _init.wilaya;
+  late String _role = _init.role;
+  late String _seller = _init.seller;
+  late String _activity = _init.activity;
+  late final Set<String> _langs = {..._init.langs};
+  late final List<String> _brands = [..._init.brands];
+  late bool _friendsOnly = _init.msgFrom == 'friends';
   bool _busy = false;
 
   @override
   void dispose() {
-    _bio.dispose();
+    for (final c in [_bio, _city, _job, _brand]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  void _addBrand(String b) {
+    final t = b.trim();
+    if (t.isEmpty || _brands.contains(t)) return;
+    if (_brands.length >= kProfileBrandsMax) return;
+    setState(() => _brands.add(t));
+    _brand.clear();
   }
 
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
-      await ref
-          .read(socialCloudProvider)
-          .updateProfile(widget.profile.uid, bio: _bio.text, wilaya: _wilaya);
+      await ref.read(socialCloudProvider).updateProfile(
+          widget.profile.uid,
+          ProfileEdit(
+              bio: _bio.text,
+              wilaya: _wilaya,
+              city: _city.text,
+              job: _job.text,
+              role: _role,
+              seller: _seller,
+              activity: _activity,
+              langs: _langs.toList(),
+              brands: _brands,
+              msgFrom: _friendsOnly ? 'friends' : 'all'));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -1075,55 +1307,170 @@ class _EditProfileState extends ConsumerState<_EditProfileSheet> {
     }
   }
 
+  Widget _choices(Map<String, String> m, String value, ValueChanged<String> on,
+          {String keyPrefix = ''}) =>
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final e in m.entries)
+          ChoiceChip(
+            key: Key('$keyPrefix${e.key}'),
+            label: Text(context.tr(e.value)),
+            selected: value == e.key,
+            onSelected: (s) => on(s ? e.key : ''),
+          ),
+      ]);
+
   @override
   Widget build(BuildContext context) {
     final names = DzPlate.wilayas.entries
         .map((e) => '${e.key.toString().padLeft(2, '0')} ${e.value}')
         .toList();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-          16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
-      child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(context.tr('Modifier mon profil public'),
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              value: names.contains(_wilaya) ? _wilaya : null,
-              isExpanded: true,
-              decoration: InputDecoration(
-                  labelText: context.tr('Wilaya'),
-                  border: const OutlineInputBorder()),
-              items: [
-                DropdownMenuItem(
-                    value: '', child: Text(context.tr('Non précisée'))),
-                for (final n in names)
-                  DropdownMenuItem(value: n, child: Text(n)),
-              ],
-              onChanged: (v) => setState(() => _wilaya = v ?? ''),
+    final sells = _role == 'seller' || _role == 'both';
+    const gap = SizedBox(height: 18);
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('Modifier mon profil public'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        RadarLabel(context.tr('Sur la Marketplace, je suis')),
+        const SizedBox(height: 8),
+        _choices(kRoleLabels, _role, (v) => setState(() => _role = v),
+            keyPrefix: 'role-'),
+        if (sells) ...[
+          gap,
+          RadarLabel(context.tr('Je vends en tant que')),
+          const SizedBox(height: 8),
+          _choices(kSellerLabels, _seller, (v) => setState(() => _seller = v),
+              keyPrefix: 'seller-'),
+        ],
+        if (sells && _seller == 'pro') ...[
+          gap,
+          DropdownButtonFormField<String>(
+            key: const Key('profile-activity'),
+            value: kProActivities.contains(_activity) ? _activity : null,
+            isExpanded: true,
+            decoration: InputDecoration(
+                labelText: context.tr('Activité professionnelle'),
+                border: const OutlineInputBorder()),
+            items: [
+              for (final a in kProActivities)
+                DropdownMenuItem(value: a, child: Text(context.tr(a))),
+            ],
+            onChanged: (v) => setState(() => _activity = v ?? ''),
+          ),
+          const SizedBox(height: 6),
+          Text(
+              context.tr(
+                  'Le badge « Professionnel vérifié » s\'affiche une fois ton registre du commerce, ton NIF et ton NIS contrôlés.'),
+              style: TextStyle(color: context.muted, fontSize: 13)),
+        ],
+        gap,
+        RadarLabel(context.tr('Où j\'habite')),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: names.contains(_wilaya) ? _wilaya : '',
+          isExpanded: true,
+          decoration: InputDecoration(
+              labelText: context.tr('Wilaya'),
+              border: const OutlineInputBorder()),
+          items: [
+            DropdownMenuItem(
+                value: '', child: Text(context.tr('Non précisée'))),
+            for (final n in names) DropdownMenuItem(value: n, child: Text(n)),
+          ],
+          onChanged: (v) => setState(() => _wilaya = v ?? ''),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('profile-city'),
+          controller: _city,
+          maxLength: 40,
+          decoration: InputDecoration(
+              counterText: '',
+              labelText: context.tr('Ville ou commune'),
+              hintText: context.tr('Ex. : El Khroub'),
+              border: const OutlineInputBorder()),
+        ),
+        gap,
+        TextField(
+          key: const Key('profile-job'),
+          controller: _job,
+          maxLength: 40,
+          decoration: InputDecoration(
+              counterText: '',
+              labelText: context.tr('Métier'),
+              hintText: context.tr('Ex. : mécanicien, enseignant, commerçant'),
+              border: const OutlineInputBorder()),
+        ),
+        gap,
+        RadarLabel(context.tr('Langues parlées')),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final e in kLangLabels.entries)
+            FilterChip(
+              label: Text(context.tr(e.value)),
+              selected: _langs.contains(e.key),
+              onSelected: (s) =>
+                  setState(() => s ? _langs.add(e.key) : _langs.remove(e.key)),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('profile-bio'),
-              controller: _bio,
-              maxLength: kProfileBioMax,
-              maxLines: 3,
-              decoration: InputDecoration(
-                  labelText: context.tr('Présentation'),
-                  hintText: context.tr(
-                      'Ex. : passionné de mécanique, je vends des pièces Peugeot.'),
-                  border: const OutlineInputBorder()),
+        ]),
+        gap,
+        RadarLabel(
+            '${context.tr(sells && _seller == 'pro' ? 'Marques de spécialité' : 'Marques préférées')} (${_brands.length}/$kProfileBrandsMax)'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final b in {...kPopularBrands, ..._brands})
+            FilterChip(
+              label: Text(b),
+              selected: _brands.contains(b),
+              onSelected: (s) => setState(() {
+                if (!s) {
+                  _brands.remove(b);
+                } else if (_brands.length < kProfileBrandsMax) {
+                  _brands.add(b);
+                }
+              }),
             ),
-            const SizedBox(height: 4),
-            FilledButton(
-              key: const Key('profile-save'),
-              onPressed: _busy ? null : _save,
-              child: Text(context.tr('Enregistrer')),
-            ),
-          ]),
+        ]),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _brand,
+          maxLength: 30,
+          onSubmitted: _addBrand,
+          decoration: InputDecoration(
+              counterText: '',
+              labelText: context.tr('Autre marque'),
+              suffixIcon: IconButton(
+                  onPressed: () => _addBrand(_brand.text),
+                  icon: const Icon(Icons.add)),
+              border: const OutlineInputBorder()),
+        ),
+        gap,
+        TextField(
+          key: const Key('profile-bio'),
+          controller: _bio,
+          maxLength: kProfileBioMax,
+          maxLines: 3,
+          decoration: InputDecoration(
+              labelText: context.tr('Présentation'),
+              hintText: context.tr(
+                  'Ex. : passionné de mécanique, je vends des pièces Peugeot.'),
+              border: const OutlineInputBorder()),
+        ),
+        const SizedBox(height: 6),
+        SwitchListTile(
+          key: const Key('profile-friends-only'),
+          contentPadding: EdgeInsets.zero,
+          value: _friendsOnly,
+          onChanged: (v) => setState(() => _friendsOnly = v),
+          title: Text(context.tr('Seuls mes amis peuvent m\'écrire')),
+          subtitle: Text(context.tr(
+              'Les autres devront d\'abord t\'envoyer une invitation d\'amitié.')),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          key: const Key('profile-save'),
+          onPressed: _busy ? null : _save,
+          child: Text(context.tr('Enregistrer')),
+        ),
+      ]),
     );
   }
 }
