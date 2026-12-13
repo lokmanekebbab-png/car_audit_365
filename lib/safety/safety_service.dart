@@ -78,6 +78,23 @@ class SafetyService {
   }
 
   /// Ouvre un média privé (vidéo, photo) dans le lecteur du téléphone.
+  /// Durée et image d'aperçu (JPEG) d'une vidéo locale (Reels).
+  Future<({int durationMs, Uint8List? thumb})?> videoInfo(String path) async {
+    try {
+      final m = await _ch
+          .invokeMapMethod<String, dynamic>('videoInfo', {'path': path});
+      if (m == null) return null;
+      return (
+        durationMs: (m['durationMs'] as num?)?.toInt() ?? 0,
+        thumb: m['thumb'] as Uint8List?,
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   Future<bool> openMedia(List<int> bytes, String name, String mime) => _bool(
       'openMedia',
       {'bytes': Uint8List.fromList(bytes), 'name': name, 'mime': mime});

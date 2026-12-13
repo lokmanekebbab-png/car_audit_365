@@ -443,6 +443,9 @@ class CarListing {
   final DateTime createdAt;
   final bool sponsored;
 
+  /// Boost payé : en tête de liste (« Sponsorisé ») jusqu'à cette date.
+  final DateTime? boostUntil;
+
   /// Compte du vendeur (annonces en ligne). Null = exemple de démonstration :
   /// pas de messagerie possible.
   final String? ownerUid;
@@ -484,6 +487,7 @@ class CarListing {
     this.videos = const [],
     required this.createdAt,
     this.sponsored = false,
+    this.boostUntil,
     this.ownerUid,
     this.storedMaskedVin,
   });
@@ -548,6 +552,7 @@ class CarListing {
         videos: videos,
         createdAt: createdAt,
         sponsored: sponsored,
+        boostUntil: boostUntil,
         ownerUid: ownerUid,
         storedMaskedVin: storedMaskedVin,
       );
@@ -588,6 +593,7 @@ class CarListing {
         videos: videos,
         createdAt: createdAt,
         sponsored: sponsored,
+        boostUntil: boostUntil,
         ownerUid: ownerUid,
         storedMaskedVin: storedMaskedVin,
       );
@@ -627,6 +633,9 @@ class CarListing {
 
   static T _enum<T extends Enum>(List<T> v, Object? name, T def) =>
       v.where((e) => e.name == name).firstOrNull ?? def;
+
+  static bool _boosted(Object? v) =>
+      _tsToDate(v)?.isAfter(DateTime.now()) ?? false;
 
   static DateTime _date(Object? v) => v is int
       ? DateTime.fromMillisecondsSinceEpoch(v)
@@ -700,7 +709,8 @@ class CarListing {
       photos: [for (final p in (m['photos'] as List? ?? const [])) '$p'],
       videos: [for (final p in (m['videos'] as List? ?? const [])) '$p'],
       createdAt: _date(m['createdAt']),
-      sponsored: m['sponsored'] == true,
+      sponsored: m['sponsored'] == true || _boosted(m['boostUntil']),
+      boostUntil: _tsToDate(m['boostUntil']),
       ownerUid: m['ownerUid'] as String?,
     );
   }

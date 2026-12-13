@@ -449,6 +449,27 @@ function pushText(kind, lang, name) {
   return { title: title.replace('{n}', n), body: body.replace('{n}', n) };
 }
 
+// ---------------------------------------------------------------- Boost
+// Mise en avant payante d'une publication (Reel, annonce voiture, pièce).
+// Prix choisis par Luka le 2026-12-13 ; -20 % pour les pros abonnés.
+const BOOST_PRICES = { 1: 200, 3: 500, 7: 1000, 30: 3000 };
+const BOOST_PRO_DISCOUNT = 20; // %
+const BOOST_TARGETS = { reel: 'market_reels', car: 'market_listings', part: 'market_parts' };
+function boostPrice(days, pro) {
+  const base = BOOST_PRICES[Number(days)];
+  if (!base) return 0;
+  return pro ? Math.round(base * (100 - BOOST_PRO_DISCOUNT) / 100) : base;
+}
+/** Abonnement pro actif : documents envoyés ou validés + abonnement payé. */
+function proIsActive(pro, now = new Date()) {
+  if (!pro || !['pending', 'approved'].includes(pro.status)) return false;
+  const until = pro.paidUntil ? new Date(pro.paidUntil) : null;
+  return !!until && until > now;
+}
+function validDocId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+}
+
 // Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
 //
 // - POST /checkout  : crée le paiement Chargily (prix fixés ici)
@@ -480,7 +501,7 @@ function pushText(kind, lang, name) {
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.5';
+const WORKER_VERSION = '2026-12-13.6';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -596,6 +617,7 @@ async function creditPayment(env, checkout) {
   const md = checkout.metadata || {};
   if (md.kind === 'garage') return creditGarage(env, checkout);
   if (md.kind === 'pro') return creditPro(env, checkout);
+  if (md.kind === 'boost') return creditBoost(env, checkout);
   if (md.kind === 'order') {
     const r = await creditOrder(env, checkout);
     if (r.credited && !r.refundDue && r.seller) await sendPush(env, r.seller, 'order_paid', r.title, { ref: r.order });
@@ -681,6 +703,77 @@ async function creditPro(env, checkout) {
       ],
       result: { credited: true, expiresAt: paidUntil },
     };
+  });
+}
+
+/** Boost payé : la publication passe en tête (badge « Sponsorisé ») jusqu'à
+ *  boostUntil. Prolonge un boost en cours. Une seule fois par paiement. */
+async function creditBoost(env, checkout) {
+  const md = checkout.metadata || {};
+  const coll = BOOST_TARGETS[md.target];
+  const days = Number(md.days);
+  const amount = Number(checkout.amount);
+  if (!md.uid || !coll || !validDocId(md.id)
+      || (amount !== boostPrice(days, false) && amount !== boostPrice(days, true)) || !amount) {
+    return { credited: false, reason: 'bad_metadata' };
+  }
+  return txn(env, async (get, root) => {
+    const pay = await get(`payments/${checkout.id}`);
+    if (pay && pay.credited) return { writes: [], result: { credited: false, already: true } };
+    const target = await get(`${coll}/${md.id}`);
+    if (!target || target.ownerUid !== md.uid) {
+      return { writes: [], result: { credited: false, reason: 'target_missing' } };
+    }
+    const now = new Date();
+    const boostUntil = extendExpiry(target.boostUntil, days, now);
+    return {
+      writes: [
+        upsert(root, `payments/${checkout.id}`, {
+          uid: md.uid, kind: 'boost', target: md.target, id: md.id, days, amount,
+          method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
+        }),
+        upsert(root, `users/${md.uid}/invoices/${checkout.id}`, {
+          kind: 'boost', target: md.target, id: md.id, days, reports: 0, amount,
+          method: checkout.payment_method || null, date: now,
+        }),
+        upsert(root, `${coll}/${md.id}`, { boostUntil, boostDays: days }),
+      ],
+      result: { credited: true, expiresAt: boostUntil },
+    };
+  });
+}
+
+/** Paiement d'un boost : vérifie que la publication est à moi et en ligne. */
+async function boostCheckout(env, user, url, body) {
+  const coll = BOOST_TARGETS[body.target];
+  const id = String(body.id || '');
+  const days = Number(body.days);
+  if (!coll || !validDocId(id)) throw new HttpError(400, 'bad_target');
+  if (!boostPrice(days, false)) throw new HttpError(400, 'bad_offer');
+  const d = await fs(env, 'GET', `${fsRoot(env)}/${coll}/${id}`);
+  const t = d ? fieldsToObj(d.fields) : null;
+  if (!t) throw new HttpError(404, 'not_found');
+  if (t.ownerUid !== user.uid) throw new HttpError(403, 'not_yours');
+  if (t.status !== 'published') throw new HttpError(409, 'not_published');
+  const pd = await fs(env, 'GET', `${fsRoot(env)}/market_pro/${user.uid}`);
+  const pro = proIsActive(pd ? fieldsToObj(pd.fields) : null);
+  const amount = boostPrice(days, pro);
+  const method = body.method === 'cib' ? 'cib' : 'edahabia';
+  const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
+  const c = await chargily(env, 'POST', '/checkouts', {
+    amount,
+    currency: 'dzd',
+    payment_method: method,
+    success_url: SUCCESS_URL,
+    failure_url: FAILURE_URL,
+    webhook_endpoint: `${url.origin}/webhook`,
+    locale,
+    description: `CarAudit365 - boost ${days} jour(s)`,
+    metadata: { uid: user.uid, kind: 'boost', target: body.target, id, days: String(days) },
+  });
+  return json({
+    id: c.id, checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'),
+    amount, pro,
   });
 }
 
@@ -1053,14 +1146,23 @@ async function listingPhoto(req, env, user, url) {
   const k = parseListingPhotoKey(key);
   if (!k) throw new HttpError(400, 'bad_key');
   if (req.method === 'GET') {
-    const obj = await env.MEDIA.get(key);
+    // Lecture vidéo (Reels) : le lecteur demande des morceaux (Range).
+    const range = k.ext === 'mp4' ? req.headers.get('range') : null;
+    const obj = range ? await env.MEDIA.get(key, { range: req.headers }) : await env.MEDIA.get(key);
     if (!obj) throw new HttpError(404, 'not_found');
-    return new Response(obj.body, {
-      headers: {
-        'content-type': k.ext === 'mp4' ? 'video/mp4' : 'image/jpeg',
-        'cache-control': 'private, max-age=604800',
-      },
-    });
+    const headers = {
+      'content-type': k.ext === 'mp4' ? 'video/mp4' : 'image/jpeg',
+      'cache-control': 'private, max-age=604800',
+      'accept-ranges': 'bytes',
+    };
+    if (range && obj.range && typeof obj.size === 'number') {
+      const off = obj.range.offset ?? (obj.range.suffix != null ? obj.size - obj.range.suffix : 0);
+      const len = obj.range.length ?? (obj.size - off);
+      headers['content-range'] = `bytes ${off}-${off + len - 1}/${obj.size}`;
+      headers['content-length'] = String(len);
+      return new Response(obj.body, { status: 206, headers });
+    }
+    return new Response(obj.body, { headers });
   }
   if (req.method === 'DELETE') {
     if (k.uid !== user.uid && !(await isAdmin(env, user.uid))) throw new HttpError(403, 'not_yours');
@@ -1397,6 +1499,7 @@ async function route(req, env) {
   }
 
   if (req.method === 'POST' && p === '/order/checkout') return orderCheckout(env, user, url, body);
+  if (req.method === 'POST' && p === '/boost/checkout') return boostCheckout(env, user, url, body);
 
   if (req.method === 'POST' && p === '/pro/checkout') {
     // Documents envoyés (en vérification) ou validés : paiement immédiat.
@@ -1438,6 +1541,10 @@ async function route(req, env) {
     if ((c.metadata || {}).kind === 'pro') {
       const d = await fs(env, 'GET', `${fsRoot(env)}/market_pro/${user.uid}`);
       expiresAt = d ? fieldsToObj(d.fields).paidUntil || null : null;
+    }
+    if ((c.metadata || {}).kind === 'boost' && BOOST_TARGETS[c.metadata.target] && validDocId(c.metadata.id)) {
+      const d = await fs(env, 'GET', `${fsRoot(env)}/${BOOST_TARGETS[c.metadata.target]}/${c.metadata.id}`);
+      expiresAt = d ? fieldsToObj(d.fields).boostUntil || null : null;
     }
     let order = null;
     if ((c.metadata || {}).kind === 'order') {

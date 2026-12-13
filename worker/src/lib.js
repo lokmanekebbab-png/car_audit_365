@@ -445,3 +445,24 @@ export function pushText(kind, lang, name) {
   const n = String(name || '').slice(0, 60) || '—';
   return { title: title.replace('{n}', n), body: body.replace('{n}', n) };
 }
+
+// ---------------------------------------------------------------- Boost
+// Mise en avant payante d'une publication (Reel, annonce voiture, pièce).
+// Prix choisis par Luka le 2026-12-13 ; -20 % pour les pros abonnés.
+export const BOOST_PRICES = { 1: 200, 3: 500, 7: 1000, 30: 3000 };
+export const BOOST_PRO_DISCOUNT = 20; // %
+export const BOOST_TARGETS = { reel: 'market_reels', car: 'market_listings', part: 'market_parts' };
+export function boostPrice(days, pro) {
+  const base = BOOST_PRICES[Number(days)];
+  if (!base) return 0;
+  return pro ? Math.round(base * (100 - BOOST_PRO_DISCOUNT) / 100) : base;
+}
+/** Abonnement pro actif : documents envoyés ou validés + abonnement payé. */
+export function proIsActive(pro, now = new Date()) {
+  if (!pro || !['pending', 'approved'].includes(pro.status)) return false;
+  const until = pro.paidUntil ? new Date(pro.paidUntil) : null;
+  return !!until && until > now;
+}
+export function validDocId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+}

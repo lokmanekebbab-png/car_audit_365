@@ -17,6 +17,7 @@ import 'package:caraudit/ui/payment/chargily_payment.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/notifications/push_service.dart';
 import 'package:flutter/material.dart';
+import 'package:caraudit/ui/marketplace/boost_screens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -89,8 +90,10 @@ class PartAdTile extends StatelessWidget {
               ),
               if (!ad.published)
                 Chip(
-                    label: Text(context
-                        .tr(ad.status == 'sold' ? 'Vendue' : 'Retirée'))),
+                    label: Text(
+                        context.tr(ad.status == 'sold' ? 'Vendue' : 'Retirée')))
+              else if (ad.boosted)
+                const SponsoredTag(),
             ]),
           ),
         ),
@@ -771,7 +774,18 @@ class MyPartAdsScreen extends ConsumerWidget {
             child: Text(context.tr('Aucune annonce pour le moment.'),
                 textAlign: TextAlign.center),
           ),
-        for (final a in list) PartAdTile(a),
+        for (final a in list) ...[
+          PartAdTile(a),
+          if (a.published)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: BoostButton(
+                  target: BoostTarget.part,
+                  id: a.id,
+                  title: a.title,
+                  until: a.boostUntil),
+            ),
+        ],
         const SizedBox(height: 10),
         FilledButton.icon(
           onPressed: () => marketPush(context, const SellPartScreen()),

@@ -159,6 +159,15 @@ public class MainActivity extends FlutterActivity {
                             result.success(ok);
                             break;
                         }
+                        case "videoInfo": {
+                            // Reels : durée + image d'aperçu (JPEG) d'une vidéo locale.
+                            final String path = call.argument("path");
+                            new Thread(() -> {
+                                final Map<String, Object> out = videoInfo(path);
+                                runOnUiThread(() -> result.success(out));
+                            }).start();
+                            break;
+                        }
                         case "pickFile": {
                             if (pendingFile != null) pendingFile.success(null);
                             pendingFile = result;
@@ -839,6 +848,35 @@ public class MainActivity extends FlutterActivity {
 
     // Canaux des notifications push : appels (sonnerie, priorité max) et
     // le reste (messages, amis, commandes).
+    private Map<String, Object> videoInfo(String path) {
+        if (path == null) return null;
+        android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+        try {
+            r.setDataSource(path);
+            Map<String, Object> m = new HashMap<>();
+            String d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+            m.put("durationMs", d == null ? 0 : Long.parseLong(d));
+            android.graphics.Bitmap b = r.getFrameAtTime(500000,
+                    android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            if (b != null) {
+                int w = b.getWidth(), h = b.getHeight();
+                float k = Math.min(1f, 720f / Math.max(w, h));
+                if (k < 1f) b = android.graphics.Bitmap.createScaledBitmap(b,
+                        Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), true);
+                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, o);
+                m.put("thumb", o.toByteArray());
+                m.put("width", b.getWidth());
+                m.put("height", b.getHeight());
+            }
+            return m;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try { r.release(); } catch (Exception ignored) { }
+        }
+    }
+
     private void createPushChannels() {
         if (Build.VERSION.SDK_INT < 26) return;
         android.app.NotificationManager nm =

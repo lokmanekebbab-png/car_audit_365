@@ -247,7 +247,7 @@ service cloud.firestore {
         && mediaOk(request.resource.data, request.auth.uid, 6, 3)
         && request.resource.data.description is string && request.resource.data.description.size() <= 1500
         // Anonyme jusqu'au paiement : ni téléphone ni nom dans l'annonce.
-        && !request.resource.data.keys().hasAny(['phone', 'sellerName', 'soldOrder'])
+        && !request.resource.data.keys().hasAny(['phone', 'sellerName', 'soldOrder', 'boostUntil', 'boostDays'])
         && (request.resource.data.homeFee == null
             || (request.resource.data.homeFee is int && request.resource.data.homeFee >= 0 && request.resource.data.homeFee <= 5000))
         && (request.resource.data.stopDeskFee == null
@@ -314,7 +314,7 @@ service cloud.firestore {
                  && carQuotaOk(request.auth.uid, id)))
         && request.resource.data.status == 'awaitingVerification'
         && mediaOk(request.resource.data, request.auth.uid, 30, 5)
-        && !request.resource.data.keys().hasAny(['inspection', 'sponsored', 'sellerVerified'])
+        && !request.resource.data.keys().hasAny(['inspection', 'sponsored', 'sellerVerified', 'boostUntil', 'boostDays'])
         && request.resource.data.documentsChecked == false
         && request.resource.data.price is int && request.resource.data.price > 0
         && request.resource.data.make is string && request.resource.data.make.size() <= 40
@@ -385,6 +385,78 @@ service cloud.firestore {
 
     // Communauté : profil public minimal (prénom + identifiant d'invitation),
     // codes d'invitation et parrainages. Aucun e-mail ni téléphone public.
+    // ---- Reels : vidéos courtes partagées par les utilisateurs.
+    // Publiés tout de suite (signalables, masqués par l'admin). Le boost
+    // (boostUntil) n'est posé que par le serveur après paiement.
+    match /market_reels/{id} {
+      allow read: if resource.data.status == 'published'
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'caption', 'video', 'thumb',
+             'duration', 'topic', 'brand', 'wilaya', 'likes', 'comments', 'status', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 40
+        && request.resource.data.caption is string && request.resource.data.caption.size() <= 300
+        && request.resource.data.video is string && request.resource.data.video.matches('mp/' + request.auth.uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]mp4')
+        && request.resource.data.thumb is string
+        && (request.resource.data.thumb == '' || request.resource.data.thumb.matches('mp/' + request.auth.uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]jpg'))
+        && request.resource.data.duration is int && request.resource.data.duration >= 1 && request.resource.data.duration <= 90
+        && request.resource.data.topic in ['car', 'part', 'repair', 'tips', 'trip', 'other']
+        && request.resource.data.brand is string && request.resource.data.brand.size() <= 30
+        && request.resource.data.wilaya is string && request.resource.data.wilaya.size() <= 40
+        && request.resource.data.likes == 0 && request.resource.data.comments == 0
+        && request.resource.data.status == 'published'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        // Le propriétaire modifie la légende ou retire son Reel.
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'status'])
+            && request.resource.data.caption is string && request.resource.data.caption.size() <= 300
+            && request.resource.data.status in ['published', 'removed']
+            && resource.data.status in ['published', 'removed'])
+        // Compteurs : +1/-1 seulement avec le « j'aime » / commentaire du même lot.
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+            && ((request.resource.data.likes == resource.data.likes + 1
+                 && !exists(/databases/$(database)/documents/market_reels/$(id)/likes/$(request.auth.uid))
+                 && existsAfter(/databases/$(database)/documents/market_reels/$(id)/likes/$(request.auth.uid)))
+             || (request.resource.data.likes == resource.data.likes - 1
+                 && exists(/databases/$(database)/documents/market_reels/$(id)/likes/$(request.auth.uid))
+                 && !existsAfter(/databases/$(database)/documents/market_reels/$(id)/likes/$(request.auth.uid)))))
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments'])
+            && request.resource.data.comments == resource.data.comments + 1
+            && request.resource.data.comments <= 100000);
+      allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+
+      match /likes/{uid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+          && get(/databases/$(database)/documents/market_reels/$(id)).data.status == 'published'
+          && getAfter(/databases/$(database)/documents/market_reels/$(id)).data.likes
+               == get(/databases/$(database)/documents/market_reels/$(id)).data.likes + 1;
+        allow delete: if signedIn() && request.auth.uid == uid
+          && getAfter(/databases/$(database)/documents/market_reels/$(id)).data.likes
+               == get(/databases/$(database)/documents/market_reels/$(id)).data.likes - 1;
+      }
+      match /comments/{cid} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
+          && request.resource.data.at == request.time
+          && get(/databases/$(database)/documents/market_reels/$(id)).data.status == 'published'
+          && getAfter(/databases/$(database)/documents/market_reels/$(id)).data.comments
+               == get(/databases/$(database)/documents/market_reels/$(id)).data.comments + 1;
+        // L'auteur du commentaire, le propriétaire du Reel ou l'admin peut le supprimer.
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid
+          || get(/databases/$(database)/documents/market_reels/$(id)).data.ownerUid == request.auth.uid
+          || isAdmin());
+      }
+    }
+
     function areFriends(a, b) {
       return (exists(/databases/$(database)/documents/friends/$(a + '_' + b))
                 && get(/databases/$(database)/documents/friends/$(a + '_' + b)).data.status == 'accepted')

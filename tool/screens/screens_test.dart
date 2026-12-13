@@ -62,6 +62,8 @@ import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
+import 'package:caraudit/marketplace/reels.dart';
+import 'package:caraudit/ui/marketplace/reels_screens.dart';
 import 'package:caraudit/marketplace/social.dart';
 import 'package:caraudit/marketplace/calls.dart';
 import 'package:caraudit/notifications/push_service.dart';
@@ -163,6 +165,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       keyVaultProvider.overrideWithValue(_vault),
       proCloudProvider.overrideWithValue(_pro),
       socialCloudProvider.overrideWithValue(_social),
+      reelsCloudProvider.overrideWithValue(_reels),
       callSignalingProvider.overrideWithValue(MemoryCallSignaling()),
       pushServiceProvider.overrideWithValue(NoopPushService()),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
@@ -196,6 +199,12 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     await tester.pumpAndSettle();
   } else {
     await tester.pump(const Duration(seconds: 3));
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await tester.pump(const Duration(milliseconds: 100));
   }
   if (tap != null) {
     final byKey = find.byKey(Key(tap));
@@ -307,6 +316,97 @@ final _media = MemoryMediaService();
 
 // Communauté : profils, parrainages, discussion directe.
 final _social = MemorySocialCloud();
+final _reels = MemoryReelsCloud();
+
+void _seedReels() {
+  final now = DateTime.now();
+  final imgs = [
+    'tool/screens/samples/clio2.jpg',
+    'assets/nissan_samples/2.jpeg',
+    'assets/partner_samples/1.jpeg',
+    'tool/screens/samples/clio4.jpg',
+    'assets/nissan_samples/4.jpeg',
+    'assets/clio_samples/3.jpeg',
+  ];
+  for (var i = 0; i < imgs.length; i++) {
+    _pro.files['mp/r$i/thumb.jpg'] = File(imgs[i]).readAsBytesSync();
+  }
+  Reel reel(int i, String uid, String name, String caption, String topic,
+          {String brand = '',
+          String wilaya = '',
+          int likes = 0,
+          int comments = 0,
+          int hours = 1,
+          int duration = 32,
+          bool boost = false}) =>
+      Reel(
+          id: 'reel$i',
+          ownerUid: uid,
+          ownerName: name,
+          caption: caption,
+          video: 'mp/$uid/v$i.mp4',
+          thumb: 'mp/r$i/thumb.jpg',
+          duration: duration,
+          topic: topic,
+          brand: brand,
+          wilaya: wilaya,
+          likes: likes,
+          comments: comments,
+          createdAt: now.subtract(Duration(hours: hours)),
+          boostUntil: boost ? now.add(const Duration(days: 6)) : null);
+  _reels.reels.addAll([
+    reel(0, 'u1', 'Luka',
+        'Clio 4 Limited 2018 : tour complet avant la vente. Carnet à jour, vérifiée CarAudit365.',
+        'car',
+        brand: 'Renault',
+        wilaya: '25 Constantine',
+        likes: 1240,
+        comments: 86,
+        hours: 20,
+        boost: true),
+    reel(1, 'u4', 'Karim',
+        'Vidange + filtres sur Nissan Sunny en 12 minutes. Les bonnes références à demander.',
+        'repair',
+        brand: 'Nissan',
+        wilaya: '16 Alger',
+        likes: 3800,
+        comments: 214,
+        hours: 30,
+        duration: 58),
+    reel(2, 'u5', 'Yasmine', 'Nouveaux arrivages chez notre partenaire !',
+        'part',
+        wilaya: '31 Oran', likes: 640, comments: 22, hours: 5),
+    reel(3, 'u3', 'Amine', 'Road trip Constantine → Djanet avec ma Clio.',
+        'trip',
+        brand: 'Renault', likes: 9100, comments: 530, hours: 48, duration: 75),
+    reel(4, 'u9', 'Walid', '3 conseils avant d\'acheter une occasion.',
+        'tips',
+        likes: 410, comments: 37, hours: 3, duration: 41),
+    reel(5, 'u6', 'Nadia', 'Avant / après polissage des optiques.', 'repair',
+        likes: 220, comments: 9, hours: 2, duration: 24),
+  ]);
+  _reels.likes['reel1'] = {'u1'};
+  _reels.notes['reel0'] = [
+    ReelComment(
+        id: 'k1',
+        uid: 'u4',
+        name: 'Karim',
+        text: 'Très propre ! Elle a combien de km ?',
+        at: now.subtract(const Duration(hours: 2))),
+    ReelComment(
+        id: 'k2',
+        uid: 'u5',
+        name: 'Yasmine',
+        text: 'Le rapport CarAudit365 rassure, bonne vente !',
+        at: now.subtract(const Duration(hours: 5))),
+    ReelComment(
+        id: 'k3',
+        uid: 'u9',
+        name: 'Walid',
+        text: 'Je t\'envoie un message.',
+        at: now.subtract(const Duration(hours: 8))),
+  ];
+}
 late ChatThread _dm;
 
 Future<void> _seedSocial() async {
@@ -457,7 +557,8 @@ void _seedPro() {
         price: 64000,
         wilaya: 'Alger',
         homeFee: 1200,
-        createdAt: now.subtract(const Duration(days: 1))),
+        createdAt: now.subtract(const Duration(days: 1)),
+        boostUntil: now.add(const Duration(days: 5))),
   ]);
   _pro.orders.add(PartOrder(
       id: 'o1',
@@ -845,6 +946,7 @@ void main() {
     await _seedMarket();
     _seedPro();
     await _seedSocial();
+    _seedReels();
     FallWatcher.debugDisabled = true;
     VehiclePreviewScreen.minScan = Duration.zero;
     SearchSound.enabled = false;
@@ -1575,5 +1677,42 @@ void main() {
       'market 142 profil pro en verification',
       (t) => shot(t, '142_profil_pro_garage',
           PublicProfileScreen(profile: _social.profiles['u4']!),
+          user: luka));
+  testWidgets(
+      'market 143 reels fil',
+      (t) => shot(t, '143_reels_fil', const ReelsFeedScreen(),
+          user: luka, settle: false));
+  testWidgets(
+      'market 144 reels accueil',
+      (t) => shot(t, '144_marketplace_reels', const MainScreen(initialTab: 2),
+          user: luka));
+  testWidgets(
+      'market 145 reels commentaires',
+      (t) => shot(t, '145_reels_commentaires', const ReelsFeedScreen(),
+          user: luka, tap: 'reel-comments', settle: false));
+  testWidgets(
+      'market 146 mes reels',
+      (t) => shot(t, '146_mes_reels', const MyReelsScreen(), user: luka));
+  testWidgets(
+      'market 147 boost',
+      (t) => shot(t, '147_booster', const MyReelsScreen(),
+          user: luka, tap: 'boost-reel0'));
+  testWidgets(
+      'market 148 nouveau reel',
+      (t) => shot(
+          t,
+          '148_nouveau_reel',
+          ReelComposerScreen(
+              path: '',
+              demoDuration: const Duration(seconds: 42),
+              demoThumb: File('tool/screens/samples/clio3.jpg').readAsBytesSync()),
+          user: luka));
+  testWidgets(
+      'market 149 reels arabe',
+      (t) => shot(t, '149_reels_arabe', const ReelsFeedScreen(),
+          user: luka, lang: AppLang.ar, settle: false));
+  testWidgets(
+      'market 150 pieces sponsorisees',
+      (t) => shot(t, '150_pieces_sponsorisees', const PartsHomeScreen(),
           user: luka));
 }

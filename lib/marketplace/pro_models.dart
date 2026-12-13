@@ -244,6 +244,9 @@ class PartAd {
   final String status; // published | sold | removed
   final DateTime createdAt;
 
+  /// Boost payé : en tête de liste (« Sponsorisé ») jusqu'à cette date.
+  final DateTime? boostUntil;
+
   const PartAd({
     required this.id,
     required this.ownerUid,
@@ -261,9 +264,12 @@ class PartAd {
     this.stopDeskFee,
     this.status = 'published',
     required this.createdAt,
+    this.boostUntil,
   });
 
   bool get published => status == 'published';
+  bool get boosted =>
+      published && (boostUntil?.isAfter(DateTime.now()) ?? false);
 
   Map<String, dynamic> toMap() => {
         'ownerUid': ownerUid,
@@ -306,6 +312,7 @@ class PartAd {
         stopDeskFee: (m['stopDeskFee'] as num?)?.toInt(),
         status: '${m['status'] ?? 'published'}',
         createdAt: ProAccount._date(m['createdAt']) ?? DateTime(2000),
+        boostUntil: ProAccount._date(m['boostUntil']),
       );
 
   PartAd copyWith(
@@ -331,8 +338,15 @@ class PartAd {
         stopDeskFee: stopDeskFee,
         status: status ?? this.status,
         createdAt: createdAt ?? this.createdAt,
+        boostUntil: boostUntil,
       );
 }
+
+/// Pièces en ligne : les annonces boostées d'abord, puis les plus récentes.
+List<PartAd> sortPartsBoostedFirst(List<PartAd> l) => [...l]..sort((a, b) {
+    if (a.boosted != b.boosted) return a.boosted ? -1 : 1;
+    return b.createdAt.compareTo(a.createdAt);
+  });
 
 // ───────────────────────── Achat de pièces sur la plateforme ─────────────
 

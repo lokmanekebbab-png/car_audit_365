@@ -143,6 +143,24 @@ class CreditsApi {
         (d['amount'] as num).toInt());
   }
 
+  /// Boost d'une publication (reel | car | part) pour [days] jours.
+  Future<ServerCheckout> boostCheckout(
+      {required String target,
+      required String id,
+      required int days,
+      required String method,
+      required String locale}) async {
+    final d = await _call('/boost/checkout', body: {
+      'target': target,
+      'id': id,
+      'days': days,
+      'method': method,
+      'locale': locale,
+    });
+    return ServerCheckout(d['id'] as String, d['checkout_url'] as String,
+        (d['amount'] as num).toInt());
+  }
+
   /// Carnet : paiement d'un véhicule supplémentaire (500 DA, 1 an).
   Future<ServerCheckout> garageCheckout(
       {required String vin,

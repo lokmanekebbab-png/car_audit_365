@@ -10,6 +10,7 @@ import 'package:caraudit/marketplace/market_cloud.dart';
 import 'package:caraudit/marketplace/market_models.dart';
 import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/marketplace/pro_models.dart';
+import 'package:caraudit/marketplace/reels.dart';
 import 'package:caraudit/marketplace/social.dart';
 import 'package:caraudit/notifications/push_service.dart';
 import 'package:caraudit/report/car_report.dart';
@@ -18,6 +19,7 @@ import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
+import 'package:caraudit/ui/marketplace/reels_screens.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
@@ -920,6 +922,8 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
             (l) => l.ownerUid == p.uid && l.status == ListingStatus.published)
         .toList();
     final place = [p.city, p.wilaya].where((x) => x.isNotEmpty).join(' · ');
+    final reels =
+        ref.watch(reelsByOwnerProvider(p.uid)).valueOrNull ?? const <Reel>[];
 
     Widget friendButton() {
       if (link == null) {
@@ -1108,6 +1112,12 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
             ],
           ]),
         ),
+        if (reels.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          RadarLabel('${context.tr('Ses Reels')} (${reels.length})'),
+          const SizedBox(height: 8),
+          ReelGrid(reels.take(9).toList()),
+        ],
         if (cars.isNotEmpty) ...[
           const SizedBox(height: 16),
           RadarLabel(

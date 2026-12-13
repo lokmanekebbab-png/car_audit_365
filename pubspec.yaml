@@ -51,10 +51,13 @@ dependencies:
   cryptography: ^2.9.0
   # Appels audio/vidéo (WebRTC, chiffrés DTLS-SRTP). 1.1.0 = AGP 7.1.1 / compileSdk 31.
   flutter_webrtc: 1.1.0
+  # Lecteur des Reels. video_player_android >= 2.5.2 exige AGP 8.5.
+  video_player: 2.9.5
 
 dependency_overrides:
   # google_sign_in_android >= 6.1.27 exige AGP 8.5.
   google_sign_in_android: 6.1.26
+  video_player_android: 2.5.1
 
 dev_dependencies:
   flutter_test:
