@@ -6,6 +6,7 @@ import 'package:caraudit/ui/main/credits_sync.dart';
 import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
 import 'package:caraudit/ui/marketplace/marketplace_screen.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
+import 'package:caraudit/ui/marketplace/call_screens.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
 import 'package:caraudit/ui/safety/fall_watcher.dart';
 import 'package:caraudit/ui/widgets/carousel_transition.dart';
@@ -49,52 +50,54 @@ class MainScreenState extends State<MainScreen> {
       child: CreditsSync(
         child: FallWatcher(
           child: AccountTypePrompt(
-            child: Scaffold(
-              // Carrousel : glisser le doigt ou toucher un onglet fait défiler
-              // les écrans latéralement ; chaque onglet garde son état.
-              body: PageView(
-                controller: _pages,
-                onPageChanged: (i) {
-                  if (i != _index) setState(() => _index = i);
-                },
-                children: const [
-                  KeepAlivePage(child: ReportsScreen()),
-                  KeepAlivePage(child: CheckScreen()),
-                  KeepAlivePage(child: MarketplaceScreen()),
-                  KeepAlivePage(child: MaintenanceScreen()),
-                  KeepAlivePage(child: AccountScreen()),
-                ],
-              ),
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: _index,
-                onDestinationSelected: goTo,
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.description_outlined),
-                    selectedIcon: const Icon(Icons.description),
-                    label: context.tr('Rapports'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.radar),
-                    selectedIcon: const Icon(Icons.radar),
-                    label: context.tr('Vérifier'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.storefront_outlined),
-                    selectedIcon: const Icon(Icons.storefront),
-                    label: context.tr('Marketplace'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.menu_book_outlined),
-                    selectedIcon: const Icon(Icons.menu_book),
-                    label: context.tr('Carnet'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.person_outline),
-                    selectedIcon: const Icon(Icons.person),
-                    label: context.tr('Compte'),
-                  ),
-                ],
+            child: CallListener(
+              child: Scaffold(
+                // Carrousel : glisser le doigt ou toucher un onglet fait défiler
+                // les écrans latéralement ; chaque onglet garde son état.
+                body: PageView(
+                  controller: _pages,
+                  onPageChanged: (i) {
+                    if (i != _index) setState(() => _index = i);
+                  },
+                  children: const [
+                    KeepAlivePage(child: ReportsScreen()),
+                    KeepAlivePage(child: CheckScreen()),
+                    KeepAlivePage(child: MarketplaceScreen()),
+                    KeepAlivePage(child: MaintenanceScreen()),
+                    KeepAlivePage(child: AccountScreen()),
+                  ],
+                ),
+                bottomNavigationBar: NavigationBar(
+                  selectedIndex: _index,
+                  onDestinationSelected: goTo,
+                  destinations: [
+                    NavigationDestination(
+                      icon: const Icon(Icons.description_outlined),
+                      selectedIcon: const Icon(Icons.description),
+                      label: context.tr('Rapports'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.radar),
+                      selectedIcon: const Icon(Icons.radar),
+                      label: context.tr('Vérifier'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.storefront_outlined),
+                      selectedIcon: const Icon(Icons.storefront),
+                      label: context.tr('Marketplace'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.menu_book_outlined),
+                      selectedIcon: const Icon(Icons.menu_book),
+                      label: context.tr('Carnet'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.person_outline),
+                      selectedIcon: const Icon(Icons.person),
+                      label: context.tr('Compte'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

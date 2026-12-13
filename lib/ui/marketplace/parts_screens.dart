@@ -12,6 +12,7 @@ import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -43,8 +44,8 @@ class PartsHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(marketRepositoryProvider);
-    final ads = ref.watch(allPartAdsProvider).where((a) => a.published).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final ads = sortPartsBoostedFirst(
+        ref.watch(allPartAdsProvider).where((a) => a.published).toList());
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Pièces et accessoires'))),
       body: ListView(

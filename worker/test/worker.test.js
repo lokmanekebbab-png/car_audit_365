@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   b64url, chargilySignature, verifyChargilySignature, verifyFirebaseIdToken,
-  normalizeVin, toFs, fromFs, fieldsToObj, objToFields, signServiceJwt, OFFERS, enc, GARAGE_PRICE, extendGarageExpiry, PRO_PRICE, extendExpiry, commissionOf, cleanShipping,
+  normalizeVin, toFs, fromFs, fieldsToObj, objToFields, signServiceJwt, OFFERS, enc, GARAGE_PRICE, extendGarageExpiry, PRO_PRICE, extendExpiry, commissionOf, cleanShipping, boostPrice,
 } from '../src/lib.js';
 import worker from '../src/index.js';
 
@@ -67,6 +67,7 @@ test('valeurs Firestore et VIN', () => {
 // ------------------------------------------------- routes (faux réseau)
 function fakeWorld() {
   const docs = new Map(); // chemin relatif → objet
+  const pushes = [];
   const checkouts = new Map();
   let n = 0;
   const root = 'projects/caraudit365/databases/(default)/documents';
@@ -85,6 +86,14 @@ function fakeWorld() {
       }
       const c = checkouts.get(u.pathname.split('/').pop());
       return c ? ok(c) : new Response('{}', { status: 404 });
+    }
+    if (u.host === 'fcm.googleapis.com') {
+      pushes.push(JSON.parse(init.body).message);
+      return ok({ name: 'm1' });
+    }
+    if (u.host === 'rtc.live.cloudflare.com') {
+      assert.equal(init.headers.authorization, 'Bearer turn_tok');
+      return ok({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'javascript:x'], username: 'u', credential: 'c' }] });
     }
     if (u.host === 'firestore.googleapis.com') {
       const path = decodeURIComponent(u.pathname.replace('/v1/', ''));
@@ -109,7 +118,7 @@ function fakeWorld() {
     }
     throw new Error(`réseau inattendu ${url}`);
   };
-  return { docs, checkouts };
+  return { docs, checkouts, pushes };
 }
 
 const env = {
@@ -583,4 +592,97 @@ test('page d\'invitation publique', async () => {
   assert.ok(h.includes('ABC123') && h.includes('https://x.test/app'));
   const bad = await worker.fetch(new Request('https://api.test/i/<script>'), env);
   assert.notEqual(bad.status, 200);
+});
+
+test('appels : serveurs ICE (STUN seul ou relais TURN Cloudflare)', async () => {
+  fakeWorld();
+  const tok = await idToken(goodClaims('u1'));
+  assert.equal((await call('/turn')).status, 401);
+  const a = await call('/turn', { token: tok });
+  assert.equal(a.status, 200);
+  assert.equal(a.data.turn, false);
+  assert.ok(a.data.iceServers[0].urls[0].startsWith('stun:'));
+  env.TURN_KEY_ID = 'k1';
+  env.TURN_KEY_API_TOKEN = 'turn_tok';
+  try {
+    const b = await call('/turn', { token: tok });
+    assert.equal(b.data.turn, true);
+    assert.deepEqual(b.data.iceServers[1], { urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'u', credential: 'c' });
+  } finally {
+    delete env.TURN_KEY_ID;
+    delete env.TURN_KEY_API_TOKEN;
+  }
+});
+
+test('notifications push : seulement pour un événement réel', async () => {
+  const w = fakeWorld();
+  const ta = await idToken(goodClaims('a'));
+  const tb = await idToken(goodClaims('b'));
+  w.docs.set('push_tokens/b', { tokens: ['tokB'], lang: 'ar' });
+  w.docs.set('push_tokens/a', { tokens: ['tokA'], lang: 'fr' });
+  w.docs.set('market_threads/dm_a_b', { participants: ['a', 'b'], names: { a: 'Amine', b: 'Luka' }, lastFrom: 'a' });
+  const r = await call('/push', { body: { kind: 'message', ref: 'dm_a_b' }, token: ta });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.sent, 1);
+  assert.equal(w.pushes[0].token, 'tokB');
+  assert.equal(w.pushes[0].notification.title, 'Amine');
+  assert.equal(w.pushes[0].notification.body, 'رسالة مشفّرة جديدة');
+  // b n'a pas écrit le dernier message : refusé (pas de fausse notification).
+  assert.equal((await call('/push', { body: { kind: 'message', ref: 'dm_a_b' }, token: tb })).status, 403);
+  // Appel vidéo qui sonne.
+  w.docs.set('calls/c1', { caller: 'b', callee: 'a', callerName: 'Luka', video: true, status: 'ringing' });
+  assert.equal((await call('/push', { body: { kind: 'call', ref: 'c1' }, token: ta })).status, 403);
+  await call('/push', { body: { kind: 'call', ref: 'c1' }, token: tb });
+  const last = w.pushes.at(-1);
+  assert.equal(last.token, 'tokA');
+  assert.equal(last.notification.title, 'Appel vidéo de Luka');
+  assert.equal(last.android.notification.channel_id, 'caraudit_calls');
+  assert.equal(last.data.kind, 'call_video');
+  // Demande d'ami puis acceptation.
+  w.docs.set('friends/a_b', { from: 'a', to: 'b', fromName: 'Amine', toName: 'Luka', status: 'pending' });
+  assert.equal((await call('/push', { body: { kind: 'friend_ok', ref: 'a_b' }, token: tb })).status, 403);
+  assert.equal((await call('/push', { body: { kind: 'friend', ref: 'a_b' }, token: ta })).status, 200);
+  assert.equal(w.pushes.at(-1).notification.title, 'طلب صداقة');
+  assert.equal((await call('/push', { body: { kind: 'nope', ref: 'a_b' }, token: ta })).status, 400);
+  assert.equal((await call('/push', { body: { kind: 'friend', ref: '../x' }, token: ta })).status, 400);
+});
+
+test('boost : 200/500/1000/3000 DA, -20 % pro, publication à moi et en ligne', async () => {
+  const w = fakeWorld();
+  const tu = await idToken(goodClaims('u1'));
+  const tx = await idToken(goodClaims('x9'));
+  assert.deepEqual([1, 3, 7, 30].map((d) => boostPrice(d, false)), [200, 500, 1000, 3000]);
+  assert.deepEqual([1, 3, 7, 30].map((d) => boostPrice(d, true)), [160, 400, 800, 2400]);
+  assert.equal(boostPrice(2, false), 0);
+  w.docs.set('market_reels/r1', { ownerUid: 'u1', status: 'published' });
+  w.docs.set('market_listings/c1', { ownerUid: 'u1', status: 'awaitingVerification' });
+  assert.equal((await call('/boost/checkout', { body: { target: 'reel', id: 'r1', days: 2 }, token: tu })).status, 400);
+  assert.equal((await call('/boost/checkout', { body: { target: 'xx', id: 'r1', days: 1 }, token: tu })).status, 400);
+  assert.equal((await call('/boost/checkout', { body: { target: 'reel', id: 'r1', days: 1 }, token: tx })).status, 403);
+  assert.equal((await call('/boost/checkout', { body: { target: 'car', id: 'c1', days: 1 }, token: tu })).status, 409);
+  assert.equal((await call('/boost/checkout', { body: { target: 'reel', id: 'nope', days: 1 }, token: tu })).status, 404);
+  const co = await call('/boost/checkout', { body: { target: 'reel', id: 'r1', days: 7 }, token: tu });
+  assert.equal(co.status, 200);
+  assert.equal(co.data.amount, 1000);
+  const c = w.checkouts.get(co.data.id);
+  c.status = 'paid';
+  const v = await call('/verify', { body: { id: co.data.id }, token: tu });
+  assert.equal(v.data.kind, 'boost');
+  const until = new Date(w.docs.get('market_reels/r1').boostUntil);
+  assert.ok(Math.abs(until - Date.now() - 7 * 86400000) < 60000);
+  await call('/verify', { body: { id: co.data.id }, token: tu });
+  assert.equal(new Date(w.docs.get('market_reels/r1').boostUntil).getTime(), until.getTime());
+  // Pro abonné : -20 %, et le boost se cumule.
+  w.docs.set('market_pro/u1', { status: 'approved', paidUntil: new Date(Date.now() + 86400000) });
+  const co2 = await call('/boost/checkout', { body: { target: 'reel', id: 'r1', days: 1 }, token: tu });
+  assert.equal(co2.data.amount, 160);
+  w.checkouts.get(co2.data.id).status = 'paid';
+  await call('/verify', { body: { id: co2.data.id }, token: tu });
+  assert.equal(new Date(w.docs.get('market_reels/r1').boostUntil).getTime(), until.getTime() + 86400000);
+  // Montant trafiqué : rien.
+  const co3 = await call('/boost/checkout', { body: { target: 'reel', id: 'r1', days: 30 }, token: tu });
+  const c3 = w.checkouts.get(co3.data.id);
+  c3.status = 'paid'; c3.amount = 10;
+  await call('/verify', { body: { id: co3.data.id }, token: tu });
+  assert.equal(new Date(w.docs.get('market_reels/r1').boostUntil).getTime(), until.getTime() + 86400000);
 });

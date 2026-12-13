@@ -247,7 +247,7 @@ service cloud.firestore {
         && mediaOk(request.resource.data, request.auth.uid, 6, 3)
         && request.resource.data.description is string && request.resource.data.description.size() <= 1500
         // Anonyme jusqu'au paiement : ni téléphone ni nom dans l'annonce.
-        && !request.resource.data.keys().hasAny(['phone', 'sellerName', 'soldOrder'])
+        && !request.resource.data.keys().hasAny(['phone', 'sellerName', 'soldOrder', 'boostUntil', 'boostDays'])
         && (request.resource.data.homeFee == null
             || (request.resource.data.homeFee is int && request.resource.data.homeFee >= 0 && request.resource.data.homeFee <= 5000))
         && (request.resource.data.stopDeskFee == null
@@ -314,7 +314,7 @@ service cloud.firestore {
                  && carQuotaOk(request.auth.uid, id)))
         && request.resource.data.status == 'awaitingVerification'
         && mediaOk(request.resource.data, request.auth.uid, 30, 5)
-        && !request.resource.data.keys().hasAny(['inspection', 'sponsored', 'sellerVerified'])
+        && !request.resource.data.keys().hasAny(['inspection', 'sponsored', 'sellerVerified', 'boostUntil', 'boostDays'])
         && request.resource.data.documentsChecked == false
         && request.resource.data.price is int && request.resource.data.price > 0
         && request.resource.data.make is string && request.resource.data.make.size() <= 40
@@ -385,15 +385,113 @@ service cloud.firestore {
 
     // Communauté : profil public minimal (prénom + identifiant d'invitation),
     // codes d'invitation et parrainages. Aucun e-mail ni téléphone public.
+    // ---- Reels : vidéos courtes partagées par les utilisateurs.
+    // Publiés tout de suite (signalables, masqués par l'admin). Le boost
+    // (boostUntil) n'est posé que par le serveur après paiement.
+    match /market_reels/{id} {
+      allow read: if resource.data.status == 'published'
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'caption', 'video', 'thumb',
+             'duration', 'topic', 'brand', 'wilaya', 'likes', 'comments', 'status', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 40
+        && request.resource.data.caption is string && request.resource.data.caption.size() <= 300
+        && request.resource.data.video is string && request.resource.data.video.matches('mp/' + request.auth.uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]mp4')
+        && request.resource.data.thumb is string
+        && (request.resource.data.thumb == '' || request.resource.data.thumb.matches('mp/' + request.auth.uid + '/[a-f0-9]{16}-[a-z0-9]{6,16}[.]jpg'))
+        && request.resource.data.duration is int && request.resource.data.duration >= 1 && request.resource.data.duration <= 90
+        && request.resource.data.topic in ['car', 'part', 'repair', 'tips', 'trip', 'other']
+        && request.resource.data.brand is string && request.resource.data.brand.size() <= 30
+        && request.resource.data.wilaya is string && request.resource.data.wilaya.size() <= 40
+        && request.resource.data.likes == 0 && request.resource.data.comments == 0
+        && request.resource.data.status == 'published'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        // Le propriétaire modifie la légende ou retire son Reel.
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption', 'status'])
+            && request.resource.data.caption is string && request.resource.data.caption.size() <= 300
+            && request.resource.data.status in ['published', 'removed']
+            && resource.data.status in ['published', 'removed'])
+        // Compteurs : +1/-1 seulement avec le « j'aime » / commentaire du même lot.
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+            && ((request.resource.data.likes == resource.data.likes + 1
+                 && !exists(/databases/$(database)/documents/market_reels/$(id)/likes/$(request.auth.uid))
+                 && existsAfter(/databases/$(database)/documents/market_reels/$(id)/likes/$(request.auth.uid)))
+             || (request.resource.data.likes == resource.data.likes - 1
+                 && exists(/databases/$(database)/documents/market_reels/$(id)/likes/$(request.auth.uid))
+                 && !existsAfter(/databases/$(database)/documents/market_reels/$(id)/likes/$(request.auth.uid)))))
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments'])
+            && request.resource.data.comments == resource.data.comments + 1
+            && request.resource.data.comments <= 100000);
+      allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+
+      match /likes/{uid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+          && get(/databases/$(database)/documents/market_reels/$(id)).data.status == 'published'
+          && getAfter(/databases/$(database)/documents/market_reels/$(id)).data.likes
+               == get(/databases/$(database)/documents/market_reels/$(id)).data.likes + 1;
+        allow delete: if signedIn() && request.auth.uid == uid
+          && getAfter(/databases/$(database)/documents/market_reels/$(id)).data.likes
+               == get(/databases/$(database)/documents/market_reels/$(id)).data.likes - 1;
+      }
+      match /comments/{cid} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
+          && request.resource.data.at == request.time
+          && get(/databases/$(database)/documents/market_reels/$(id)).data.status == 'published'
+          && getAfter(/databases/$(database)/documents/market_reels/$(id)).data.comments
+               == get(/databases/$(database)/documents/market_reels/$(id)).data.comments + 1;
+        // L'auteur du commentaire, le propriétaire du Reel ou l'admin peut le supprimer.
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid
+          || get(/databases/$(database)/documents/market_reels/$(id)).data.ownerUid == request.auth.uid
+          || isAdmin());
+      }
+    }
+
+    function areFriends(a, b) {
+      return (exists(/databases/$(database)/documents/friends/$(a + '_' + b))
+                && get(/databases/$(database)/documents/friends/$(a + '_' + b)).data.status == 'accepted')
+        || (exists(/databases/$(database)/documents/friends/$(b + '_' + a))
+                && get(/databases/$(database)/documents/friends/$(b + '_' + a)).data.status == 'accepted');
+    }
+
     match /market_profiles/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt', 'bio', 'wilaya', 'since', 'city', 'job', 'role', 'seller', 'activity',
+             'langs', 'brands', 'msgFrom', 'proVerified'])
+        && request.resource.data.get('langs', []) is list && request.resource.data.get('langs', []).size() <= 6
+        && request.resource.data.get('brands', []) is list && request.resource.data.get('brands', []).size() <= 8
+        && request.resource.data.get('msgFrom', 'all') in ['all', 'friends']
+        // « Professionnel vérifié » : posé uniquement par l'administrateur.
+        && request.resource.data.get('proVerified', false) == (resource == null ? false : resource.data.get('proVerified', false))
+        && request.resource.data.get('city', '') is string && request.resource.data.get('city', '').size() <= 40
+        && request.resource.data.get('job', '') is string && request.resource.data.get('job', '').size() <= 40
+        && request.resource.data.get('role', '') in ['', 'buyer', 'seller', 'both']
+        && request.resource.data.get('seller', '') in ['', 'private', 'pro']
+        && request.resource.data.get('activity', '') is string && request.resource.data.get('activity', '').size() <= 60
+        && request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 160
+        && request.resource.data.get('wilaya', '') is string && request.resource.data.get('wilaya', '').size() <= 40
+        && (resource == null
+            ? (!('since' in request.resource.data) || request.resource.data.since == request.time)
+            : request.resource.data.get('since', null) == resource.data.get('since', null))
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
         && request.resource.data.code is string
         && (resource == null || resource.data.code == request.resource.data.code)
         && getAfter(/databases/$(database)/documents/invite_codes/$(request.resource.data.code)).data.uid == uid;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['proVerified'])
+        && request.resource.data.proVerified is bool;
       allow delete: if false;
     }
     match /invite_codes/{code} {
@@ -414,6 +512,87 @@ service cloud.firestore {
              == request.resource.data.inviterUid
         && request.resource.data.at == request.time;
       allow update, delete: if false;
+    }
+
+    // friends/{de}_{à} : demande d'ami. L'expéditeur crée (« pending »), le
+    // destinataire accepte ou refuse ; chacun peut supprimer (annuler / retirer).
+    match /friends/{fid} {
+      allow read: if signedIn() && (resource == null || request.auth.uid in resource.data.users);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'users', 'fromName', 'toName', 'status', 'at'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && fid == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.users == [request.auth.uid, request.resource.data.to]
+        && request.resource.data.status == 'pending'
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 40
+        && request.resource.data.toName is string && request.resource.data.toName.size() <= 40
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/market_profiles/$(request.resource.data.to))
+        && !exists(/databases/$(database)/documents/friends/$(request.resource.data.to + '_' + request.auth.uid));
+      allow update: if signedIn() && request.auth.uid == resource.data.to
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'at'])
+        && request.resource.data.status in ['accepted', 'declined']
+        && request.resource.data.at == request.time;
+      allow delete: if signedIn() && request.auth.uid in resource.data.users;
+    }
+
+    // calls/{id} : appel audio/vidéo WebRTC. L'offre, la réponse et les
+    // candidats ICE sont chiffrés avec les clés de la messagerie : le serveur
+    // ne peut ni lire ni remplacer les empreintes DTLS (bout en bout).
+    function callUser(c) {
+      return request.auth.uid == c.caller || request.auth.uid == c.callee;
+    }
+    match /calls/{cid} {
+      allow read: if signedIn() && (resource == null || callUser(resource.data));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['caller', 'callee', 'callerName', 'video', 'status', 'offer', 'sp', 'rp', 'createdAt'])
+        && request.resource.data.caller == request.auth.uid
+        && request.resource.data.callee is string
+        && request.resource.data.callee != request.auth.uid
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.video is bool
+        && request.resource.data.callerName is string && request.resource.data.callerName.size() <= 40
+        && request.resource.data.offer is string && request.resource.data.offer.size() < 30000
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/market_keys/$(request.resource.data.callee));
+      // Le destinataire répond (accepte avec sa réponse chiffrée, ou refuse) ;
+      // chacun peut raccrocher.
+      allow update: if signedIn() && callUser(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'endedAt'])
+        && (
+          (request.auth.uid == resource.data.callee && resource.data.status == 'ringing'
+            && ((request.resource.data.status == 'accepted' && request.resource.data.answer is string
+                 && request.resource.data.answer.size() < 30000)
+                || request.resource.data.status == 'declined'))
+          || (request.resource.data.status in ['ended', 'missed']
+              && resource.data.status in ['ringing', 'accepted']
+              && request.resource.data.endedAt == request.time
+              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['answer']))
+        );
+      allow delete: if false;
+
+      match /ice/{iid} {
+        allow read: if signedIn() && callUser(get(/databases/$(database)/documents/calls/$(cid)).data);
+        allow create: if signedIn() && callUser(get(/databases/$(database)/documents/calls/$(cid)).data)
+          && request.resource.data.keys().hasOnly(['from', 'c', 'at'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.c is string && request.resource.data.c.size() < 4000
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // push_tokens/{uid} : jetons de notification du compte (lus seulement
+    // par le serveur, qui vérifie chaque événement avant d'envoyer).
+    match /push_tokens/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tokens', 'lang', 'updatedAt'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 5
+        && request.resource.data.lang in ['fr', 'ar', 'en', 'zh'];
     }
 
     // Clés publiques de chiffrement (messagerie de bout en bout).
@@ -446,7 +625,10 @@ service cloud.firestore {
         && tid == 'dm_' + (request.auth.uid < request.resource.data.sellerUid
              ? request.auth.uid + '_' + request.resource.data.sellerUid
              : request.resource.data.sellerUid + '_' + request.auth.uid)
-        && exists(/databases/$(database)/documents/market_profiles/$(request.resource.data.sellerUid));
+        && exists(/databases/$(database)/documents/market_profiles/$(request.resource.data.sellerUid))
+        // « Messages : amis uniquement » : il faut être ami pour ouvrir la discussion.
+        && (get(/databases/$(database)/documents/market_profiles/$(request.resource.data.sellerUid)).data.get('msgFrom', 'all') == 'all'
+            || areFriends(request.auth.uid, request.resource.data.sellerUid));
       allow create: if signedIn()
         && request.resource.data.buyerUid == request.auth.uid
         && tid == request.resource.data.listingId + '_' + request.auth.uid
@@ -466,7 +648,7 @@ service cloud.firestore {
         allow create: if participant(tid)
           && request.resource.data.from == request.auth.uid
           && request.resource.data.keys().hasOnly(['from', 'type', 'c', 'sp', 'rp', 'at'])
-          && request.resource.data.type in ['text', 'voice', 'photo', 'video', 'location']
+          && request.resource.data.type in ['text', 'voice', 'photo', 'video', 'location', 'file']
           && request.resource.data.c is string && request.resource.data.c.size() < 20000
           && request.resource.data.at == request.time;
         allow update, delete: if false;

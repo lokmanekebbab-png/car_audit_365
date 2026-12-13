@@ -38,9 +38,11 @@ import {
   PRO_PRICE, PRO_DAYS, extendExpiry, PRO_DOC_KINDS, PRO_DOC_TYPES, PRO_DOC_LIMIT, proDocMatches,
   buildProDocKey, parseProDocKey, buildListingPhotoKey, parseListingPhotoKey, LISTING_PHOTO_LIMIT, LISTING_VIDEO_LIMIT, isMp4,
   invitePage, commissionOf, DELIVERY_MODES, DELIVERY_FEE_MAX, cleanShipping, newOrderId,
+  DEFAULT_STUN, TURN_TTL, normalizeIce, pushText,
+  BOOST_TARGETS, boostPrice, proIsActive, validDocId,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-13.3';
+const WORKER_VERSION = '2026-12-13.6';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -87,7 +89,7 @@ let tokenCache = { at: 0, token: null };
 async function gToken(env) {
   if (tokenCache.token && Date.now() - tokenCache.at < 50 * 60_000) return tokenCache.token;
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
-  const assertion = await signServiceJwt(sa, 'https://www.googleapis.com/auth/datastore');
+  const assertion = await signServiceJwt(sa, 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging');
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -156,7 +158,12 @@ async function creditPayment(env, checkout) {
   const md = checkout.metadata || {};
   if (md.kind === 'garage') return creditGarage(env, checkout);
   if (md.kind === 'pro') return creditPro(env, checkout);
-  if (md.kind === 'order') return creditOrder(env, checkout);
+  if (md.kind === 'boost') return creditBoost(env, checkout);
+  if (md.kind === 'order') {
+    const r = await creditOrder(env, checkout);
+    if (r.credited && !r.refundDue && r.seller) await sendPush(env, r.seller, 'order_paid', r.title, { ref: r.order });
+    return r;
+  }
   const uid = md.uid;
   const reports = Number(md.reports);
   if (!uid || !OFFERS[reports] || OFFERS[reports] !== Number(checkout.amount)) {
@@ -240,6 +247,77 @@ async function creditPro(env, checkout) {
   });
 }
 
+/** Boost payé : la publication passe en tête (badge « Sponsorisé ») jusqu'à
+ *  boostUntil. Prolonge un boost en cours. Une seule fois par paiement. */
+async function creditBoost(env, checkout) {
+  const md = checkout.metadata || {};
+  const coll = BOOST_TARGETS[md.target];
+  const days = Number(md.days);
+  const amount = Number(checkout.amount);
+  if (!md.uid || !coll || !validDocId(md.id)
+      || (amount !== boostPrice(days, false) && amount !== boostPrice(days, true)) || !amount) {
+    return { credited: false, reason: 'bad_metadata' };
+  }
+  return txn(env, async (get, root) => {
+    const pay = await get(`payments/${checkout.id}`);
+    if (pay && pay.credited) return { writes: [], result: { credited: false, already: true } };
+    const target = await get(`${coll}/${md.id}`);
+    if (!target || target.ownerUid !== md.uid) {
+      return { writes: [], result: { credited: false, reason: 'target_missing' } };
+    }
+    const now = new Date();
+    const boostUntil = extendExpiry(target.boostUntil, days, now);
+    return {
+      writes: [
+        upsert(root, `payments/${checkout.id}`, {
+          uid: md.uid, kind: 'boost', target: md.target, id: md.id, days, amount,
+          method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
+        }),
+        upsert(root, `users/${md.uid}/invoices/${checkout.id}`, {
+          kind: 'boost', target: md.target, id: md.id, days, reports: 0, amount,
+          method: checkout.payment_method || null, date: now,
+        }),
+        upsert(root, `${coll}/${md.id}`, { boostUntil, boostDays: days }),
+      ],
+      result: { credited: true, expiresAt: boostUntil },
+    };
+  });
+}
+
+/** Paiement d'un boost : vérifie que la publication est à moi et en ligne. */
+async function boostCheckout(env, user, url, body) {
+  const coll = BOOST_TARGETS[body.target];
+  const id = String(body.id || '');
+  const days = Number(body.days);
+  if (!coll || !validDocId(id)) throw new HttpError(400, 'bad_target');
+  if (!boostPrice(days, false)) throw new HttpError(400, 'bad_offer');
+  const d = await fs(env, 'GET', `${fsRoot(env)}/${coll}/${id}`);
+  const t = d ? fieldsToObj(d.fields) : null;
+  if (!t) throw new HttpError(404, 'not_found');
+  if (t.ownerUid !== user.uid) throw new HttpError(403, 'not_yours');
+  if (t.status !== 'published') throw new HttpError(409, 'not_published');
+  const pd = await fs(env, 'GET', `${fsRoot(env)}/market_pro/${user.uid}`);
+  const pro = proIsActive(pd ? fieldsToObj(pd.fields) : null);
+  const amount = boostPrice(days, pro);
+  const method = body.method === 'cib' ? 'cib' : 'edahabia';
+  const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
+  const c = await chargily(env, 'POST', '/checkouts', {
+    amount,
+    currency: 'dzd',
+    payment_method: method,
+    success_url: SUCCESS_URL,
+    failure_url: FAILURE_URL,
+    webhook_endpoint: `${url.origin}/webhook`,
+    locale,
+    description: `CarAudit365 - boost ${days} jour(s)`,
+    metadata: { uid: user.uid, kind: 'boost', target: body.target, id, days: String(days) },
+  });
+  return json({
+    id: c.id, checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'),
+    amount, pro,
+  });
+}
+
 /** Achat de pièce payé : la commande passe « paid », l'annonce « sold »,
  *  les coordonnées sont échangées et la conversation s'ouvre. Si l'article
  *  a été vendu entre-temps, la commande est marquée « refundDue ». */
@@ -289,9 +367,89 @@ async function creditOrder(env, checkout) {
           lastFrom: '', lastType: '', lastAt: now, order: id,
         }),
       ],
-      result: { credited: true },
+      result: { credited: true, seller: o.sellerUid, title: o.partTitle, order: id },
     };
   });
+}
+
+// ------------------------------------------------------------ notifications
+/** Envoie une notification à tous les téléphones de [uid] (jamais bloquant). */
+async function sendPush(env, uid, kind, name, data = {}) {
+  try {
+    const d = await fs(env, 'GET', `${fsRoot(env)}/push_tokens/${uid}`);
+    const p = d ? fieldsToObj(d.fields) : null;
+    const tokens = Array.isArray(p?.tokens) ? p.tokens.filter((t) => typeof t === 'string').slice(-5) : [];
+    const text = pushText(kind, p?.lang, name);
+    if (!tokens.length || !text) return 0;
+    let sent = 0;
+    for (const token of tokens) {
+      const call = kind.startsWith('call_');
+      const r = await fetch(`https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await gToken(env)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          message: {
+            token,
+            notification: text,
+            data: Object.fromEntries(Object.entries({ kind, ...data }).map(([k, v]) => [k, String(v)])),
+            android: {
+              priority: 'HIGH',
+              ttl: call ? '45s' : '86400s',
+              notification: { channel_id: call ? 'caraudit_calls' : 'caraudit_default', tag: `${kind}:${data.ref || ''}` },
+            },
+          },
+        }),
+      });
+      if (r.ok) sent++;
+    }
+    return sent;
+  } catch {
+    return 0;
+  }
+}
+
+/** POST /push : l'app signale un événement ; le serveur vérifie qu'il est réel. */
+async function pushRoute(env, user, body) {
+  const kind = String(body.kind || '');
+  const ref = String(body.ref || '');
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(ref)) throw new HttpError(400, 'bad_ref');
+  const get = async (rel) => {
+    const d = await fs(env, 'GET', `${fsRoot(env)}/${rel}`);
+    return d ? fieldsToObj(d.fields) : null;
+  };
+  let to = null;
+  let name = '';
+  let k = kind;
+  if (kind === 'message') {
+    const t = await get(`market_threads/${ref}`);
+    if (!t || !Array.isArray(t.participants) || !t.participants.includes(user.uid) || t.lastFrom !== user.uid) throw new HttpError(403, 'forbidden');
+    to = t.participants.find((u) => u !== user.uid);
+    name = t.names?.[user.uid] || '';
+  } else if (kind === 'call') {
+    const c = await get(`calls/${ref}`);
+    if (!c || c.caller !== user.uid || c.status !== 'ringing') throw new HttpError(403, 'forbidden');
+    to = c.callee;
+    name = c.callerName;
+    k = c.video ? 'call_video' : 'call_audio';
+  } else if (kind === 'friend' || kind === 'friend_ok') {
+    const f = await get(`friends/${ref}`);
+    if (!f) throw new HttpError(403, 'forbidden');
+    if (kind === 'friend' && f.from === user.uid && f.status === 'pending') { to = f.to; name = f.fromName; }
+    else if (kind === 'friend_ok' && f.to === user.uid && f.status === 'accepted') { to = f.from; name = f.toName; }
+    else throw new HttpError(403, 'forbidden');
+  } else if (kind === 'order_shipped' || kind === 'order_received') {
+    const o = await get(`market_orders/${ref}`);
+    if (!o) throw new HttpError(403, 'forbidden');
+    if (kind === 'order_shipped' && o.sellerUid === user.uid && o.status === 'shipped') to = o.buyerUid;
+    else if (kind === 'order_received' && o.buyerUid === user.uid && o.status === 'received') to = o.sellerUid;
+    else throw new HttpError(403, 'forbidden');
+    name = o.partTitle;
+  } else {
+    throw new HttpError(400, 'bad_kind');
+  }
+  if (!to || to === user.uid) throw new HttpError(403, 'forbidden');
+  const sent = await sendPush(env, to, k, name, { ref });
+  return json({ ok: true, sent });
 }
 
 async function orderCheckout(env, user, url, body) {
@@ -529,14 +687,23 @@ async function listingPhoto(req, env, user, url) {
   const k = parseListingPhotoKey(key);
   if (!k) throw new HttpError(400, 'bad_key');
   if (req.method === 'GET') {
-    const obj = await env.MEDIA.get(key);
+    // Lecture vidéo (Reels) : le lecteur demande des morceaux (Range).
+    const range = k.ext === 'mp4' ? req.headers.get('range') : null;
+    const obj = range ? await env.MEDIA.get(key, { range: req.headers }) : await env.MEDIA.get(key);
     if (!obj) throw new HttpError(404, 'not_found');
-    return new Response(obj.body, {
-      headers: {
-        'content-type': k.ext === 'mp4' ? 'video/mp4' : 'image/jpeg',
-        'cache-control': 'private, max-age=604800',
-      },
-    });
+    const headers = {
+      'content-type': k.ext === 'mp4' ? 'video/mp4' : 'image/jpeg',
+      'cache-control': 'private, max-age=604800',
+      'accept-ranges': 'bytes',
+    };
+    if (range && obj.range && typeof obj.size === 'number') {
+      const off = obj.range.offset ?? (obj.range.suffix != null ? obj.size - obj.range.suffix : 0);
+      const len = obj.range.length ?? (obj.size - off);
+      headers['content-range'] = `bytes ${off}-${off + len - 1}/${obj.size}`;
+      headers['content-length'] = String(len);
+      return new Response(obj.body, { status: 206, headers });
+    }
+    return new Response(obj.body, { headers });
   }
   if (req.method === 'DELETE') {
     if (k.uid !== user.uid && !(await isAdmin(env, user.uid))) throw new HttpError(403, 'not_yours');
@@ -792,6 +959,19 @@ async function route(req, env) {
 
   const user = await requireUser(req, env);
 
+  // Serveurs ICE pour les appels (relais TURN Cloudflare si configuré).
+  if (req.method === 'GET' && p === '/turn') {
+    if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return json({ iceServers: DEFAULT_STUN, turn: false });
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ttl: TURN_TTL }),
+    });
+    if (!r.ok) return json({ iceServers: DEFAULT_STUN, turn: false });
+    const ice = normalizeIce(await r.json());
+    return json({ iceServers: ice.length ? ice : DEFAULT_STUN, turn: ice.some((s) => s.username) });
+  }
+
   if (req.method === 'GET' && p === '/me') {
     const d = await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/unlocked?pageSize=300`);
     const vins = (d?.documents || []).map((x) => x.name.split('/').pop());
@@ -814,6 +994,8 @@ async function route(req, env) {
   if (req.method === 'DELETE' && p.startsWith('/sos/')) return sosDeleteRoute(env, user, p);
 
   const body = await req.json().catch(() => ({}));
+
+  if (req.method === 'POST' && p === '/push') return pushRoute(env, user, body);
 
   if (req.method === 'POST' && p === '/checkout') {
     const reports = Number(body.reports);
@@ -858,6 +1040,7 @@ async function route(req, env) {
   }
 
   if (req.method === 'POST' && p === '/order/checkout') return orderCheckout(env, user, url, body);
+  if (req.method === 'POST' && p === '/boost/checkout') return boostCheckout(env, user, url, body);
 
   if (req.method === 'POST' && p === '/pro/checkout') {
     // Documents envoyés (en vérification) ou validés : paiement immédiat.
@@ -899,6 +1082,10 @@ async function route(req, env) {
     if ((c.metadata || {}).kind === 'pro') {
       const d = await fs(env, 'GET', `${fsRoot(env)}/market_pro/${user.uid}`);
       expiresAt = d ? fieldsToObj(d.fields).paidUntil || null : null;
+    }
+    if ((c.metadata || {}).kind === 'boost' && BOOST_TARGETS[c.metadata.target] && validDocId(c.metadata.id)) {
+      const d = await fs(env, 'GET', `${fsRoot(env)}/${BOOST_TARGETS[c.metadata.target]}/${c.metadata.id}`);
+      expiresAt = d ? fieldsToObj(d.fields).boostUntil || null : null;
     }
     let order = null;
     if ((c.metadata || {}).kind === 'order') {

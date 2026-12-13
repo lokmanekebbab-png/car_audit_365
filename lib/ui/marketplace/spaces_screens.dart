@@ -19,6 +19,7 @@ import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/marketplace/boost_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -259,6 +260,14 @@ class MyListingsScreen extends ConsumerWidget {
                           ]),
                           const Divider(height: 22),
                           StatusTimeline(l.status),
+                          if (l.status == ListingStatus.published) ...[
+                            const SizedBox(height: 12),
+                            BoostButton(
+                                target: BoostTarget.car,
+                                id: l.id,
+                                title: '${l.title} ${l.year}',
+                                until: l.boostUntil),
+                          ],
                         ]),
                   ),
                 ),

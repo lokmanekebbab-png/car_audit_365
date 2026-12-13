@@ -15,7 +15,9 @@ import 'package:caraudit/ui/marketplace/parts_screens.dart'
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/payment/chargily_payment.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/notifications/push_service.dart';
 import 'package:flutter/material.dart';
+import 'package:caraudit/ui/marketplace/boost_screens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -88,8 +90,10 @@ class PartAdTile extends StatelessWidget {
               ),
               if (!ad.published)
                 Chip(
-                    label: Text(context
-                        .tr(ad.status == 'sold' ? 'Vendue' : 'Retirée'))),
+                    label: Text(
+                        context.tr(ad.status == 'sold' ? 'Vendue' : 'Retirée')))
+              else if (ad.boosted)
+                const SponsoredTag(),
             ]),
           ),
         ),
@@ -770,7 +774,18 @@ class MyPartAdsScreen extends ConsumerWidget {
             child: Text(context.tr('Aucune annonce pour le moment.'),
                 textAlign: TextAlign.center),
           ),
-        for (final a in list) PartAdTile(a),
+        for (final a in list) ...[
+          PartAdTile(a),
+          if (a.published)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: BoostButton(
+                  target: BoostTarget.part,
+                  id: a.id,
+                  title: a.title,
+                  until: a.boostUntil),
+            ),
+        ],
         const SizedBox(height: 10),
         FilledButton.icon(
           onPressed: () => marketPush(context, const SellPartScreen()),
@@ -962,15 +977,24 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                   labelText: context.tr('N° de suivi du colis (facultatif)'))),
           const SizedBox(height: 10),
           FilledButton.icon(
-            onPressed: () =>
-                ref.read(proCloudProvider).markShipped(o.id, _tracking.text),
+            onPressed: () async {
+              await ref
+                  .read(proCloudProvider)
+                  .markShipped(o.id, _tracking.text);
+              ref.read(pushServiceProvider).notify(PushKind.orderShipped, o.id);
+            },
             icon: const Icon(Icons.local_shipping_outlined),
             label: Text(context.tr('Marquer comme expédiée')),
           ),
         ],
         if (!widget.sales && o.status == OrderStatus.shipped)
           FilledButton.icon(
-            onPressed: () => ref.read(proCloudProvider).markReceived(o.id),
+            onPressed: () async {
+              await ref.read(proCloudProvider).markReceived(o.id);
+              ref
+                  .read(pushServiceProvider)
+                  .notify(PushKind.orderReceived, o.id);
+            },
             icon: const Icon(Icons.inventory_outlined),
             label: Text(context.tr('J\'ai reçu l\'article')),
           ),

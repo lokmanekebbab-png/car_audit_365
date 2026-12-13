@@ -62,7 +62,12 @@ import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
+import 'package:caraudit/marketplace/reels.dart';
+import 'package:caraudit/ui/marketplace/reels_screens.dart';
 import 'package:caraudit/marketplace/social.dart';
+import 'package:caraudit/marketplace/calls.dart';
+import 'package:caraudit/notifications/push_service.dart';
+import 'package:caraudit/ui/marketplace/call_screens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -160,6 +165,9 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       keyVaultProvider.overrideWithValue(_vault),
       proCloudProvider.overrideWithValue(_pro),
       socialCloudProvider.overrideWithValue(_social),
+      reelsCloudProvider.overrideWithValue(_reels),
+      callSignalingProvider.overrideWithValue(MemoryCallSignaling()),
+      pushServiceProvider.overrideWithValue(NoopPushService()),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
           stolen: stolen,
           countries: stolen
@@ -191,6 +199,12 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     await tester.pumpAndSettle();
   } else {
     await tester.pump(const Duration(seconds: 3));
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await tester.pump(const Duration(milliseconds: 100));
   }
   if (tap != null) {
     final byKey = find.byKey(Key(tap));
@@ -302,20 +316,172 @@ final _media = MemoryMediaService();
 
 // Communauté : profils, parrainages, discussion directe.
 final _social = MemorySocialCloud();
+final _reels = MemoryReelsCloud();
+
+void _seedReels() {
+  final now = DateTime.now();
+  final imgs = [
+    'tool/screens/samples/clio2.jpg',
+    'assets/nissan_samples/2.jpeg',
+    'assets/partner_samples/1.jpeg',
+    'tool/screens/samples/clio4.jpg',
+    'assets/nissan_samples/4.jpeg',
+    'assets/clio_samples/3.jpeg',
+  ];
+  for (var i = 0; i < imgs.length; i++) {
+    _pro.files['mp/r$i/thumb.jpg'] = File(imgs[i]).readAsBytesSync();
+  }
+  Reel reel(int i, String uid, String name, String caption, String topic,
+          {String brand = '',
+          String wilaya = '',
+          int likes = 0,
+          int comments = 0,
+          int hours = 1,
+          int duration = 32,
+          bool boost = false}) =>
+      Reel(
+          id: 'reel$i',
+          ownerUid: uid,
+          ownerName: name,
+          caption: caption,
+          video: 'mp/$uid/v$i.mp4',
+          thumb: 'mp/r$i/thumb.jpg',
+          duration: duration,
+          topic: topic,
+          brand: brand,
+          wilaya: wilaya,
+          likes: likes,
+          comments: comments,
+          createdAt: now.subtract(Duration(hours: hours)),
+          boostUntil: boost ? now.add(const Duration(days: 6)) : null);
+  _reels.reels.addAll([
+    reel(0, 'u1', 'Luka',
+        'Clio 4 Limited 2018 : tour complet avant la vente. Carnet à jour, vérifiée CarAudit365.',
+        'car',
+        brand: 'Renault',
+        wilaya: '25 Constantine',
+        likes: 1240,
+        comments: 86,
+        hours: 20,
+        boost: true),
+    reel(1, 'u4', 'Karim',
+        'Vidange + filtres sur Nissan Sunny en 12 minutes. Les bonnes références à demander.',
+        'repair',
+        brand: 'Nissan',
+        wilaya: '16 Alger',
+        likes: 3800,
+        comments: 214,
+        hours: 30,
+        duration: 58),
+    reel(2, 'u5', 'Yasmine', 'Nouveaux arrivages chez notre partenaire !',
+        'part',
+        wilaya: '31 Oran', likes: 640, comments: 22, hours: 5),
+    reel(3, 'u3', 'Amine', 'Road trip Constantine → Djanet avec ma Clio.',
+        'trip',
+        brand: 'Renault', likes: 9100, comments: 530, hours: 48, duration: 75),
+    reel(4, 'u9', 'Walid', '3 conseils avant d\'acheter une occasion.',
+        'tips',
+        likes: 410, comments: 37, hours: 3, duration: 41),
+    reel(5, 'u6', 'Nadia', 'Avant / après polissage des optiques.', 'repair',
+        likes: 220, comments: 9, hours: 2, duration: 24),
+  ]);
+  _reels.likes['reel1'] = {'u1'};
+  _reels.notes['reel0'] = [
+    ReelComment(
+        id: 'k1',
+        uid: 'u4',
+        name: 'Karim',
+        text: 'Très propre ! Elle a combien de km ?',
+        at: now.subtract(const Duration(hours: 2))),
+    ReelComment(
+        id: 'k2',
+        uid: 'u5',
+        name: 'Yasmine',
+        text: 'Le rapport CarAudit365 rassure, bonne vente !',
+        at: now.subtract(const Duration(hours: 5))),
+    ReelComment(
+        id: 'k3',
+        uid: 'u9',
+        name: 'Walid',
+        text: 'Je t\'envoie un message.',
+        at: now.subtract(const Duration(hours: 8))),
+  ];
+}
 late ChatThread _dm;
 
 Future<void> _seedSocial() async {
-  _social.profiles['u1'] =
-      const UserProfile(uid: 'u1', name: 'Luka', code: 'K7Q2MX');
+  _social.profiles['u1'] = UserProfile(
+      uid: 'u1',
+      name: 'Luka',
+      code: 'K7Q2MX',
+      wilaya: '25 Constantine',
+      bio: 'Passionné d\'automobile. Je vends des pièces Volkswagen d\'origine.',
+      since: DateTime(2026, 12, 11),
+      city: 'El Khroub',
+      job: 'Gérant de magasin',
+      role: 'both',
+      seller: 'pro',
+      activity: 'Pièces détachées',
+      langs: ['ar', 'dz', 'fr'],
+      brands: ['Volkswagen', 'Seat', 'Skoda', 'Audi'],
+      proVerified: true);
   _social.profiles['u3'] =
       const UserProfile(uid: 'u3', name: 'Amine', code: 'R4D8TZ');
-  _social.profiles['u4'] =
-      const UserProfile(uid: 'u4', name: 'Karim', code: 'B9W3NP');
+  _social.profiles['u4'] = UserProfile(
+      uid: 'u4',
+      name: 'Karim',
+      code: 'B9W3NP',
+      wilaya: '16 Alger',
+      bio: 'Diagnostic et entretien toutes marques.',
+      since: DateTime(2026, 12, 12),
+      city: 'Bab Ezzouar',
+      job: 'Mécanicien',
+      role: 'seller',
+      seller: 'pro',
+      activity: 'Garage / mécanique',
+      langs: ['ar', 'dz', 'tz', 'fr'],
+      brands: ['Renault', 'Dacia', 'Peugeot']);
+  _social.profiles['u9'] = UserProfile(
+      uid: 'u9',
+      name: 'Walid',
+      code: 'T5M8QA',
+      wilaya: '31 Oran',
+      bio: 'Je cherche une Golf 7 TDI en bon état.',
+      since: DateTime(2026, 12, 13),
+      city: 'Bir El Djir',
+      job: 'Enseignant',
+      role: 'buyer',
+      langs: ['ar', 'fr', 'en'],
+      brands: ['Volkswagen'],
+      msgFrom: 'friends');
   _social.profiles['u5'] =
       const UserProfile(uid: 'u5', name: 'Yasmine', code: 'H2C6VL');
   _social.invitedBy['u1'] = 'u4';
   _social.invitedBy['u3'] = 'u1';
   _social.invitedBy['u5'] = 'u1';
+  final now = DateTime.now();
+  _social.links['u6_u1'] = FriendLink(
+      id: 'u6_u1',
+      from: 'u6',
+      to: 'u1',
+      fromName: 'Nadia',
+      toName: 'Luka',
+      status: FriendStatus.accepted,
+      at: now);
+  _social.links['u7_u1'] = FriendLink(
+      id: 'u7_u1',
+      from: 'u7',
+      to: 'u1',
+      fromName: 'Sofiane',
+      toName: 'Luka',
+      at: now);
+  _social.links['u1_u8'] = FriendLink(
+      id: 'u1_u8',
+      from: 'u1',
+      to: 'u8',
+      fromName: 'Luka',
+      toName: 'Yacine',
+      at: now);
   final a = ChatService(_market, ChatCrypto(_vault));
   final b = ChatService(_market, ChatCrypto(_vault));
   await b.ensureKey('u3');
@@ -326,6 +492,9 @@ Future<void> _seedSocial() async {
   await a.sendText(_dm, 'u1',
       'Top ! Vérifie la Golf avant de l\'acheter, le rapport montre le kilométrage réel.');
   await b.sendText(_dm, 'u3', 'Merci, je regarde ça ce soir.');
+  await b.sendMedia(_dm, 'u3', MsgType.file,
+      Uint8List.fromList(('%PDF-1.4 facture' * 9000).codeUnits),
+      ext: 'pdf', fileName: 'Facture_vidange_Golf7.pdf');
 }
 
 // Compte pro, pièces, commandes, avis.
@@ -388,7 +557,8 @@ void _seedPro() {
         price: 64000,
         wilaya: 'Alger',
         homeFee: 1200,
-        createdAt: now.subtract(const Duration(days: 1))),
+        createdAt: now.subtract(const Duration(days: 1)),
+        boostUntil: now.add(const Duration(days: 5))),
   ]);
   _pro.orders.add(PartOrder(
       id: 'o1',
@@ -776,6 +946,7 @@ void main() {
     await _seedMarket();
     _seedPro();
     await _seedSocial();
+    _seedReels();
     FallWatcher.debugDisabled = true;
     VehiclePreviewScreen.minScan = Duration.zero;
     SearchSound.enabled = false;
@@ -1419,14 +1590,12 @@ void main() {
       (t) => shot(t, '123_pieces_annonces', const PartsHomeScreen(),
           user: luka, scroll: 1100));
   testWidgets('market 125 type de compte', (t) async {
-    await shot(t, '125_choix_type_compte',
-        const Scaffold(body: AccountTypeChooser()),
+    await shot(
+        t, '125_choix_type_compte', const Scaffold(body: AccountTypeChooser()),
         user: luka);
   });
-  testWidgets(
-      'market 126 inviter',
-      (t) => shot(t, '126_inviter_des_amis', const InviteScreen(),
-          user: luka));
+  testWidgets('market 126 inviter',
+      (t) => shot(t, '126_inviter_des_amis', const InviteScreen(), user: luka));
   testWidgets(
       'market 127 nouvelle discussion',
       (t) => shot(t, '127_nouvelle_discussion', const NewChatScreen(),
@@ -1435,8 +1604,7 @@ void main() {
       'market 128 discussion directe',
       (t) => shot(t, '128_discussion_directe', ChatScreen(thread: _dm),
           user: luka));
-  testWidgets(
-      'market 129 messages',
+  testWidgets('market 129 messages',
       (t) => shot(t, '129_mes_messages', const ThreadsScreen(), user: luka));
   testWidgets(
       'market 130 compte communaute',
@@ -1446,4 +1614,105 @@ void main() {
       'market 131 inviter arabe',
       (t) => shot(t, '131_inviter_arabe', const InviteScreen(),
           user: luka, lang: AppLang.ar));
+  testWidgets(
+      'market 132 appel entrant',
+      (t) => shot(
+          t,
+          '132_appel_entrant',
+          CallScreen(
+              controller: DemoCallController(CallPhase.incoming, video: true)),
+          user: luka,
+          settle: false));
+  testWidgets(
+      'market 133 appel sortant',
+      (t) => shot(t, '133_appel_sortant',
+          CallScreen(controller: DemoCallController(CallPhase.outgoing)),
+          user: luka, settle: false));
+  testWidgets(
+      'market 134 appel en cours',
+      (t) => shot(t, '134_appel_en_cours',
+          CallScreen(controller: DemoCallController(CallPhase.connected)),
+          user: luka, settle: false));
+  testWidgets(
+      'market 135 appel video arabe',
+      (t) => shot(
+          t,
+          '135_appel_video_arabe',
+          CallScreen(
+              controller: DemoCallController(CallPhase.connected, video: true)),
+          user: luka,
+          lang: AppLang.ar,
+          settle: false));
+  testWidgets(
+      'market 136 joindre groupe pdf',
+      (t) => shot(t, '136_joindre_photos_videos_pdf', ChatScreen(thread: _dm),
+          user: luka, tap: 'chat-attach'));
+  testWidgets(
+      'market 137 profil public inconnu',
+      (t) => shot(t, '137_profil_public_inconnu',
+          PublicProfileScreen(profile: _social.profiles['u9']!),
+          user: luka));
+  testWidgets(
+      'market 138 profil public ami',
+      (t) => shot(t, '138_profil_public_ami',
+          const PublicProfileScreen(
+              profile: UserProfile(uid: 'u6', name: 'Nadia', code: 'N3F7KD')),
+          user: luka));
+  testWidgets(
+      'market 139 mon profil public',
+      (t) => shot(t, '139_mon_profil_public',
+          PublicProfileScreen(profile: _social.profiles['u1']!),
+          user: luka));
+  testWidgets(
+      'market 140 modifier profil',
+      (t) => shot(t, '140_modifier_profil',
+          EditPublicProfileScreen(profile: _social.profiles['u1']!),
+          user: luka));
+  testWidgets(
+      'market 141 profil arabe',
+      (t) => shot(t, '141_profil_public_arabe',
+          PublicProfileScreen(profile: _social.profiles['u9']!),
+          user: luka, lang: AppLang.ar));
+  testWidgets(
+      'market 142 profil pro en verification',
+      (t) => shot(t, '142_profil_pro_garage',
+          PublicProfileScreen(profile: _social.profiles['u4']!),
+          user: luka));
+  testWidgets(
+      'market 143 reels fil',
+      (t) => shot(t, '143_reels_fil', const ReelsFeedScreen(),
+          user: luka, settle: false));
+  testWidgets(
+      'market 144 reels accueil',
+      (t) => shot(t, '144_marketplace_reels', const MainScreen(initialTab: 2),
+          user: luka));
+  testWidgets(
+      'market 145 reels commentaires',
+      (t) => shot(t, '145_reels_commentaires', const ReelsFeedScreen(),
+          user: luka, tap: 'reel-comments', settle: false));
+  testWidgets(
+      'market 146 mes reels',
+      (t) => shot(t, '146_mes_reels', const MyReelsScreen(), user: luka));
+  testWidgets(
+      'market 147 boost',
+      (t) => shot(t, '147_booster', const MyReelsScreen(),
+          user: luka, tap: 'boost-reel0'));
+  testWidgets(
+      'market 148 nouveau reel',
+      (t) => shot(
+          t,
+          '148_nouveau_reel',
+          ReelComposerScreen(
+              path: '',
+              demoDuration: const Duration(seconds: 42),
+              demoThumb: File('tool/screens/samples/clio3.jpg').readAsBytesSync()),
+          user: luka));
+  testWidgets(
+      'market 149 reels arabe',
+      (t) => shot(t, '149_reels_arabe', const ReelsFeedScreen(),
+          user: luka, lang: AppLang.ar, settle: false));
+  testWidgets(
+      'market 150 pieces sponsorisees',
+      (t) => shot(t, '150_pieces_sponsorisees', const PartsHomeScreen(),
+          user: luka));
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'chat_crypto.dart';
 import 'market_cloud.dart';
+import 'package:caraudit/notifications/push_service.dart';
 import 'market_models.dart';
 
 class ChatException implements Exception {
@@ -19,7 +20,10 @@ class ChatException implements Exception {
 class ChatService {
   final MarketCloud cloud;
   final ChatCrypto crypto;
-  ChatService(this.cloud, this.crypto);
+
+  /// Appelé après chaque envoi (notification push de l'autre personne).
+  final void Function(String threadId)? onSent;
+  ChatService(this.cloud, this.crypto, {this.onSent});
 
   final Map<String, String> _pubs = {};
   final Set<String> _published = {};
@@ -90,6 +94,7 @@ class ChatService {
             senderPub: myPub,
             recipientPub: otherPub,
             at: DateTime.now()));
+    onSent?.call(t.id);
   }
 
   Future<void> sendText(ChatThread t, String me, String text) {
@@ -109,7 +114,7 @@ class ChatService {
   /// Photo, vidéo ou vocal : chiffré puis envoyé au serveur ; le message
   /// (chiffré lui aussi) contient l'emplacement du fichier.
   Future<void> sendMedia(ChatThread t, String me, String type, Uint8List bytes,
-      {required String ext, int? durationMs}) async {
+      {required String ext, int? durationMs, String? fileName}) async {
     if (bytes.length > kMaxChatMedia) throw const ChatException('too_large');
     await ensureKey(me);
     final otherPub = await _otherPub(t, me);
@@ -125,6 +130,8 @@ class ChatService {
       'x': ext,
       'n': bytes.length,
       if (durationMs != null) 'ms': durationMs,
+      if (fileName != null)
+        'fn': fileName.length > 120 ? fileName.substring(0, 120) : fileName,
     });
   }
 
@@ -183,7 +190,9 @@ class ChatService {
 final keyVaultProvider = Provider<KeyVault>((ref) => PrefsKeyVault());
 
 final chatServiceProvider = Provider<ChatService>((ref) => ChatService(
-    ref.watch(marketCloudProvider), ChatCrypto(ref.watch(keyVaultProvider))));
+    ref.watch(marketCloudProvider), ChatCrypto(ref.watch(keyVaultProvider)),
+    onSent: (tid) =>
+        ref.read(pushServiceProvider).notify(PushKind.message, tid)));
 
 /// Messages déchiffrés d'une conversation.
 final chatMessagesProvider = StreamProvider.autoDispose

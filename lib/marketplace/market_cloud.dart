@@ -173,7 +173,8 @@ abstract final class MsgType {
   static const photo = 'photo';
   static const video = 'video';
   static const location = 'location';
-  static const all = [text, voice, photo, video, location];
+  static const file = 'file'; // document PDF
+  static const all = [text, voice, photo, video, location, file];
 }
 
 /// Message tel qu'il est stocké : contenu chiffré (illisible en ligne).
@@ -239,10 +240,16 @@ class ChatMessage {
   double? get lat => (data?['lat'] as num?)?.toDouble();
   double? get lng => (data?['lng'] as num?)?.toDouble();
   String get ext => '${data?['x'] ?? 'bin'}';
+  String get fileName => '${data?['fn'] ?? 'document.pdf'}';
+  int get size => (data?['n'] as num?)?.toInt() ?? 0;
 }
 
 /// Longueur maximale d'un message texte.
 const int kMaxMessageLength = 2000;
+
+/// Envoi groupé depuis la galerie.
+const int kMaxChatPhotos = 10;
+const int kMaxChatVideos = 5;
 
 /// Taille maximale d'un média (vidéo comprise), avant chiffrement.
 const int kMaxChatMedia = 25 * 1024 * 1024;

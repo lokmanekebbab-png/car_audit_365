@@ -6,12 +6,15 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/chat_service.dart';
 import 'package:caraudit/marketplace/market_cloud.dart';
+import 'package:caraudit/marketplace/social.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
+import 'package:caraudit/ui/marketplace/call_screens.dart';
+import 'package:caraudit/ui/widgets/emoji_panel.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
@@ -123,6 +126,7 @@ String _typeLabel(BuildContext c, String type) => c.tr(switch (type) {
       MsgType.photo => 'Photo',
       MsgType.video => 'Vidéo',
       MsgType.location => 'Position partagée',
+      MsgType.file => 'Document PDF',
       _ => 'Message',
     });
 
@@ -131,6 +135,7 @@ IconData _typeIcon(String type) => switch (type) {
       MsgType.photo => Icons.photo_camera_outlined,
       MsgType.video => Icons.videocam_outlined,
       MsgType.location => Icons.place_outlined,
+      MsgType.file => Icons.picture_as_pdf_outlined,
       _ => Icons.lock_outline,
     };
 
@@ -366,6 +371,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _text = TextEditingController();
   bool _sending = false;
   bool _recording = false;
+  bool _emoji = false;
+  String? _progress; // « 3/12 » pendant un envoi groupé
+  final _focus = FocusNode();
   DateTime? _recStart;
   Timer? _recTimer;
   String? _lastReadId;
@@ -378,6 +386,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _recTimer?.cancel();
     if (_recording) _Voice.cancel();
     _Voice.stopPlay();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -413,6 +422,66 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ? name.split('.').last
         : (type == MsgType.video ? 'mp4' : 'jpg');
     await _run((s, me) => s.sendMedia(t, me, type, bytes, ext: ext));
+  }
+
+  static const _videoExt = {'mp4', 'mov', '3gp', 'webm', 'mkv', 'm4v'};
+
+  /// Galerie : jusqu'à [kMaxChatPhotos] photos et [kMaxChatVideos] vidéos
+  /// par envoi, chacune chiffrée séparément.
+  Future<void> _pickGallery() async {
+    final files = await ImagePicker().pickMultipleMedia(
+        imageQuality: 80,
+        maxWidth: 1920,
+        limit: kMaxChatPhotos + kMaxChatVideos);
+    if (files.isEmpty || !mounted) return;
+    bool isVideo(XFile f) {
+      final n = f.name.toLowerCase();
+      return (f.mimeType ?? '').startsWith('video/') ||
+          (n.contains('.') && _videoExt.contains(n.split('.').last));
+    }
+
+    final videos = files.where(isVideo).toList();
+    final photos = files.where((f) => !isVideo(f)).toList();
+    if (photos.length > kMaxChatPhotos || videos.length > kMaxChatVideos) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.tr(
+              '10 photos et 5 vidéos au maximum par envoi : les premières ont été gardées.'))));
+    }
+    final batch = [
+      for (final f in photos.take(kMaxChatPhotos)) (f, MsgType.photo),
+      for (final f in videos.take(kMaxChatVideos)) (f, MsgType.video),
+    ];
+    await _sendBatch(batch);
+  }
+
+  Future<void> _sendBatch(List<(XFile, String)> batch) async {
+    for (var i = 0; i < batch.length; i++) {
+      if (!mounted) return;
+      setState(() =>
+          _progress = batch.length > 1 ? '${i + 1}/${batch.length}' : null);
+      await _sendPicked(batch[i].$1, batch[i].$2);
+    }
+    if (mounted) setState(() => _progress = null);
+  }
+
+  Future<void> _pickPdf() async {
+    final f = await const SafetyService().pickFile();
+    if (f == null || !mounted) return;
+    if (f.tooLarge || f.bytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.tr(f.tooLarge
+              ? 'Fichier trop lourd (25 Mo au maximum).'
+              : 'Fichier illisible.'))));
+      return;
+    }
+    final b = f.bytes!;
+    if (b.length < 5 || String.fromCharCodes(b.sublist(0, 5)) != '%PDF-') {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.tr('Seuls les fichiers PDF sont acceptés.'))));
+      return;
+    }
+    await _run((s, me) =>
+        s.sendMedia(t, me, MsgType.file, b, ext: 'pdf', fileName: f.name));
   }
 
   Future<void> _shareLocation() async {
@@ -466,28 +535,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               },
             ),
             ListTile(
+              key: const Key('attach-gallery'),
               leading: const Icon(Icons.photo_library_outlined),
-              title: Text(c.tr('Photo de la galerie')),
-              onTap: () async {
+              title: Text(c.tr('Photos et vidéos de la galerie')),
+              subtitle: Text(c.tr('10 photos et 5 vidéos maximum')),
+              onTap: () {
                 Navigator.pop(c);
-                await _sendPicked(
-                    await ImagePicker().pickImage(
-                        source: ImageSource.gallery,
-                        imageQuality: 80,
-                        maxWidth: 1920),
-                    MsgType.photo);
+                _pickGallery();
               },
             ),
             ListTile(
               leading: const Icon(Icons.videocam_outlined),
-              title: Text(c.tr('Vidéo (2 min max.)')),
+              title: Text(c.tr('Filmer une vidéo (2 min max.)')),
               onTap: () async {
                 Navigator.pop(c);
                 await _sendPicked(
                     await ImagePicker().pickVideo(
-                        source: ImageSource.gallery,
+                        source: ImageSource.camera,
                         maxDuration: const Duration(minutes: 2)),
                     MsgType.video);
+              },
+            ),
+            ListTile(
+              key: const Key('attach-pdf'),
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: Text(c.tr('Document PDF')),
+              onTap: () {
+                Navigator.pop(c);
+                _pickPdf();
               },
             ),
             ListTile(
@@ -584,17 +659,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(other.isEmpty ? context.tr('Utilisateur') : other,
-              style:
-                  const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          Text(
-              t.isDirect
-                  ? context.tr('Discussion privée chiffrée')
-                  : '${t.listingTitle} · ${formatDa(t.price)}',
-              style: TextStyle(fontSize: 12, color: context.muted)),
-        ]),
+        title: InkWell(
+          key: const Key('chat-profile'),
+          onTap: () => openPublicProfile(context,
+              UserProfile(uid: t.otherUid(me.uid), name: other, code: '')),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(other.isEmpty ? context.tr('Utilisateur') : other,
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Text(
+                t.isDirect
+                    ? context.tr('Discussion privée chiffrée')
+                    : '${t.listingTitle} · ${formatDa(t.price)}',
+                style: TextStyle(fontSize: 12, color: context.muted)),
+          ]),
+        ),
         actions: [
+          IconButton(
+            key: const Key('chat-call'),
+            tooltip: context.tr('Appel vocal'),
+            onPressed: () => startCall(context, ref,
+                other: t.otherUid(me.uid), otherName: other, video: false),
+            icon: const Icon(Icons.call_outlined),
+          ),
+          IconButton(
+            key: const Key('chat-video'),
+            tooltip: context.tr('Appel vidéo'),
+            onPressed: () => startCall(context, ref,
+                other: t.otherUid(me.uid), otherName: other, video: true),
+            icon: const Icon(Icons.videocam_outlined),
+          ),
           IconButton(
             key: const Key('chat-safety'),
             tooltip: context.tr('Chiffrement de bout en bout'),
@@ -648,18 +743,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     msg: m, mine: m.from == me.uid, threadId: t.id, me: me.uid),
               const SizedBox(height: 8),
               if (!t.isDirect)
-              Callout(
-                level: ReportLevel.unknown,
-                title: context.tr('Conseil de sécurité'),
-                body: context.tr(
-                    'Ne verse jamais d\'acompte avant d\'avoir vu le véhicule, ses papiers et son rapport CarAudit365. Rencontre le vendeur dans un lieu public.'),
-              ),
+                Callout(
+                  level: ReportLevel.unknown,
+                  title: context.tr('Conseil de sécurité'),
+                  body: context.tr(
+                      'Ne verse jamais d\'acompte avant d\'avoir vu le véhicule, ses papiers et son rapport CarAudit365. Rencontre le vendeur dans un lieu public.'),
+                ),
               const SizedBox(height: 8),
               const _E2eeBanner(),
             ],
           ),
         ),
-        if (_sending) const LinearProgressIndicator(minHeight: 2),
+        if (_sending || _progress != null)
+          Row(children: [
+            const Expanded(child: LinearProgressIndicator(minHeight: 2)),
+            if (_progress != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text('${context.tr('Envoi')} $_progress',
+                    style: CaTheme.mono(size: 12)),
+              ),
+          ]),
         SafeArea(
           top: false,
           child: Padding(
@@ -698,6 +802,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       child: TextField(
                         key: const Key('chat-input'),
                         controller: _text,
+                        focusNode: _focus,
+                        onTap: () {
+                          if (_emoji) setState(() => _emoji = false);
+                        },
                         minLines: 1,
                         maxLines: 5,
                         maxLength: kMaxMessageLength,
@@ -706,6 +814,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         decoration: InputDecoration(
                           hintText: context.tr('Message'),
                           counterText: '',
+                          suffixIcon: IconButton(
+                            key: const Key('chat-emoji'),
+                            tooltip: context.tr('Émojis'),
+                            onPressed: () {
+                              setState(() => _emoji = !_emoji);
+                              if (_emoji) {
+                                _focus.unfocus();
+                              } else {
+                                _focus.requestFocus();
+                              }
+                            },
+                            icon: Icon(_emoji
+                                ? Icons.keyboard_outlined
+                                : Icons.emoji_emotions_outlined),
+                          ),
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 10),
@@ -732,6 +855,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ]),
           ),
         ),
+        if (_emoji && !_recording)
+          EmojiPanel(controller: _text, onChanged: () => setState(() {})),
       ]),
     );
   }
@@ -775,6 +900,7 @@ class _Bubble extends ConsumerWidget {
         MsgType.photo => _PhotoBody(msg: msg, threadId: threadId, me: me),
         MsgType.video =>
           _VideoBody(msg: msg, threadId: threadId, me: me, fg: fg),
+        MsgType.file => _FileBody(msg: msg, threadId: threadId, me: me, fg: fg),
         _ => Text(context.tr('Message'), style: TextStyle(color: fg)),
       };
     }
@@ -1032,4 +1158,87 @@ class _VideoBodyState extends ConsumerState<_VideoBody> {
           ),
         ),
       );
+}
+
+/// Document PDF : nom, taille ; un appui le déchiffre et l'ouvre.
+class _FileBody extends ConsumerStatefulWidget {
+  final ChatMessage msg;
+  final String threadId;
+  final String me;
+  final Color? fg;
+  const _FileBody(
+      {required this.msg, required this.threadId, required this.me, this.fg});
+
+  @override
+  ConsumerState<_FileBody> createState() => _FileBodyState();
+}
+
+class _FileBodyState extends ConsumerState<_FileBody> {
+  bool _loading = false;
+
+  Future<void> _open() async {
+    setState(() => _loading = true);
+    try {
+      final b = await ref.read(chatMediaProvider(
+          (threadId: widget.threadId, me: widget.me, msg: widget.msg)).future);
+      var safe = widget.msg.fileName
+          .replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '')
+          .replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+      if (safe.length > 70) safe = safe.substring(0, 70);
+      await const SafetyService().openMedia(
+          b, '${safe.isEmpty ? 'document' : safe}.pdf', 'application/pdf');
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kb = widget.msg.size / 1024;
+    final size =
+        kb >= 1024 ? '${(kb / 1024).toStringAsFixed(1)} Mo' : '${kb.ceil()} Ko';
+    return InkWell(
+      key: const Key('chat-file'),
+      onTap: _loading ? null : _open,
+      child: SizedBox(
+        width: 230,
+        child: Row(children: [
+          Container(
+            width: 44,
+            height: 52,
+            decoration: BoxDecoration(
+                color: CaTheme.danger, borderRadius: BorderRadius.circular(6)),
+            alignment: Alignment.center,
+            child: _loading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white))
+                : const Text('PDF',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.msg.fileName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      TextStyle(color: widget.fg, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text('$size · ${context.tr('Toucher pour ouvrir')}',
+                  style: TextStyle(
+                      color: widget.fg?.withValues(alpha: 0.7), fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
 }

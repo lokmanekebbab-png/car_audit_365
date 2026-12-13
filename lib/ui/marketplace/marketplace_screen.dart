@@ -9,6 +9,7 @@ import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/parts_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
+import 'package:caraudit/ui/marketplace/reels_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,6 +68,15 @@ class MarketplaceScreen extends StatelessWidget {
                   prefixIcon: const Icon(Icons.search),
                 ),
               ),
+              MarketSection('Reels et vidéos',
+                  subtitle: 'Les vidéos de la communauté',
+                  trailing: TextButton(
+                    key: const Key('reels-all'),
+                    onPressed: () =>
+                        marketPush(context, const ReelsFeedScreen()),
+                    child: Text(context.tr('Tout voir')),
+                  )),
+              const ReelsStrip(),
               const MarketSection('Explorer les deux univers'),
               UniverseTile(
                 tileKey: const Key('market-parts'),
@@ -104,6 +114,11 @@ class MarketplaceScreen extends StatelessWidget {
                       icon: Icons.person_outline,
                       label: 'Mon espace',
                       onTap: () => marketPush(context, const MySpaceScreen())),
+                  const Divider(height: 1),
+                  MarketMenuRow(
+                      icon: Icons.video_library_outlined,
+                      label: 'Mes Reels',
+                      onTap: () => marketPush(context, const MyReelsScreen())),
                   const Divider(height: 1),
                   MarketMenuRow(
                       icon: Icons.business_center_outlined,

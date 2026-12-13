@@ -18,6 +18,8 @@ import 'package:caraudit/safety/sos.dart';
 import 'package:caraudit/ui/safety/emergency_contact_screen.dart';
 import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:caraudit/marketplace/social.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -514,6 +516,35 @@ class _ProfileCard extends StatelessWidget {
             if (u.email != null)
               Text(u.email!,
                   style: TextStyle(color: context.muted, fontSize: 13)),
+            // Identifiant attribué automatiquement à l'inscription.
+            Consumer(builder: (c, ref, _) {
+              final p = ref.watch(myProfileProvider).valueOrNull;
+              if (p == null) return const SizedBox.shrink();
+              return InkWell(
+                key: const Key('profile-id'),
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: p.code));
+                  if (c.mounted) {
+                    ScaffoldMessenger.of(c).showSnackBar(
+                        SnackBar(content: Text(c.tr('Identifiant copié'))));
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('${c.tr('Mon identifiant')} ',
+                        style: TextStyle(color: c.muted, fontSize: 13)),
+                    Text(p.code,
+                        style: CaTheme.mono(
+                            size: 14,
+                            weight: FontWeight.w700,
+                            letterSpacing: 2)),
+                    const SizedBox(width: 4),
+                    Icon(Icons.copy, size: 14, color: c.muted),
+                  ]),
+                ),
+              );
+            }),
             const SizedBox(height: 4),
             Row(children: [
               const Icon(Icons.verified, size: 15, color: CaTheme.success),

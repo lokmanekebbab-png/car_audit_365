@@ -288,6 +288,14 @@ class FirestoreProCloud implements ProCloud {
         'status': approve ? 'approved' : 'rejected',
         'reviewNote': note.trim(),
         'reviewedAt': FieldValue.serverTimestamp(),
+      }).then((_) async {
+        // Badge « Professionnel vérifié » sur le profil public.
+        try {
+          await _db
+              .collection('market_profiles')
+              .doc(uid)
+              .update({'proVerified': approve});
+        } catch (_) {}
       });
 
   @override
@@ -539,9 +547,9 @@ final myPartAdsProvider = StreamProvider<List<PartAd>>((ref) {
 final allPartAdsProvider = Provider<List<PartAd>>((ref) {
   final pub = ref.watch(publishedPartAdsProvider).valueOrNull ?? const [];
   final mine = ref.watch(myPartAdsProvider).valueOrNull ?? const [];
-  return {
+  return sortPartsBoostedFirst({
     for (final p in [...pub, ...mine]) p.id: p
-  }.values.toList();
+  }.values.toList());
 });
 
 final myPurchasesProvider = StreamProvider<List<PartOrder>>((ref) {
