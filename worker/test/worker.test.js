@@ -753,3 +753,28 @@ test('plaques étrangères : CarsXE en premier, RegCheck en secours', async () =
   assert.match(calls.at(-1), /regcheck/);
   globalThis.fetch = inner;
 });
+
+test('plaques étrangères : MyCarPlate quand CarsXE ne trouve pas', async () => {
+  fakeWorld();
+  const inner = globalThis.fetch;
+  let hdr = '';
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://api.carsxe.com/')) return new Response('{"success":false}', { status: 404 });
+    if (u.startsWith('https://mycarplate.online/')) {
+      hdr = init.headers['x-api-key'];
+      return new Response(JSON.stringify({ data: { vehicle: { brand: 'Volkswagen', model: 'Golf', vin: 'WVWZZZAUZKW123456' } } }), { status: 200 });
+    }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u3'));
+  const r = await worker.fetch(new Request('https://api.test/plate/CheckNetherlands/G243XP', { headers: { authorization: `Bearer ${tok}` } }),
+    { ...env, MEDIA: fakeBucket(), CARSXE_KEY: 'cx', MYCARPLATE_KEY: 'mk' });
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.VechileIdentificationNumber, 'WVWZZZAUZKW123456');
+  assert.equal(d.CarMake, 'Volkswagen');
+  assert.equal(hdr, 'mk');
+  globalThis.fetch = inner;
+});
+

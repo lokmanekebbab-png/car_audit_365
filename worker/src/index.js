@@ -42,7 +42,7 @@ import {
   BOOST_TARGETS, boostPrice, proIsActive, validDocId,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-13.9';
+const WORKER_VERSION = '2026-12-13.10';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -373,7 +373,8 @@ async function creditOrder(env, checkout) {
 }
 
 // ------------------------------------------------------------ plaques
-// Recherche par immatriculation étrangère : CarsXE (secret CARSXE_KEY) puis
+// Recherche par immatriculation étrangère : CarsXE (secret CARSXE_KEY),
+// MyCarPlate (secret MYCARPLATE_KEY), puis
 // RegCheck (secrets REGCHECK_USERNAME + REGCHECK_API_KEY) en secours ; chaque
 // recherche coûte un crédit RegCheck, d'où la limite par utilisateur.
 const PLATE_PER_DAY = 20;
@@ -412,13 +413,52 @@ async function carsxePlate(env, method, segs) {
   }
 }
 
+/** Cherche une valeur par nom de champ (n'importe quelle profondeur). */
+function pickField(o, names, depth = 0) {
+  if (!o || typeof o !== 'object' || depth > 4) return '';
+  for (const [k, v] of Object.entries(o)) {
+    if (names.includes(k.toLowerCase()) && (typeof v === 'string' || typeof v === 'number')) return String(v);
+  }
+  for (const v of Object.values(o)) {
+    const x = pickField(v, names, depth + 1);
+    if (x) return x;
+  }
+  return '';
+}
+
+/** MyCarPlate (clé MYCARPLATE_KEY, Europe surtout) : même format, ou null. */
+async function mycarplatePlate(env, method, segs) {
+  const country = PLATE_ISO[method];
+  if (!env.MYCARPLATE_KEY || !country) return null;
+  const plate = (PLATE_WITH_STATE.has(country) ? segs.slice(0, -1) : segs).join('');
+  try {
+    const r = await fetch(`https://mycarplate.online/api/v1/vehicle?${new URLSearchParams({ plate, country })}`, {
+      headers: { 'x-api-key': env.MYCARPLATE_KEY, accept: 'application/json' },
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const vin = pickField(d, ['vin', 'vin_number', 'chassis', 'chassisnumber']);
+    const make = pickField(d, ['make', 'brand', 'manufacturer']);
+    const model = pickField(d, ['model']);
+    const year = pickField(d, ['year', 'model_year', 'registrationyear', 'first_registration_year']);
+    if (!vin && !make) return null;
+    return {
+      Description: [make, model, year].filter(Boolean).join(' '),
+      CarMake: make, CarModel: model, RegistrationYear: year,
+      VechileIdentificationNumber: vin, source: 'mycarplate',
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function plateLookup(env, user, path) {
   const parts = path.split('/').slice(2).map((x) => decodeURIComponent(x));
   const [method, ...segs] = parts;
   if (!/^Check[A-Za-z]{0,24}$/.test(method || '') || segs.length < 1 || segs.length > 3
     || !segs.every((x) => /^[A-Za-z0-9]{1,15}$/.test(x))) throw new HttpError(400, 'bad_plate');
   const regcheck = env.REGCHECK_USERNAME && env.REGCHECK_API_KEY;
-  if (!env.CARSXE_KEY && !regcheck) throw new HttpError(503, 'plate_not_configured');
+  if (!env.CARSXE_KEY && !env.MYCARPLATE_KEY && !regcheck) throw new HttpError(503, 'plate_not_configured');
   if (env.MEDIA) {
     const day = new Date().toISOString().slice(0, 10);
     const prefix = `plateu/${user.uid}/${day}/`;
@@ -426,8 +466,8 @@ async function plateLookup(env, user, path) {
     if (list.objects.length >= PLATE_PER_DAY) throw new HttpError(429, 'too_many');
     await env.MEDIA.put(`${prefix}${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, new Uint8Array([1]));
   }
-  // 1. CarsXE (60+ pays), 2. RegCheck en secours.
-  const x = await carsxePlate(env, method, segs);
+  // 1. CarsXE (60+ pays), 2. MyCarPlate, 3. RegCheck en secours.
+  const x = (await carsxePlate(env, method, segs)) || (await mycarplatePlate(env, method, segs));
   if (x) return json(x);
   if (!regcheck) return new Response('Immatriculation introuvable', { status: 404 });
   const auth = btoa(`${env.REGCHECK_USERNAME}:${env.REGCHECK_API_KEY}`);
