@@ -381,6 +381,39 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
     }
 
+    // Communauté : profil public minimal (prénom + identifiant d'invitation),
+    // codes d'invitation et parrainages. Aucun e-mail ni téléphone public.
+    match /market_profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'code', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+        && request.resource.data.code is string
+        && (resource == null || resource.data.code == request.resource.data.code)
+        && getAfter(/databases/$(database)/documents/invite_codes/$(request.resource.data.code)).data.uid == uid;
+      allow delete: if false;
+    }
+    match /invite_codes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && code.matches('[A-Z0-9]{6}')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    // invites/{invité} : qui m'a invité (une seule fois, jamais modifié).
+    match /invites/{uid} {
+      allow read: if signedIn()
+        && (request.auth.uid == uid || resource.data.inviterUid == request.auth.uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['inviterUid', 'code', 'at'])
+        && request.resource.data.inviterUid != uid
+        && get(/databases/$(database)/documents/invite_codes/$(request.resource.data.code)).data.uid
+             == request.resource.data.inviterUid
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
     // Clés publiques de chiffrement (messagerie de bout en bout).
     match /market_keys/{uid} {
       allow read: if signedIn();
@@ -401,6 +434,17 @@ service cloud.firestore {
     }
     match /market_threads/{tid} {
       allow read: if signedIn() && (resource == null || request.auth.uid in resource.data.participants);
+      // Discussion directe entre deux utilisateurs : dm_{uid le plus petit}_{l'autre}.
+      allow create: if signedIn()
+        && request.resource.data.get('kind', '') == 'direct'
+        && request.resource.data.buyerUid == request.auth.uid
+        && request.resource.data.sellerUid != request.auth.uid
+        && request.resource.data.participants == [request.auth.uid, request.resource.data.sellerUid]
+        && request.resource.data.listingId == ''
+        && tid == 'dm_' + (request.auth.uid < request.resource.data.sellerUid
+             ? request.auth.uid + '_' + request.resource.data.sellerUid
+             : request.resource.data.sellerUid + '_' + request.auth.uid)
+        && exists(/databases/$(database)/documents/market_profiles/$(request.resource.data.sellerUid));
       allow create: if signedIn()
         && request.resource.data.buyerUid == request.auth.uid
         && tid == request.resource.data.listingId + '_' + request.auth.uid

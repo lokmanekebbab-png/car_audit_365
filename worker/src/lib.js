@@ -386,3 +386,21 @@ export function newOrderId() {
   const b = crypto.getRandomValues(new Uint8Array(12));
   return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
+
+// ------------------------------------------------------------ Invitations
+/** Page publique d'invitation : https://…/i/{CODE} */
+export function invitePage(code, downloadUrl) {
+  const c = escapeHtml(code);
+  const d = escapeHtml(downloadUrl || 'https://caraudit365.com');
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invitation CarAudit365</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#0b0b0c;color:#f4f4f1;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.c{max-width:420px;padding:28px;text-align:center}.k{font:700 34px/1.2 ui-monospace,monospace;letter-spacing:6px;color:#ffd42a;margin:18px 0}
+a{display:inline-block;margin-top:18px;background:#ffd42a;color:#111;padding:14px 22px;border-radius:14px;font-weight:700;text-decoration:none}
+p{color:#c9c9c4;line-height:1.5}</style></head><body><div class="c">
+<h1>CarAudit365</h1><p>Un ami t'invite à rejoindre CarAudit365 : historique des véhicules, carnet d'entretien et Marketplace automobile en Algérie.</p>
+<p dir="rtl">صديقك يدعوك للانضمام إلى CarAudit365.</p>
+<div class="k">${c}</div><p>Ouvre l'application, puis Compte › « J'ai un code d'invitation », et saisis ce code.</p>
+<a href="${d}">Télécharger CarAudit365</a></div></body></html>`;
+}

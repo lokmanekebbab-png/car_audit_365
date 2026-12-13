@@ -390,6 +390,24 @@ function newOrderId() {
   return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
+// ------------------------------------------------------------ Invitations
+/** Page publique d'invitation : https://…/i/{CODE} */
+function invitePage(code, downloadUrl) {
+  const c = escapeHtml(code);
+  const d = escapeHtml(downloadUrl || 'https://caraudit365.com');
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invitation CarAudit365</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#0b0b0c;color:#f4f4f1;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.c{max-width:420px;padding:28px;text-align:center}.k{font:700 34px/1.2 ui-monospace,monospace;letter-spacing:6px;color:#ffd42a;margin:18px 0}
+a{display:inline-block;margin-top:18px;background:#ffd42a;color:#111;padding:14px 22px;border-radius:14px;font-weight:700;text-decoration:none}
+p{color:#c9c9c4;line-height:1.5}</style></head><body><div class="c">
+<h1>CarAudit365</h1><p>Un ami t'invite à rejoindre CarAudit365 : historique des véhicules, carnet d'entretien et Marketplace automobile en Algérie.</p>
+<p dir="rtl">صديقك يدعوك للانضمام إلى CarAudit365.</p>
+<div class="k">${c}</div><p>Ouvre l'application, puis Compte › « J'ai un code d'invitation », et saisis ce code.</p>
+<a href="${d}">Télécharger CarAudit365</a></div></body></html>`;
+}
+
 // Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
 //
 // - POST /checkout  : crée le paiement Chargily (prix fixés ici)
@@ -412,6 +430,7 @@ function newOrderId() {
 // - POST /pro/checkout: abonnement professionnel Marketplace (5000 DA / 30 jours)
 // - PUT  /mp/photo|video : photo ou vidéo d'une annonce (visible par les connectés)
 // - GET  /mp/...      : lit une photo d'annonce
+// - GET  /i/{CODE}   : page publique d'invitation (variable DOWNLOAD_URL facultative)
 // - POST /order/checkout : achat d'une pièce (prix + livraison), payé sur la
 //   plateforme ; vendeur et acheteur ne se connaissent qu'après paiement.
 //
@@ -420,7 +439,7 @@ function newOrderId() {
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.1';
+const WORKER_VERSION = '2026-12-13.2';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -1129,6 +1148,18 @@ async function route(req, env) {
   // Version visible dans un navigateur : permet de vérifier le déploiement.
   if (req.method === 'GET' && p === '/') {
     return json({ ok: true, service: 'caraudit365', version: WORKER_VERSION, garage: true });
+  }
+
+  // Page d'invitation publique (lien partagé par un utilisateur).
+  const inv = /^\/i\/([A-Z0-9]{6})$/.exec(p);
+  if (req.method === 'GET' && inv) {
+    return new Response(invitePage(inv[1], env.DOWNLOAD_URL), {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'cache-control': 'public, max-age=3600',
+      },
+    });
   }
 
   if (p.startsWith('/s/')) {

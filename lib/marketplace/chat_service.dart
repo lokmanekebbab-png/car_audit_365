@@ -46,6 +46,18 @@ class ChatService {
     return cloud.openThread(subject: s, buyerUid: me, buyerName: myName);
   }
 
+  /// Discussion directe avec un contact (ami invité, parrain…).
+  Future<ChatThread> openDirect(
+      {required String me,
+      required String myName,
+      required String other,
+      required String otherName}) async {
+    if (other == me) throw const ChatException('own_listing');
+    await ensureKey(me);
+    return cloud.openDirect(
+        me: me, myName: myName, other: other, otherName: otherName);
+  }
+
   Future<String> _otherPub(ChatThread t, String me) async {
     final other = t.otherUid(me);
     final c = _pubs[other];

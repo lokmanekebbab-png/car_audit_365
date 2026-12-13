@@ -574,3 +574,12 @@ test('achat de pièce : paiement sur la plateforme, commission, anonymat, livrai
   // Nouvelle commande impossible : article vendu.
   assert.equal((await call('/order/checkout', { body: { partId: 'P1', delivery: 'home', shipping: ship }, token: tc })).status, 409);
 });
+
+test('page d\'invitation publique', async () => {
+  const r = await worker.fetch(new Request('https://api.test/i/ABC123'), { ...env, DOWNLOAD_URL: 'https://x.test/app' });
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  assert.ok(h.includes('ABC123') && h.includes('https://x.test/app'));
+  const bad = await worker.fetch(new Request('https://api.test/i/<script>'), env);
+  assert.notEqual(bad.status, 200);
+});

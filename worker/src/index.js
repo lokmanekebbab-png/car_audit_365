@@ -20,6 +20,7 @@
 // - POST /pro/checkout: abonnement professionnel Marketplace (5000 DA / 30 jours)
 // - PUT  /mp/photo|video : photo ou vidéo d'une annonce (visible par les connectés)
 // - GET  /mp/...      : lit une photo d'annonce
+// - GET  /i/{CODE}   : page publique d'invitation (variable DOWNLOAD_URL facultative)
 // - POST /order/checkout : achat d'une pièce (prix + livraison), payé sur la
 //   plateforme ; vendeur et acheteur ne se connaissent qu'après paiement.
 //
@@ -36,10 +37,10 @@ import {
   signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
   PRO_PRICE, PRO_DAYS, extendExpiry, PRO_DOC_KINDS, PRO_DOC_TYPES, PRO_DOC_LIMIT, proDocMatches,
   buildProDocKey, parseProDocKey, buildListingPhotoKey, parseListingPhotoKey, LISTING_PHOTO_LIMIT, LISTING_VIDEO_LIMIT, isMp4,
-  commissionOf, DELIVERY_MODES, DELIVERY_FEE_MAX, cleanShipping, newOrderId,
+  invitePage, commissionOf, DELIVERY_MODES, DELIVERY_FEE_MAX, cleanShipping, newOrderId,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-13.1';
+const WORKER_VERSION = '2026-12-13.2';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -748,6 +749,18 @@ async function route(req, env) {
   // Version visible dans un navigateur : permet de vérifier le déploiement.
   if (req.method === 'GET' && p === '/') {
     return json({ ok: true, service: 'caraudit365', version: WORKER_VERSION, garage: true });
+  }
+
+  // Page d'invitation publique (lien partagé par un utilisateur).
+  const inv = /^\/i\/([A-Z0-9]{6})$/.exec(p);
+  if (req.method === 'GET' && inv) {
+    return new Response(invitePage(inv[1], env.DOWNLOAD_URL), {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'cache-control': 'public, max-age=3600',
+      },
+    });
   }
 
   if (p.startsWith('/s/')) {

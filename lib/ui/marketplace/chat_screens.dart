@@ -11,6 +11,7 @@ import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
+import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
@@ -156,6 +157,14 @@ class ThreadsScreen extends ConsumerWidget {
     final threads = ref.watch(chatThreadsProvider);
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Mes messages'))),
+      floatingActionButton: me == null
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('new-chat'),
+              onPressed: () => marketPush(context, const NewChatScreen()),
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(context.tr('Nouvelle discussion')),
+            ),
       body: me == null
           ? ListView(padding: const EdgeInsets.all(24), children: [
               const SizedBox(height: 30),
@@ -191,7 +200,7 @@ class ThreadsScreen extends ConsumerWidget {
                       padding: const EdgeInsets.all(24),
                       child: Text(
                           context.tr(
-                              'Aucune conversation. Ouvre une annonce et touche « Envoyer un message ».'),
+                              'Aucune conversation. Écris à un ami avec « Nouvelle discussion » ou ouvre une annonce et touche « Envoyer un message ».'),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: context.muted)),
                     ),
@@ -248,7 +257,9 @@ class _ThreadTile extends ConsumerWidget {
         subtitle:
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
-              '${context.tr(t.iAmSeller(me) ? 'Acheteur' : 'Vendeur')} · ${t.listingTitle}',
+              t.isDirect
+                  ? context.tr('Discussion privée')
+                  : '${context.tr(t.iAmSeller(me) ? 'Acheteur' : 'Vendeur')} · ${t.listingTitle}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12)),
@@ -577,7 +588,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           Text(other.isEmpty ? context.tr('Utilisateur') : other,
               style:
                   const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          Text('${t.listingTitle} · ${formatDa(t.price)}',
+          Text(
+              t.isDirect
+                  ? context.tr('Discussion privée chiffrée')
+                  : '${t.listingTitle} · ${formatDa(t.price)}',
               style: TextStyle(fontSize: 12, color: context.muted)),
         ]),
         actions: [
@@ -587,7 +601,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             onPressed: _safety,
             icon: const Icon(Icons.lock_outline),
           ),
-          if (!t.iAmSeller(me.uid))
+          if (t.isDirect)
+            PopupMenuButton<String>(
+              key: const Key('chat-menu'),
+              onSelected: (_) => reportSeller(context, ref,
+                  sellerUid: t.otherUid(me.uid),
+                  subjectId: t.id,
+                  subjectTitle: context.tr('Discussion privée')),
+              itemBuilder: (c) => [
+                PopupMenuItem(
+                    value: 'report',
+                    child: Text(c.tr('Signaler cet utilisateur'))),
+              ],
+            )
+          else if (!t.iAmSeller(me.uid))
             PopupMenuButton<String>(
               key: const Key('chat-menu'),
               onSelected: (v) => v == 'rate'
@@ -620,6 +647,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 _Bubble(
                     msg: m, mine: m.from == me.uid, threadId: t.id, me: me.uid),
               const SizedBox(height: 8),
+              if (!t.isDirect)
               Callout(
                 level: ReportLevel.unknown,
                 title: context.tr('Conseil de sécurité'),
