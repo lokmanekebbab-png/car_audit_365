@@ -301,22 +301,34 @@ class MarketMenuRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? trailing;
+  final String? subtitle;
   final VoidCallback onTap;
   const MarketMenuRow(
       {super.key,
       required this.icon,
       required this.label,
       this.trailing,
+      this.subtitle,
       required this.onTap});
 
   @override
   Widget build(BuildContext context) => ListTile(
         leading: Icon(icon),
         title: Text(context.tr(label)),
+        subtitle: subtitle == null
+            ? null
+            : Text(context.tr(subtitle!),
+                style: TextStyle(color: context.muted, fontSize: 12.5)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           if (trailing != null)
-            Text(trailing!,
-                style: CaTheme.mono(size: 13, color: context.muted)),
+            // Largeur bornée : un texte long ne doit jamais écraser le titre.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 72),
+              child: Text(trailing!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CaTheme.mono(size: 13, color: context.muted)),
+            ),
           const Icon(Icons.chevron_right),
         ]),
         onTap: onTap,

@@ -486,11 +486,12 @@ test('compte pro : documents privés, abonnement 5000 DA / 30 jours', async () =
   assert.equal((await req(path, ta)).status, 200);
   assert.equal((await req(path, tx)).status, 403);
 
-  // Paiement refusé tant que l'administrateur n'a pas validé.
+  // Paiement refusé sans documents ou si la demande est refusée ; dès
+  // l'envoi des documents (« pending »), paiement immédiat.
+  assert.equal((await call('/pro/checkout', { body: {}, token: tp })).status, 403);
+  w.docs.set('market_pro/p1', { status: 'rejected' });
   assert.equal((await call('/pro/checkout', { body: {}, token: tp })).status, 403);
   w.docs.set('market_pro/p1', { status: 'pending' });
-  assert.equal((await call('/pro/checkout', { body: {}, token: tp })).status, 403);
-  w.docs.set('market_pro/p1', { status: 'approved' });
   const co = await call('/pro/checkout', { body: { method: 'edahabia' }, token: tp });
   assert.equal(co.status, 200);
   assert.equal(co.data.amount, PRO_PRICE);
@@ -502,7 +503,7 @@ test('compte pro : documents privés, abonnement 5000 DA / 30 jours', async () =
   assert.equal(v.data.kind, 'pro');
   const until = new Date(w.docs.get('market_pro/p1').paidUntil);
   assert.ok(Math.abs(until - Date.now() - 30 * 86400000) < 60000);
-  assert.equal(w.docs.get('market_pro/p1').status, 'approved');
+  assert.equal(w.docs.get('market_pro/p1').status, 'pending');
   await call('/verify', { body: { id: co.data.id }, token: tp });
   assert.equal(new Date(w.docs.get('market_pro/p1').paidUntil).getTime(), until.getTime());
   const n = new Date('2026-12-12T00:00:00Z');
@@ -573,4 +574,13 @@ test('achat de pièce : paiement sur la plateforme, commission, anonymat, livrai
   assert.equal(w.docs.get('market_threads/P1_c1'), undefined);
   // Nouvelle commande impossible : article vendu.
   assert.equal((await call('/order/checkout', { body: { partId: 'P1', delivery: 'home', shipping: ship }, token: tc })).status, 409);
+});
+
+test('page d\'invitation publique', async () => {
+  const r = await worker.fetch(new Request('https://api.test/i/ABC123'), { ...env, DOWNLOAD_URL: 'https://x.test/app' });
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  assert.ok(h.includes('ABC123') && h.includes('https://x.test/app'));
+  const bad = await worker.fetch(new Request('https://api.test/i/<script>'), env);
+  assert.notEqual(bad.status, 200);
 });

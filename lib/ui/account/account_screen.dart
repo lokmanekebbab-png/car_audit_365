@@ -10,6 +10,7 @@ import 'package:caraudit/ui/account/contact_screen.dart';
 import 'package:caraudit/ui/account/legal_screen.dart';
 import 'package:caraudit/ui/account/legal_texts.dart';
 import 'package:caraudit/ui/login_screen.dart';
+import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
@@ -80,6 +81,7 @@ class AccountScreen extends ConsumerWidget {
               credits: account.credits,
               onBuy: () => push(const OffersScreen())),
           const SizedBox(height: 16),
+          const CommunityGroup(),
           group(label: 'Rapports', children: [
             tile(Icons.receipt_long_outlined, 'Facturation',
                 onTap: () => push(const _InvoicesScreen())),

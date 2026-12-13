@@ -102,8 +102,10 @@ class ProAccount {
   bool paid([DateTime? now]) =>
       paidUntil != null && paidUntil!.isAfter(now ?? DateTime.now());
 
-  /// Validé ET abonnement en cours : ventes illimitées.
-  bool active([DateTime? now]) => approved && paid(now);
+  /// Documents envoyés (vérification en cours) ou validés, ET abonnement
+  /// payé : avantages pro tout de suite. Un refus suspend le compte.
+  bool get canPay => status == ProStatus.pending || approved;
+  bool active([DateTime? now]) => canPay && paid(now);
 
   int daysLeft([DateTime? now]) => paidUntil == null
       ? 0

@@ -44,3 +44,4 @@ app.*.map.json
 tool/screens/out/
 worker/node_modules/
 tool/legal/out/
+tool/screens/failures/

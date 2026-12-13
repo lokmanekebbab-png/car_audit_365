@@ -61,6 +61,8 @@ import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/media_editor.dart';
+import 'package:caraudit/ui/marketplace/social_screens.dart';
+import 'package:caraudit/marketplace/social.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -157,6 +159,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       marketCloudProvider.overrideWithValue(_market),
       keyVaultProvider.overrideWithValue(_vault),
       proCloudProvider.overrideWithValue(_pro),
+      socialCloudProvider.overrideWithValue(_social),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
           stolen: stolen,
           countries: stolen
@@ -296,6 +299,34 @@ Future<void> _seedMarket() async {
 }
 
 final _media = MemoryMediaService();
+
+// Communauté : profils, parrainages, discussion directe.
+final _social = MemorySocialCloud();
+late ChatThread _dm;
+
+Future<void> _seedSocial() async {
+  _social.profiles['u1'] =
+      const UserProfile(uid: 'u1', name: 'Luka', code: 'K7Q2MX');
+  _social.profiles['u3'] =
+      const UserProfile(uid: 'u3', name: 'Amine', code: 'R4D8TZ');
+  _social.profiles['u4'] =
+      const UserProfile(uid: 'u4', name: 'Karim', code: 'B9W3NP');
+  _social.profiles['u5'] =
+      const UserProfile(uid: 'u5', name: 'Yasmine', code: 'H2C6VL');
+  _social.invitedBy['u1'] = 'u4';
+  _social.invitedBy['u3'] = 'u1';
+  _social.invitedBy['u5'] = 'u1';
+  final a = ChatService(_market, ChatCrypto(_vault));
+  final b = ChatService(_market, ChatCrypto(_vault));
+  await b.ensureKey('u3');
+  _dm = await a.openDirect(
+      me: 'u1', myName: 'Luka', other: 'u3', otherName: 'Amine');
+  await b.sendText(_dm, 'u3',
+      'Salut Luka ! Je viens d\'installer CarAudit365 avec ton code.');
+  await a.sendText(_dm, 'u1',
+      'Top ! Vérifie la Golf avant de l\'acheter, le rapport montre le kilométrage réel.');
+  await b.sendText(_dm, 'u3', 'Merci, je regarde ça ce soir.');
+}
 
 // Compte pro, pièces, commandes, avis.
 final _pro = MemoryProCloud();
@@ -744,6 +775,7 @@ void main() {
     await _loadFonts();
     await _seedMarket();
     _seedPro();
+    await _seedSocial();
     FallWatcher.debugDisabled = true;
     VehiclePreviewScreen.minScan = Duration.zero;
     SearchSound.enabled = false;
@@ -1377,8 +1409,41 @@ void main() {
       (t) => shot(
           t, '122_fiche_piece_arabe', PartAdScreen(ad: _pro.parts.first),
           user: luka, lang: AppLang.ar));
+  testWidgets('market 124 mon espace pro', (t) async {
+    setPro(_proAccount(ProStatus.pending));
+    await shot(t, '124_mon_espace_pro_en_verification', const MySpaceScreen(),
+        user: luka, scroll: 400);
+  });
   testWidgets(
       'market 123 pieces accueil',
       (t) => shot(t, '123_pieces_annonces', const PartsHomeScreen(),
           user: luka, scroll: 1100));
+  testWidgets('market 125 type de compte', (t) async {
+    await shot(t, '125_choix_type_compte',
+        const Scaffold(body: AccountTypeChooser()),
+        user: luka);
+  });
+  testWidgets(
+      'market 126 inviter',
+      (t) => shot(t, '126_inviter_des_amis', const InviteScreen(),
+          user: luka));
+  testWidgets(
+      'market 127 nouvelle discussion',
+      (t) => shot(t, '127_nouvelle_discussion', const NewChatScreen(),
+          user: luka));
+  testWidgets(
+      'market 128 discussion directe',
+      (t) => shot(t, '128_discussion_directe', ChatScreen(thread: _dm),
+          user: luka));
+  testWidgets(
+      'market 129 messages',
+      (t) => shot(t, '129_mes_messages', const ThreadsScreen(), user: luka));
+  testWidgets(
+      'market 130 compte communaute',
+      (t) => shot(t, '130_compte_communaute', const AccountScreen(),
+          user: luka, scroll: 250));
+  testWidgets(
+      'market 131 inviter arabe',
+      (t) => shot(t, '131_inviter_arabe', const InviteScreen(),
+          user: luka, lang: AppLang.ar));
 }

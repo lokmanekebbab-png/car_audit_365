@@ -88,6 +88,7 @@ class ChatThread {
   String otherUid(String me) => me == sellerUid ? buyerUid : sellerUid;
   String otherName(String me) => names[otherUid(me)] ?? '';
   bool iAmSeller(String me) => me == sellerUid;
+  bool get isDirect => kind == 'direct';
 
   bool unreadFor(String me) {
     if (lastType.isEmpty || lastFrom == me) return false;
@@ -276,6 +277,13 @@ abstract class MarketCloud {
       required String buyerUid,
       required String buyerName});
 
+  /// Ouvre (ou crée) une discussion directe entre deux utilisateurs.
+  Future<ChatThread> openDirect(
+      {required String me,
+      required String myName,
+      required String other,
+      required String otherName});
+
   Future<void> send(ChatThread t, RawMessage m);
   Future<void> markRead(ChatThread t, String uid);
 }
@@ -412,6 +420,24 @@ class FirestoreMarketCloud implements MarketCloud {
   }
 
   @override
+  Future<ChatThread> openDirect(
+      {required String me,
+      required String myName,
+      required String other,
+      required String otherName}) async {
+    final t = _newDirect(me, myName, other, otherName);
+    final ref = _threads.doc(t.id);
+    try {
+      final snap = await ref.get();
+      if (snap.exists) return ChatThread.fromMap(t.id, snap.data()!);
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+    }
+    await ref.set({...t.toMap(), 'lastAt': FieldValue.serverTimestamp()});
+    return t;
+  }
+
+  @override
   Future<void> send(ChatThread t, RawMessage m) async {
     final ref = _threads.doc(t.id);
     final batch = _db.batch()
@@ -444,6 +470,20 @@ ChatThread _newThread(ChatSubject s, String buyerUid, String buyerName) =>
       sellerUid: s.ownerUid!,
       buyerUid: buyerUid,
       names: {buyerUid: buyerName, s.ownerUid!: s.sellerName},
+      lastAt: DateTime.now(),
+    );
+
+ChatThread _newDirect(
+        String me, String myName, String other, String otherName) =>
+    ChatThread(
+      id: me.compareTo(other) < 0 ? 'dm_${me}_$other' : 'dm_${other}_$me',
+      kind: 'direct',
+      listingId: '',
+      listingTitle: '',
+      price: 0,
+      sellerUid: other,
+      buyerUid: me,
+      names: {me: myName, other: otherName},
       lastAt: DateTime.now(),
     );
 
@@ -516,6 +556,16 @@ class MemoryMarketCloud implements MarketCloud {
       required String buyerName}) async {
     final id = ChatThread.idFor(subject.id, buyerUid);
     return _threads[id] ??= _newThread(subject, buyerUid, buyerName);
+  }
+
+  @override
+  Future<ChatThread> openDirect(
+      {required String me,
+      required String myName,
+      required String other,
+      required String otherName}) async {
+    final t = _newDirect(me, myName, other, otherName);
+    return _threads[t.id] ??= t;
   }
 
   @override

@@ -20,6 +20,7 @@
 // - POST /pro/checkout: abonnement professionnel Marketplace (5000 DA / 30 jours)
 // - PUT  /mp/photo|video : photo ou vidéo d'une annonce (visible par les connectés)
 // - GET  /mp/...      : lit une photo d'annonce
+// - GET  /i/{CODE}   : page publique d'invitation (variable DOWNLOAD_URL facultative)
 // - POST /order/checkout : achat d'une pièce (prix + livraison), payé sur la
 //   plateforme ; vendeur et acheteur ne se connaissent qu'après paiement.
 //
@@ -36,10 +37,10 @@ import {
   signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
   PRO_PRICE, PRO_DAYS, extendExpiry, PRO_DOC_KINDS, PRO_DOC_TYPES, PRO_DOC_LIMIT, proDocMatches,
   buildProDocKey, parseProDocKey, buildListingPhotoKey, parseListingPhotoKey, LISTING_PHOTO_LIMIT, LISTING_VIDEO_LIMIT, isMp4,
-  commissionOf, DELIVERY_MODES, DELIVERY_FEE_MAX, cleanShipping, newOrderId,
+  invitePage, commissionOf, DELIVERY_MODES, DELIVERY_FEE_MAX, cleanShipping, newOrderId,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-13.1';
+const WORKER_VERSION = '2026-12-13.3';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -750,6 +751,18 @@ async function route(req, env) {
     return json({ ok: true, service: 'caraudit365', version: WORKER_VERSION, garage: true });
   }
 
+  // Page d'invitation publique (lien partagé par un utilisateur).
+  const inv = /^\/i\/([A-Z0-9]{6})$/.exec(p);
+  if (req.method === 'GET' && inv) {
+    return new Response(invitePage(inv[1], env.DOWNLOAD_URL), {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'cache-control': 'public, max-age=3600',
+      },
+    });
+  }
+
   if (p.startsWith('/s/')) {
     const r = await sosPublic(req, env, p);
     if (r) return r;
@@ -847,10 +860,11 @@ async function route(req, env) {
   if (req.method === 'POST' && p === '/order/checkout') return orderCheckout(env, user, url, body);
 
   if (req.method === 'POST' && p === '/pro/checkout') {
-    // Seul un compte professionnel validé (documents vérifiés) peut payer.
+    // Documents envoyés (en vérification) ou validés : paiement immédiat.
+    // Un compte refusé ne peut pas payer.
     const d = await fs(env, 'GET', `${fsRoot(env)}/market_pro/${user.uid}`);
     const pro = d ? fieldsToObj(d.fields) : null;
-    if (!pro || pro.status !== 'approved') throw new HttpError(403, 'pro_not_approved');
+    if (!pro || !['pending', 'approved'].includes(pro.status)) throw new HttpError(403, 'pro_not_approved');
     const method = body.method === 'cib' ? 'cib' : 'edahabia';
     const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
     const c = await chargily(env, 'POST', '/checkouts', {

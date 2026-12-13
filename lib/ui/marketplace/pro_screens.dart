@@ -129,19 +129,48 @@ class ProStatusCard extends ConsumerWidget {
       return _box(context,
           icon: Icons.add_business_outlined,
           color: CaTheme.yellow,
-          title: 'Crée ton compte professionnel',
+          title: 'Ajoute le compte professionnel',
           body:
-              'Magasins de pièces et accessoires, showrooms : importe ton registre du commerce, ton NIF et ton NIS. Après validation, l\'abonnement est de {p} par mois.',
+              'Même compte, avantages en plus. Magasins de pièces et accessoires, showrooms : importe ton registre du commerce, ton NIF et ton NIS, puis paie {p} par mois. Tu gardes tous les avantages du compte personnel.',
           args: {'p': formatDa(kProMonthlyPrice)},
           action: FilledButton.icon(
             key: const Key('pro-apply'),
             onPressed: () => marketPush(context, const ProApplyScreen()),
             icon: const Icon(Icons.upload_file),
-            label: Text(context.tr('Créer mon compte professionnel')),
+            label: Text(context.tr('Passer professionnel')),
           ));
     }
     return switch (pro.status) {
-      ProStatus.pending || ProStatus.none => _box(context,
+      ProStatus.pending when !pro.paid(now) => _box(context,
+          icon: Icons.verified_outlined,
+          color: CaTheme.yellow,
+          title: 'Documents reçus : active ton abonnement',
+          body:
+              '{name} · paie {p} pour 30 jours et profite tout de suite des avantages pro. L\'équipe CarAudit365 vérifie ensuite ton RC, ton NIF et ton NIS.',
+          args: {'name': pro.businessName, 'p': formatDa(kProMonthlyPrice)},
+          action: FilledButton.icon(
+            key: const Key('pro-pay'),
+            onPressed: () => payProSubscription(context, ref),
+            icon: const Icon(Icons.credit_card),
+            label: Text(
+                context.tr('Payer {p}', {'p': formatDa(kProMonthlyPrice)})),
+          )),
+      ProStatus.pending => _box(context,
+          icon: Icons.verified,
+          color: CaTheme.success,
+          title: '{name} · professionnel actif',
+          body:
+              'Abonnement actif jusqu\'au {date} ({n} jours). Vérification de tes documents en cours.',
+          args: {
+            'name': pro.businessName,
+            'date': fmtDate(pro.paidUntil!),
+            'n': pro.daysLeft(now)
+          },
+          action: OutlinedButton(
+              onPressed: () =>
+                  marketPush(context, ProApplyScreen(initial: pro)),
+              child: Text(context.tr('Voir ma demande')))),
+      ProStatus.none => _box(context,
           icon: Icons.hourglass_top,
           color: CaTheme.warning,
           title: 'Documents en cours de vérification',
@@ -497,6 +526,12 @@ class _ProApplyState extends ConsumerState<ProApplyScreen> {
         docs: _keys,
         displayName: user.displayName,
       ));
+      if (!mounted) return;
+      // Paiement immédiat : les avantages pro s'activent dès le paiement,
+      // la vérification des documents se fait ensuite.
+      if (!(widget.initial?.paid() ?? false)) {
+        await payProSubscription(context, ref);
+      }
       if (!mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
