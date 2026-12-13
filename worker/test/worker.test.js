@@ -86,6 +86,10 @@ function fakeWorld() {
       const c = checkouts.get(u.pathname.split('/').pop());
       return c ? ok(c) : new Response('{}', { status: 404 });
     }
+    if (u.host === 'rtc.live.cloudflare.com') {
+      assert.equal(init.headers.authorization, 'Bearer turn_tok');
+      return ok({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'javascript:x'], username: 'u', credential: 'c' }] });
+    }
     if (u.host === 'firestore.googleapis.com') {
       const path = decodeURIComponent(u.pathname.replace('/v1/', ''));
       if (path.endsWith(':beginTransaction')) return ok({ transaction: 't' });
@@ -583,4 +587,24 @@ test('page d\'invitation publique', async () => {
   assert.ok(h.includes('ABC123') && h.includes('https://x.test/app'));
   const bad = await worker.fetch(new Request('https://api.test/i/<script>'), env);
   assert.notEqual(bad.status, 200);
+});
+
+test('appels : serveurs ICE (STUN seul ou relais TURN Cloudflare)', async () => {
+  fakeWorld();
+  const tok = await idToken(goodClaims('u1'));
+  assert.equal((await call('/turn')).status, 401);
+  const a = await call('/turn', { token: tok });
+  assert.equal(a.status, 200);
+  assert.equal(a.data.turn, false);
+  assert.ok(a.data.iceServers[0].urls[0].startsWith('stun:'));
+  env.TURN_KEY_ID = 'k1';
+  env.TURN_KEY_API_TOKEN = 'turn_tok';
+  try {
+    const b = await call('/turn', { token: tok });
+    assert.equal(b.data.turn, true);
+    assert.deepEqual(b.data.iceServers[1], { urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'u', credential: 'c' });
+  } finally {
+    delete env.TURN_KEY_ID;
+    delete env.TURN_KEY_API_TOKEN;
+  }
 });

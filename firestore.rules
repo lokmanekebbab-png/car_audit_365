@@ -441,6 +441,52 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid in resource.data.users;
     }
 
+    // calls/{id} : appel audio/vidéo WebRTC. L'offre, la réponse et les
+    // candidats ICE sont chiffrés avec les clés de la messagerie : le serveur
+    // ne peut ni lire ni remplacer les empreintes DTLS (bout en bout).
+    function callUser(c) {
+      return request.auth.uid == c.caller || request.auth.uid == c.callee;
+    }
+    match /calls/{cid} {
+      allow read: if signedIn() && (resource == null || callUser(resource.data));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['caller', 'callee', 'callerName', 'video', 'status', 'offer', 'sp', 'rp', 'createdAt'])
+        && request.resource.data.caller == request.auth.uid
+        && request.resource.data.callee is string
+        && request.resource.data.callee != request.auth.uid
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.video is bool
+        && request.resource.data.callerName is string && request.resource.data.callerName.size() <= 40
+        && request.resource.data.offer is string && request.resource.data.offer.size() < 30000
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/market_keys/$(request.resource.data.callee));
+      // Le destinataire répond (accepte avec sa réponse chiffrée, ou refuse) ;
+      // chacun peut raccrocher.
+      allow update: if signedIn() && callUser(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'endedAt'])
+        && (
+          (request.auth.uid == resource.data.callee && resource.data.status == 'ringing'
+            && ((request.resource.data.status == 'accepted' && request.resource.data.answer is string
+                 && request.resource.data.answer.size() < 30000)
+                || request.resource.data.status == 'declined'))
+          || (request.resource.data.status in ['ended', 'missed']
+              && resource.data.status in ['ringing', 'accepted']
+              && request.resource.data.endedAt == request.time
+              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['answer']))
+        );
+      allow delete: if false;
+
+      match /ice/{iid} {
+        allow read: if signedIn() && callUser(get(/databases/$(database)/documents/calls/$(cid)).data);
+        allow create: if signedIn() && callUser(get(/databases/$(database)/documents/calls/$(cid)).data)
+          && request.resource.data.keys().hasOnly(['from', 'c', 'at'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.c is string && request.resource.data.c.size() < 4000
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     // Clés publiques de chiffrement (messagerie de bout en bout).
     match /market_keys/{uid} {
       allow read: if signedIn();

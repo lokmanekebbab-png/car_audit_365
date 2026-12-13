@@ -404,3 +404,21 @@ p{color:#c9c9c4;line-height:1.5}</style></head><body><div class="c">
 <div class="k">${c}</div><p>Ouvre l'application, puis Compte › « J'ai un code d'invitation », et saisis ce code.</p>
 <a href="${d}">Télécharger CarAudit365</a></div></body></html>`;
 }
+
+// ---------------------------------------------------------------- appels
+// Serveurs ICE pour les appels WebRTC : STUN public + relais TURN Cloudflare
+// (identifiants temporaires). Le relais ne voit que du flux chiffré (SRTP).
+export const DEFAULT_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+export const TURN_TTL = 6 * 3600;
+
+/** Normalise la réponse de Cloudflare (ancien et nouveau format). */
+export function normalizeIce(r) {
+  const list = Array.isArray(r?.iceServers) ? r.iceServers : r?.iceServers ? [r.iceServers] : [];
+  const out = [];
+  for (const s of list) {
+    const urls = (Array.isArray(s.urls) ? s.urls : [s.urls]).filter((u) => typeof u === 'string' && /^(stun|turns?):/.test(u));
+    if (!urls.length) continue;
+    out.push(s.username ? { urls, username: String(s.username), credential: String(s.credential || '') } : { urls });
+  }
+  return out;
+}

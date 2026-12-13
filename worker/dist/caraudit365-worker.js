@@ -408,6 +408,24 @@ p{color:#c9c9c4;line-height:1.5}</style></head><body><div class="c">
 <a href="${d}">Télécharger CarAudit365</a></div></body></html>`;
 }
 
+// ---------------------------------------------------------------- appels
+// Serveurs ICE pour les appels WebRTC : STUN public + relais TURN Cloudflare
+// (identifiants temporaires). Le relais ne voit que du flux chiffré (SRTP).
+const DEFAULT_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+const TURN_TTL = 6 * 3600;
+
+/** Normalise la réponse de Cloudflare (ancien et nouveau format). */
+function normalizeIce(r) {
+  const list = Array.isArray(r?.iceServers) ? r.iceServers : r?.iceServers ? [r.iceServers] : [];
+  const out = [];
+  for (const s of list) {
+    const urls = (Array.isArray(s.urls) ? s.urls : [s.urls]).filter((u) => typeof u === 'string' && /^(stun|turns?):/.test(u));
+    if (!urls.length) continue;
+    out.push(s.username ? { urls, username: String(s.username), credential: String(s.credential || '') } : { urls });
+  }
+  return out;
+}
+
 // Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
 //
 // - POST /checkout  : crée le paiement Chargily (prix fixés ici)
@@ -439,7 +457,7 @@ p{color:#c9c9c4;line-height:1.5}</style></head><body><div class="c">
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.3';
+const WORKER_VERSION = '2026-12-13.4';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -1190,6 +1208,19 @@ async function route(req, env) {
   }
 
   const user = await requireUser(req, env);
+
+  // Serveurs ICE pour les appels (relais TURN Cloudflare si configuré).
+  if (req.method === 'GET' && p === '/turn') {
+    if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return json({ iceServers: DEFAULT_STUN, turn: false });
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ttl: TURN_TTL }),
+    });
+    if (!r.ok) return json({ iceServers: DEFAULT_STUN, turn: false });
+    const ice = normalizeIce(await r.json());
+    return json({ iceServers: ice.length ? ice : DEFAULT_STUN, turn: ice.some((s) => s.username) });
+  }
 
   if (req.method === 'GET' && p === '/me') {
     const d = await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/unlocked?pageSize=300`);

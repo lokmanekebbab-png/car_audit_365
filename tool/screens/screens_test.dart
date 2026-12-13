@@ -63,6 +63,8 @@ import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/marketplace/social.dart';
+import 'package:caraudit/marketplace/calls.dart';
+import 'package:caraudit/ui/marketplace/call_screens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -160,6 +162,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       keyVaultProvider.overrideWithValue(_vault),
       proCloudProvider.overrideWithValue(_pro),
       socialCloudProvider.overrideWithValue(_social),
+      callSignalingProvider.overrideWithValue(MemoryCallSignaling()),
       stolenCheckProvider.overrideWith((ref, vin) async => StolenCheck(
           stolen: stolen,
           countries: stolen
@@ -1466,4 +1469,33 @@ void main() {
       'market 131 inviter arabe',
       (t) => shot(t, '131_inviter_arabe', const InviteScreen(),
           user: luka, lang: AppLang.ar));
+  testWidgets(
+      'market 132 appel entrant',
+      (t) => shot(
+          t,
+          '132_appel_entrant',
+          CallScreen(
+              controller: DemoCallController(CallPhase.incoming, video: true)),
+          user: luka,
+          settle: false));
+  testWidgets(
+      'market 133 appel sortant',
+      (t) => shot(t, '133_appel_sortant',
+          CallScreen(controller: DemoCallController(CallPhase.outgoing)),
+          user: luka, settle: false));
+  testWidgets(
+      'market 134 appel en cours',
+      (t) => shot(t, '134_appel_en_cours',
+          CallScreen(controller: DemoCallController(CallPhase.connected)),
+          user: luka, settle: false));
+  testWidgets(
+      'market 135 appel video arabe',
+      (t) => shot(
+          t,
+          '135_appel_video_arabe',
+          CallScreen(
+              controller: DemoCallController(CallPhase.connected, video: true)),
+          user: luka,
+          lang: AppLang.ar,
+          settle: false));
 }

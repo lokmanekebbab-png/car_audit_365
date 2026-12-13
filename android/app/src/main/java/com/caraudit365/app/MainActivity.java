@@ -158,6 +158,14 @@ public class MainActivity extends FlutterActivity {
                             result.success(ok);
                             break;
                         }
+                        case "ringStart":
+                            ringStart(Boolean.TRUE.equals(call.argument("incoming")));
+                            result.success(null);
+                            break;
+                        case "ringStop":
+                            ringStop();
+                            result.success(null);
+                            break;
                         case "jingle":
                             playJingle();
                             result.success(null);
@@ -750,5 +758,62 @@ public class MainActivity extends FlutterActivity {
         } catch (Exception ignored) {
             // Le son est un plus : aucune erreur ne doit bloquer le démarrage.
         }
+    }
+
+    // ---- Appels : sonnerie (entrant) ou tonalité d'attente (sortant) ----
+    private android.media.Ringtone ringtone;
+    private android.media.ToneGenerator ringback;
+    private final Handler ringHandler = new Handler(Looper.getMainLooper());
+    private Runnable ringLoop;
+
+    private void ringStart(boolean incoming) {
+        ringStop();
+        try {
+            if (incoming) {
+                Uri u = android.media.RingtoneManager.getActualDefaultRingtoneUri(
+                        this, android.media.RingtoneManager.TYPE_RINGTONE);
+                ringtone = android.media.RingtoneManager.getRingtone(this, u);
+                if (ringtone != null) {
+                    if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(true);
+                    ringtone.play();
+                }
+                android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null) {
+                    long[] pattern = {0, 800, 1200};
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        v.vibrate(android.os.VibrationEffect.createWaveform(pattern, 0));
+                    } else {
+                        v.vibrate(pattern, 0);
+                    }
+                }
+            } else {
+                ringback = new android.media.ToneGenerator(AudioManager.STREAM_VOICE_CALL, 60);
+                ringLoop = new Runnable() {
+                    @Override public void run() {
+                        if (ringback == null) return;
+                        ringback.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE, 1500);
+                        ringHandler.postDelayed(this, 4000);
+                    }
+                };
+                ringHandler.post(ringLoop);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void ringStop() {
+        try {
+            if (ringtone != null) ringtone.stop();
+        } catch (Exception ignored) {
+        }
+        ringtone = null;
+        if (ringLoop != null) ringHandler.removeCallbacks(ringLoop);
+        ringLoop = null;
+        if (ringback != null) {
+            try { ringback.release(); } catch (Exception ignored) { }
+            ringback = null;
+        }
+        android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        if (v != null) v.cancel();
     }
 }

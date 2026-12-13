@@ -38,9 +38,10 @@ import {
   PRO_PRICE, PRO_DAYS, extendExpiry, PRO_DOC_KINDS, PRO_DOC_TYPES, PRO_DOC_LIMIT, proDocMatches,
   buildProDocKey, parseProDocKey, buildListingPhotoKey, parseListingPhotoKey, LISTING_PHOTO_LIMIT, LISTING_VIDEO_LIMIT, isMp4,
   invitePage, commissionOf, DELIVERY_MODES, DELIVERY_FEE_MAX, cleanShipping, newOrderId,
+  DEFAULT_STUN, TURN_TTL, normalizeIce,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-13.3';
+const WORKER_VERSION = '2026-12-13.4';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -791,6 +792,19 @@ async function route(req, env) {
   }
 
   const user = await requireUser(req, env);
+
+  // Serveurs ICE pour les appels (relais TURN Cloudflare si configuré).
+  if (req.method === 'GET' && p === '/turn') {
+    if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return json({ iceServers: DEFAULT_STUN, turn: false });
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ttl: TURN_TTL }),
+    });
+    if (!r.ok) return json({ iceServers: DEFAULT_STUN, turn: false });
+    const ice = normalizeIce(await r.json());
+    return json({ iceServers: ice.length ? ice : DEFAULT_STUN, turn: ice.some((s) => s.username) });
+  }
 
   if (req.method === 'GET' && p === '/me') {
     const d = await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/unlocked?pageSize=300`);

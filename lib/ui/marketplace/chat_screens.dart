@@ -12,6 +12,7 @@ import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
+import 'package:caraudit/ui/marketplace/call_screens.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
@@ -596,6 +597,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ]),
         actions: [
           IconButton(
+            key: const Key('chat-call'),
+            tooltip: context.tr('Appel vocal'),
+            onPressed: () => startCall(context, ref,
+                other: t.otherUid(me.uid), otherName: other, video: false),
+            icon: const Icon(Icons.call_outlined),
+          ),
+          IconButton(
+            key: const Key('chat-video'),
+            tooltip: context.tr('Appel vidéo'),
+            onPressed: () => startCall(context, ref,
+                other: t.otherUid(me.uid), otherName: other, video: true),
+            icon: const Icon(Icons.videocam_outlined),
+          ),
+          IconButton(
             key: const Key('chat-safety'),
             tooltip: context.tr('Chiffrement de bout en bout'),
             onPressed: _safety,
@@ -648,12 +663,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     msg: m, mine: m.from == me.uid, threadId: t.id, me: me.uid),
               const SizedBox(height: 8),
               if (!t.isDirect)
-              Callout(
-                level: ReportLevel.unknown,
-                title: context.tr('Conseil de sécurité'),
-                body: context.tr(
-                    'Ne verse jamais d\'acompte avant d\'avoir vu le véhicule, ses papiers et son rapport CarAudit365. Rencontre le vendeur dans un lieu public.'),
-              ),
+                Callout(
+                  level: ReportLevel.unknown,
+                  title: context.tr('Conseil de sécurité'),
+                  body: context.tr(
+                      'Ne verse jamais d\'acompte avant d\'avoir vu le véhicule, ses papiers et son rapport CarAudit365. Rencontre le vendeur dans un lieu public.'),
+                ),
               const SizedBox(height: 8),
               const _E2eeBanner(),
             ],
