@@ -1847,6 +1847,10 @@ void main() {
     });
   }
 
+  testWidgets(
+      'plaque 00 Algerie',
+      (t) => shot(t, 'plaque_00_algerie', const CheckScreen(),
+          tap: 'IMM', scroll: 250, before: (t) async {}));
   testWidgets('plaque 01 France',
       (t) => plate(t, 'plaque_01_france', 'FR', {0: 'HG', 1: '647', 2: 'QY'}));
   testWidgets(

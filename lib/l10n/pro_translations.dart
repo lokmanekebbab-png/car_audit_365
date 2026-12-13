@@ -1036,4 +1036,10 @@ const Map<String, Tr> kProTranslations = {
       Tr('العودة إلى صيغة البلد', 'Back to the country format', '恢复该国格式'),
   'Plaque personnalisée ou autre format ?': Tr('لوحة مخصصة أو صيغة أخرى؟',
       'Personalised plate or other format?', '个性化车牌或其他格式？'),
+  'Immatriculation algérienne':
+      Tr('الترقيم الجزائري', 'Algerian plate', '阿尔及利亚车牌'),
+  'Aucune base publique ne relie une plaque algérienne à son VIN. Scanne le VIN de la carte grise (case E) ou du pare-brise pour obtenir le rapport complet.': Tr(
+      'لا توجد قاعدة عامة تربط اللوحة الجزائرية برقم VIN. امسح رقم VIN من البطاقة الرمادية (الخانة E) أو من الزجاج الأمامي للحصول على التقرير الكامل.',
+      'No public database links an Algerian plate to its VIN. Scan the VIN on the registration card (box E) or the windscreen to get the full report.',
+      '没有公开数据库能将阿尔及利亚车牌与 VIN 关联。请扫描行驶证（E 栏）或挡风玻璃上的 VIN 以获取完整报告。'),
 };
