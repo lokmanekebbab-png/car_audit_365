@@ -416,6 +416,31 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // friends/{de}_{à} : demande d'ami. L'expéditeur crée (« pending »), le
+    // destinataire accepte ou refuse ; chacun peut supprimer (annuler / retirer).
+    match /friends/{fid} {
+      allow read: if signedIn() && (resource == null || request.auth.uid in resource.data.users);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'users', 'fromName', 'toName', 'status', 'at'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && fid == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.users == [request.auth.uid, request.resource.data.to]
+        && request.resource.data.status == 'pending'
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 40
+        && request.resource.data.toName is string && request.resource.data.toName.size() <= 40
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/market_profiles/$(request.resource.data.to))
+        && !exists(/databases/$(database)/documents/friends/$(request.resource.data.to + '_' + request.auth.uid));
+      allow update: if signedIn() && request.auth.uid == resource.data.to
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'at'])
+        && request.resource.data.status in ['accepted', 'declined']
+        && request.resource.data.at == request.time;
+      allow delete: if signedIn() && request.auth.uid in resource.data.users;
+    }
+
     // Clés publiques de chiffrement (messagerie de bout en bout).
     match /market_keys/{uid} {
       allow read: if signedIn();

@@ -165,7 +165,8 @@ class CommunityGroup extends ConsumerWidget {
     final pro = ref.watch(myProProvider).valueOrNull;
     final proOn = ref.watch(proActiveProvider);
     final profile = ref.watch(myProfileProvider).valueOrNull;
-    final contacts = ref.watch(contactsProvider).valueOrNull ?? const [];
+    final buddies = ref.watch(buddiesProvider);
+    final requests = ref.watch(pendingFriendRequestsProvider);
     final unread = ref.watch(unreadThreadsProvider);
 
     Widget tile(IconData icon, String title,
@@ -206,34 +207,18 @@ class CommunityGroup extends ConsumerWidget {
                             ? '${context.tr('Personnel')} · ${context.tr(pro.status.label)}'
                             : context.tr('Personnel'),
                 onTap: () => showAccountTypeSheet(context, ref)),
-            tile(Icons.group_add_outlined, 'Inviter des amis',
+            tile(Icons.group_add_outlined, 'Amis et invitations',
                 key: const Key('community-invite'),
                 subtitle: profile == null
                     ? null
-                    : '${context.tr('Mon identifiant')} : ${profile.code}',
+                    : '${context.tr('Mon identifiant')} : ${profile.code}'
+                        '${buddies.isEmpty ? '' : ' · ${buddies.length} ${context.tr('amis')}'}',
+                trailing: _badgeChevron(requests),
                 onTap: () =>
                     me == null ? goLogin(context) : push(const InviteScreen())),
             tile(Icons.forum_outlined, 'Discussions',
                 key: const Key('community-chats'),
-                subtitle: contacts.isEmpty
-                    ? null
-                    : '${contacts.length} ${context.tr('contacts')}',
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (unread > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                          color: CaTheme.yellow,
-                          borderRadius: BorderRadius.circular(10)),
-                      child: Text('$unread',
-                          style: const TextStyle(
-                              color: CaTheme.ink,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12)),
-                    ),
-                  const Icon(Icons.chevron_right),
-                ]),
+                trailing: _badgeChevron(unread),
                 onTap: () => openMessages(context)),
           ]),
         ),
@@ -241,6 +226,21 @@ class CommunityGroup extends ConsumerWidget {
     );
   }
 }
+
+Widget _badgeChevron(int n) => Row(mainAxisSize: MainAxisSize.min, children: [
+      if (n > 0)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+              color: CaTheme.yellow, borderRadius: BorderRadius.circular(10)),
+          child: Text('$n',
+              style: const TextStyle(
+                  color: CaTheme.ink,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12)),
+        ),
+      const Icon(Icons.chevron_right),
+    ]);
 
 /// Ouvre une discussion directe avec un contact.
 Future<void> openDirectChat(
@@ -270,10 +270,75 @@ String socialError(BuildContext context, Object e) =>
       'code_unknown' => 'Identifiant introuvable. Vérifie les 6 caractères.',
       'own_code' => 'C\'est ton propre identifiant.',
       'already_invited' => 'Tu as déjà utilisé un code d\'invitation.',
+      'already_friends' => 'Vous êtes déjà amis.',
+      'already_requested' => 'Demande déjà envoyée, en attente de réponse.',
       _ => 'Impossible pour le moment. Vérifie ta connexion puis réessaie.',
     });
 
-/// « Inviter des amis » : mon identifiant, partage, code reçu, contacts.
+/// Une personne de ma liste : ami accepté ou lien de parrainage.
+class Buddy {
+  final UserProfile profile;
+  final String relation; // friend | inviter | invitee
+  final FriendLink? link;
+  const Buddy(this.profile, this.relation, [this.link]);
+}
+
+/// Amis acceptés + parrain + filleuls, sans doublon.
+final buddiesProvider = Provider<List<Buddy>>((ref) {
+  final me = ref.watch(currentMarketUserProvider)?.uid;
+  if (me == null) return const [];
+  final links = ref.watch(friendLinksProvider).valueOrNull ?? const [];
+  final contacts = ref.watch(contactsProvider).valueOrNull ?? const [];
+  final out = <String, Buddy>{};
+  for (final l in links.where((l) => l.accepted)) {
+    final uid = l.otherUid(me);
+    out[uid] = Buddy(
+        UserProfile(uid: uid, name: l.otherName(me), code: ''), 'friend', l);
+  }
+  for (final c in contacts) {
+    out.putIfAbsent(c.profile.uid,
+        () => Buddy(c.profile, c.invitedMe ? 'inviter' : 'invitee'));
+  }
+  final list = out.values.toList()
+    ..sort((a, b) =>
+        a.profile.name.toLowerCase().compareTo(b.profile.name.toLowerCase()));
+  return list;
+});
+
+/// Envoie une demande d'ami à partir d'un identifiant.
+Future<void> addFriendByCode(
+    BuildContext context, WidgetRef ref, String code) async {
+  final me = ref.read(currentMarketUserProvider);
+  if (me == null) {
+    await goLogin(context);
+    return;
+  }
+  final cloud = ref.read(socialCloudProvider);
+  try {
+    final p = await cloud.profileByCode(code);
+    if (p == null) throw const SocialException('code_unknown');
+    final friends =
+        await cloud.requestFriend(me.uid, _firstName(me.displayName), p);
+    // Premier code saisi = parrain (une seule fois, silencieux sinon).
+    try {
+      await cloud.acceptInvite(me.uid, code);
+      ref.invalidate(contactsProvider);
+    } catch (_) {}
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(friends
+              ? '${context.tr('Vous êtes maintenant amis :')} ${p.name}'
+              : '${context.tr('Demande d\'ami envoyée à')} ${p.name}')));
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(socialError(context, e))));
+    }
+  }
+}
+
+/// « Amis » : mon identifiant, invitation, ajout par identifiant, demandes.
 class InviteScreen extends ConsumerStatefulWidget {
   const InviteScreen({super.key});
 
@@ -305,38 +370,26 @@ class _InviteState extends ConsumerState<InviteScreen> {
     }
   }
 
-  Future<void> _accept() async {
-    final me = ref.read(currentMarketUserProvider);
-    if (me == null) return;
+  Future<void> _add() async {
     setState(() => _busy = true);
-    try {
-      final p =
-          await ref.read(socialCloudProvider).acceptInvite(me.uid, _code.text);
-      ref.invalidate(contactsProvider);
+    await addFriendByCode(context, ref, _code.text);
+    if (mounted) {
       _code.clear();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(
-                '${context.tr('Tu es maintenant en contact avec')} ${p.name}')));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(socialError(context, e))));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final me = ref.watch(currentMarketUserProvider)?.uid ?? '';
     final profile = ref.watch(myProfileProvider);
-    final contacts = ref.watch(contactsProvider).valueOrNull ?? const [];
-    final hasInviter = contacts.any((c) => c.invitedMe);
+    final links = ref.watch(friendLinksProvider).valueOrNull ?? const [];
+    final incoming = links.where((l) => l.incoming(me)).toList();
+    final outgoing = links.where((l) => l.outgoing(me)).toList();
+    final buddies = ref.watch(buddiesProvider);
     final p = profile.valueOrNull;
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('Inviter des amis'))),
+      appBar: AppBar(title: Text(context.tr('Amis'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         CaCard(
           child: Column(children: [
@@ -355,7 +408,7 @@ class _InviteState extends ConsumerState<InviteScreen> {
               const SizedBox(height: 4),
               Text(
                   context.tr(
-                      'Donne-le à tes amis : ils pourront t\'écrire directement, en toute confidentialité.'),
+                      'Donne-le à tes amis : ils pourront t\'ajouter et t\'écrire directement, en toute confidentialité.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: context.muted, fontSize: 13)),
               const SizedBox(height: 14),
@@ -387,45 +440,56 @@ class _InviteState extends ConsumerState<InviteScreen> {
           ]),
         ),
         const SizedBox(height: 16),
-        if (!hasInviter) ...[
-          RadarLabel(context.tr('J\'ai un code d\'invitation')),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                key: const Key('invite-code'),
-                controller: _code,
-                textCapitalization: TextCapitalization.characters,
-                maxLength: 6,
-                decoration: InputDecoration(
-                    counterText: '',
-                    hintText: 'K7Q2MX',
-                    border: const OutlineInputBorder(),
-                    labelText: context.tr('Code de l\'ami')),
-              ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 120,
-              child: FilledButton(
-                onPressed: _busy ? null : _accept,
-                child: Text(context.tr('Valider')),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 16),
-        ],
-        RadarLabel(context.tr('Mes contacts')),
+        RadarLabel(context.tr('Ajouter un ami')),
         const SizedBox(height: 8),
-        if (contacts.isEmpty)
+        Row(children: [
+          Expanded(
+            child: TextField(
+              key: const Key('invite-code'),
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              maxLength: 6,
+              decoration: InputDecoration(
+                  counterText: '',
+                  hintText: 'K7Q2MX',
+                  border: const OutlineInputBorder(),
+                  labelText: context.tr('Identifiant de l\'ami')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 120,
+            child: FilledButton(
+              key: const Key('friend-add'),
+              onPressed: _busy ? null : _add,
+              child: Text(context.tr('Ajouter')),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        if (incoming.isNotEmpty) ...[
+          RadarLabel('${context.tr('Demandes reçues')} (${incoming.length})'),
+          const SizedBox(height: 8),
+          for (final l in incoming) _RequestTile(link: l, me: me),
+          const SizedBox(height: 12),
+        ],
+        RadarLabel('${context.tr('Mes amis')} (${buddies.length})'),
+        const SizedBox(height: 8),
+        if (buddies.isEmpty)
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
                 context.tr(
-                    'Aucun contact pour l\'instant. Invite tes amis ou saisis le code d\'un ami.'),
+                    'Aucun ami pour l\'instant. Invite tes amis ou ajoute-les avec leur identifiant.'),
                 style: TextStyle(color: context.muted)),
           ),
-        for (final c in contacts) ContactTile(contact: c),
+        for (final b in buddies) BuddyTile(buddy: b),
+        if (outgoing.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          RadarLabel(context.tr('Demandes envoyées')),
+          const SizedBox(height: 8),
+          for (final l in outgoing) _RequestTile(link: l, me: me),
+        ],
         const SizedBox(height: 12),
         Callout(
             level: ReportLevel.unknown,
@@ -437,38 +501,139 @@ class _InviteState extends ConsumerState<InviteScreen> {
   }
 }
 
-class ContactTile extends ConsumerWidget {
-  final Contact contact;
-  const ContactTile({super.key, required this.contact});
+Widget _avatar(String name) => CircleAvatar(
+      backgroundColor: CaTheme.yellow,
+      foregroundColor: CaTheme.ink,
+      child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase()),
+    );
+
+class _RequestTile extends ConsumerWidget {
+  final FriendLink link;
+  final String me;
+  const _RequestTile({required this.link, required this.me});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = contact.profile;
+    final cloud = ref.read(socialCloudProvider);
+    final name = link.otherName(me);
+    final mine = link.from == me;
+    Future<void> run(Future<void> Function() f) async {
+      try {
+        await f();
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(socialError(context, e))));
+        }
+      }
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+        child: Row(children: [
+          _avatar(name),
+          const SizedBox(width: 12),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name.isEmpty ? context.tr('Utilisateur') : name,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                  context.tr(
+                      mine ? 'En attente de réponse' : 'veut devenir ton ami'),
+                  style: TextStyle(color: context.muted, fontSize: 13)),
+            ]),
+          ),
+          if (mine)
+            TextButton(
+              onPressed: () => run(() => cloud.removeFriend(link)),
+              child: Text(context.tr('Annuler')),
+            )
+          else ...[
+            IconButton(
+              key: Key('friend-decline-${link.id}'),
+              tooltip: context.tr('Refuser'),
+              onPressed: () => run(() => cloud.respondFriend(link, false)),
+              icon: const Icon(Icons.close),
+            ),
+            IconButton.filled(
+              key: Key('friend-accept-${link.id}'),
+              tooltip: context.tr('Accepter'),
+              style: IconButton.styleFrom(
+                  backgroundColor: CaTheme.yellow,
+                  foregroundColor: CaTheme.ink),
+              onPressed: () => run(() => cloud.respondFriend(link, true)),
+              icon: const Icon(Icons.check),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+class BuddyTile extends ConsumerWidget {
+  final Buddy buddy;
+  const BuddyTile({super.key, required this.buddy});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = buddy.profile;
+    final rel = switch (buddy.relation) {
+      'inviter' => 'm\'a invité',
+      'invitee' => 'invité par moi',
+      _ => 'Ami',
+    };
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: CaTheme.yellow,
-          foregroundColor: CaTheme.ink,
-          child: Text(
-              p.name.isEmpty ? '?' : p.name.characters.first.toUpperCase()),
-        ),
+        leading: _avatar(p.name),
         title: Text(p.name.isEmpty ? context.tr('Utilisateur') : p.name,
             style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(
-            '${p.code} · ${context.tr(contact.invitedMe ? 'm\'a invité' : 'invité par moi')}'),
-        trailing: IconButton(
-          tooltip: context.tr('Écrire'),
-          icon: const Icon(Icons.chat_bubble_outline),
-          onPressed: () => openDirectChat(context, ref, p),
-        ),
+        subtitle:
+            Text([if (p.code.isNotEmpty) p.code, context.tr(rel)].join(' · ')),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            tooltip: context.tr('Écrire'),
+            icon: const Icon(Icons.chat_bubble_outline),
+            onPressed: () => openDirectChat(context, ref, p),
+          ),
+          if (buddy.link != null)
+            PopupMenuButton<String>(
+              onSelected: (_) async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: Text(c.tr('Retirer cet ami ?')),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(c, false),
+                          child: Text(c.tr('Annuler'))),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(c, true),
+                          child: Text(c.tr('Retirer'))),
+                    ],
+                  ),
+                );
+                if (ok == true) {
+                  await ref.read(socialCloudProvider).removeFriend(buddy.link!);
+                }
+              },
+              itemBuilder: (c) => [
+                PopupMenuItem(
+                    value: 'remove', child: Text(c.tr('Retirer cet ami'))),
+              ],
+            ),
+        ]),
         onTap: () => openDirectChat(context, ref, p),
       ),
     );
   }
 }
 
-/// « Nouvelle discussion » : un contact ou l'identifiant d'un utilisateur.
+/// « Nouvelle discussion » : un ami ou l'identifiant d'un utilisateur.
 class NewChatScreen extends ConsumerStatefulWidget {
   const NewChatScreen({super.key});
 
@@ -506,7 +671,7 @@ class _NewChatState extends ConsumerState<NewChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final contacts = ref.watch(contactsProvider).valueOrNull ?? const [];
+    final buddies = ref.watch(buddiesProvider);
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Nouvelle discussion'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -535,22 +700,22 @@ class _NewChatState extends ConsumerState<NewChatScreen> {
           ),
         ]),
         const SizedBox(height: 18),
-        RadarLabel(context.tr('Mes contacts')),
+        RadarLabel(context.tr('Mes amis')),
         const SizedBox(height: 8),
-        if (contacts.isEmpty)
+        if (buddies.isEmpty)
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
                 context.tr(
-                    'Aucun contact pour l\'instant. Invite tes amis ou saisis le code d\'un ami.'),
+                    'Aucun ami pour l\'instant. Invite tes amis ou ajoute-les avec leur identifiant.'),
                 style: TextStyle(color: context.muted)),
           ),
-        for (final c in contacts) ContactTile(contact: c),
+        for (final b in buddies) BuddyTile(buddy: b),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => marketPush(context, const InviteScreen()),
           icon: const Icon(Icons.group_add_outlined),
-          label: Text(context.tr('Inviter des amis')),
+          label: Text(context.tr('Amis et invitations')),
         ),
       ]),
     );

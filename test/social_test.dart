@@ -20,14 +20,29 @@ void main() {
     final a = await s.ensureProfile('a', 'Amine Benali');
     await s.ensureProfile('b', 'Luka');
     expect(a.name, 'Amine');
-    await expectLater(s.acceptInvite('a', a.code),
-        throwsA(isA<SocialException>()));
+    await expectLater(
+        s.acceptInvite('a', a.code), throwsA(isA<SocialException>()));
     await s.acceptInvite('b', a.code);
-    await expectLater(s.acceptInvite('b', a.code),
-        throwsA(isA<SocialException>()));
+    await expectLater(
+        s.acceptInvite('b', a.code), throwsA(isA<SocialException>()));
     final ca = await s.contacts('a').first;
     final cb = await s.contacts('b').first;
     expect(ca.single.profile.uid, 'b');
     expect(cb.single.invitedMe, isTrue);
+  });
+
+  test('friend requests: send, mutual accept, duplicates', () async {
+    final s = MemorySocialCloud();
+    final a = await s.ensureProfile('a', 'Amine');
+    final b = await s.ensureProfile('b', 'Luka');
+    expect(await s.requestFriend('a', 'Amine', b), isFalse);
+    await expectLater(
+        s.requestFriend('a', 'Amine', b), throwsA(isA<SocialException>()));
+    // B ajoute A alors que A l'a déjà demandé : amis directement.
+    expect(await s.requestFriend('b', 'Luka', a), isTrue);
+    final l = (await s.friends('a').first).single;
+    expect(l.accepted, isTrue);
+    await s.removeFriend(l);
+    expect(await s.friends('b').first, isEmpty);
   });
 }

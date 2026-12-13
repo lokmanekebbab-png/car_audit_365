@@ -28,6 +28,52 @@ class Contact {
   const Contact(this.profile, {required this.invitedMe});
 }
 
+enum FriendStatus { pending, accepted, declined }
+
+/// Lien d'amitié : demande de [from] vers [to].
+class FriendLink {
+  final String id; // {from}_{to}
+  final String from, to, fromName, toName;
+  final FriendStatus status;
+  final DateTime at;
+  const FriendLink(
+      {required this.id,
+      required this.from,
+      required this.to,
+      this.fromName = '',
+      this.toName = '',
+      this.status = FriendStatus.pending,
+      required this.at});
+
+  String otherUid(String me) => me == from ? to : from;
+  String otherName(String me) => me == from ? toName : fromName;
+  bool incoming(String me) => to == me && status == FriendStatus.pending;
+  bool outgoing(String me) => from == me && status == FriendStatus.pending;
+  bool get accepted => status == FriendStatus.accepted;
+
+  FriendLink copyWith({FriendStatus? status}) => FriendLink(
+      id: id,
+      from: from,
+      to: to,
+      fromName: fromName,
+      toName: toName,
+      status: status ?? this.status,
+      at: DateTime.now());
+
+  factory FriendLink.fromMap(String id, Map<String, dynamic> m) => FriendLink(
+        id: id,
+        from: '${m['from'] ?? ''}',
+        to: '${m['to'] ?? ''}',
+        fromName: '${m['fromName'] ?? ''}',
+        toName: '${m['toName'] ?? ''}',
+        status: FriendStatus.values
+                .where((e) => e.name == m['status'])
+                .firstOrNull ??
+            FriendStatus.pending,
+        at: (m['at'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      );
+}
+
 class SocialException implements Exception {
   final String code; // code_unknown | own_code | already_invited
   const SocialException(this.code);
@@ -56,6 +102,15 @@ abstract class SocialCloud {
   /// Enregistre le parrain (une seule fois) et renvoie son profil.
   Future<UserProfile> acceptInvite(String me, String code);
   Stream<List<Contact>> contacts(String me);
+
+  /// Amis : demandes reçues, envoyées et amitiés acceptées.
+  Stream<List<FriendLink>> friends(String me);
+
+  /// Envoie une demande d'ami (ou accepte celle que l'autre m'a déjà envoyée).
+  /// Renvoie true si nous sommes désormais amis.
+  Future<bool> requestFriend(String me, String myName, UserProfile other);
+  Future<void> respondFriend(FriendLink l, bool accept);
+  Future<void> removeFriend(FriendLink l);
 }
 
 class FirestoreSocialCloud implements SocialCloud {
@@ -168,6 +223,65 @@ class FirestoreSocialCloud implements SocialCloud {
     ctrl.onCancel = sub.cancel;
     return ctrl.stream;
   }
+
+  CollectionReference<Map<String, dynamic>> get _friends =>
+      _db.collection('friends');
+
+  @override
+  Stream<List<FriendLink>> friends(String me) => _friends
+      .where('users', arrayContains: me)
+      .snapshots()
+      .map((s) => [for (final d in s.docs) FriendLink.fromMap(d.id, d.data())]
+          .where((l) => l.status != FriendStatus.declined || l.from == me)
+          .toList());
+
+  @override
+  Future<bool> requestFriend(
+      String me, String myName, UserProfile other) async {
+    if (other.uid == me) throw const SocialException('own_code');
+    final rev = await _friends.doc('${other.uid}_$me').get();
+    if (rev.exists) {
+      final l = FriendLink.fromMap(rev.id, rev.data()!);
+      if (l.accepted) throw const SocialException('already_friends');
+      if (l.status == FriendStatus.pending) {
+        await respondFriend(l, true);
+        return true;
+      }
+      // Il avait refusé ma demande inverse ? On ne relance pas.
+    }
+    final ref = _friends.doc('${me}_${other.uid}');
+    final cur = await ref.get();
+    if (cur.exists) {
+      final l = FriendLink.fromMap(cur.id, cur.data()!);
+      if (l.accepted) throw const SocialException('already_friends');
+      if (l.status == FriendStatus.pending) {
+        throw const SocialException('already_requested');
+      }
+      await ref.delete(); // refusée auparavant : nouvelle demande
+    }
+    await ref.set({
+      'from': me,
+      'to': other.uid,
+      'users': [me, other.uid],
+      'fromName': _short(myName),
+      'toName': _short(other.name),
+      'status': FriendStatus.pending.name,
+      'at': FieldValue.serverTimestamp(),
+    });
+    return false;
+  }
+
+  static String _short(String s) => s.length > 40 ? s.substring(0, 40) : s;
+
+  @override
+  Future<void> respondFriend(FriendLink l, bool accept) =>
+      _friends.doc(l.id).update({
+        'status': (accept ? FriendStatus.accepted : FriendStatus.declined).name,
+        'at': FieldValue.serverTimestamp(),
+      });
+
+  @override
+  Future<void> removeFriend(FriendLink l) => _friends.doc(l.id).delete();
 }
 
 /// Version en mémoire (captures d'écran, tests).
@@ -209,6 +323,63 @@ class MemorySocialCloud implements SocialCloud {
           if (e.value == me && profiles[e.key] != null)
             Contact(profiles[e.key]!, invitedMe: false),
       ]);
+
+  final Map<String, FriendLink> links = {};
+  final _tick = StreamController<void>.broadcast();
+
+  @override
+  Stream<List<FriendLink>> friends(String me) async* {
+    List<FriendLink> read() => links.values
+        .where((l) =>
+            (l.from == me || l.to == me) &&
+            (l.status != FriendStatus.declined || l.from == me))
+        .toList();
+    yield read();
+    yield* _tick.stream.map((_) => read());
+  }
+
+  @override
+  Future<bool> requestFriend(
+      String me, String myName, UserProfile other) async {
+    if (other.uid == me) throw const SocialException('own_code');
+    final rev = links['${other.uid}_$me'];
+    if (rev != null && rev.accepted) {
+      throw const SocialException('already_friends');
+    }
+    if (rev != null && rev.status == FriendStatus.pending) {
+      await respondFriend(rev, true);
+      return true;
+    }
+    final cur = links['${me}_${other.uid}'];
+    if (cur != null && cur.accepted) {
+      throw const SocialException('already_friends');
+    }
+    if (cur != null && cur.status == FriendStatus.pending) {
+      throw const SocialException('already_requested');
+    }
+    links['${me}_${other.uid}'] = FriendLink(
+        id: '${me}_${other.uid}',
+        from: me,
+        to: other.uid,
+        fromName: myName,
+        toName: other.name,
+        at: DateTime.now());
+    _tick.add(null);
+    return false;
+  }
+
+  @override
+  Future<void> respondFriend(FriendLink l, bool accept) async {
+    links[l.id] = l.copyWith(
+        status: accept ? FriendStatus.accepted : FriendStatus.declined);
+    _tick.add(null);
+  }
+
+  @override
+  Future<void> removeFriend(FriendLink l) async {
+    links.remove(l.id);
+    _tick.add(null);
+  }
 }
 
 final socialCloudProvider =
@@ -231,6 +402,19 @@ final contactsProvider = StreamProvider<List<Contact>>((ref) {
   final u = ref.watch(currentMarketUserProvider);
   if (u == null) return Stream.value(const []);
   return ref.watch(socialCloudProvider).contacts(u.uid);
+});
+
+final friendLinksProvider = StreamProvider<List<FriendLink>>((ref) {
+  final u = ref.watch(currentMarketUserProvider);
+  if (u == null) return Stream.value(const []);
+  return ref.watch(socialCloudProvider).friends(u.uid);
+});
+
+/// Nombre de demandes d'ami reçues en attente.
+final pendingFriendRequestsProvider = Provider<int>((ref) {
+  final me = ref.watch(currentMarketUserProvider)?.uid;
+  final l = ref.watch(friendLinksProvider).valueOrNull ?? const [];
+  return me == null ? 0 : l.where((x) => x.incoming(me)).length;
 });
 
 /// Identifiant d'une discussion directe : dm_{plus petit uid}_{l'autre}.

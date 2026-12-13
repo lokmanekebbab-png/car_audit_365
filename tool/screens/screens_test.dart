@@ -316,6 +316,29 @@ Future<void> _seedSocial() async {
   _social.invitedBy['u1'] = 'u4';
   _social.invitedBy['u3'] = 'u1';
   _social.invitedBy['u5'] = 'u1';
+  final now = DateTime.now();
+  _social.links['u6_u1'] = FriendLink(
+      id: 'u6_u1',
+      from: 'u6',
+      to: 'u1',
+      fromName: 'Nadia',
+      toName: 'Luka',
+      status: FriendStatus.accepted,
+      at: now);
+  _social.links['u7_u1'] = FriendLink(
+      id: 'u7_u1',
+      from: 'u7',
+      to: 'u1',
+      fromName: 'Sofiane',
+      toName: 'Luka',
+      at: now);
+  _social.links['u1_u8'] = FriendLink(
+      id: 'u1_u8',
+      from: 'u1',
+      to: 'u8',
+      fromName: 'Luka',
+      toName: 'Yacine',
+      at: now);
   final a = ChatService(_market, ChatCrypto(_vault));
   final b = ChatService(_market, ChatCrypto(_vault));
   await b.ensureKey('u3');
@@ -1419,14 +1442,12 @@ void main() {
       (t) => shot(t, '123_pieces_annonces', const PartsHomeScreen(),
           user: luka, scroll: 1100));
   testWidgets('market 125 type de compte', (t) async {
-    await shot(t, '125_choix_type_compte',
-        const Scaffold(body: AccountTypeChooser()),
+    await shot(
+        t, '125_choix_type_compte', const Scaffold(body: AccountTypeChooser()),
         user: luka);
   });
-  testWidgets(
-      'market 126 inviter',
-      (t) => shot(t, '126_inviter_des_amis', const InviteScreen(),
-          user: luka));
+  testWidgets('market 126 inviter',
+      (t) => shot(t, '126_inviter_des_amis', const InviteScreen(), user: luka));
   testWidgets(
       'market 127 nouvelle discussion',
       (t) => shot(t, '127_nouvelle_discussion', const NewChatScreen(),
@@ -1435,8 +1456,7 @@ void main() {
       'market 128 discussion directe',
       (t) => shot(t, '128_discussion_directe', ChatScreen(thread: _dm),
           user: luka));
-  testWidgets(
-      'market 129 messages',
+  testWidgets('market 129 messages',
       (t) => shot(t, '129_mes_messages', const ThreadsScreen(), user: luka));
   testWidgets(
       'market 130 compte communaute',
