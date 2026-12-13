@@ -803,3 +803,23 @@ test('plaques étrangères : CarAPI (jeton de connexion puis recherche)', async 
   globalThis.fetch = inner;
 });
 
+test('plaques étrangères : VinAudit pour les États-Unis', async () => {
+  fakeWorld();
+  const inner = globalThis.fetch;
+  let seen = '';
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://plate2vin.vinaudit.com/')) { seen = u; return new Response('{"success":true,"vin":"1FTFW1ET5DFC12345"}', { status: 200 }); }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u5'));
+  const e = { ...env, MEDIA: fakeBucket(), VINAUDIT_KEY: 'va' };
+  const r = await worker.fetch(new Request('https://api.test/plate/CheckUSA/JXV7422/pa', { headers: { authorization: `Bearer ${tok}` } }), e);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).VechileIdentificationNumber, '1FTFW1ET5DFC12345');
+  assert.equal(seen, 'https://plate2vin.vinaudit.com/v1/licenselookup?key=va&plate=JXV7422&state=PA&format=json');
+  const fr = await worker.fetch(new Request('https://api.test/plate/CheckFrance/HG647QY', { headers: { authorization: `Bearer ${tok}` } }), e);
+  assert.equal(fr.status, 404);
+  globalThis.fetch = inner;
+});
+
