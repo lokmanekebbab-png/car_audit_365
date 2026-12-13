@@ -13,6 +13,7 @@ import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:caraudit/marketplace/reels.dart';
 import 'package:caraudit/marketplace/social.dart';
+import 'package:caraudit/marketplace/stories.dart';
 import 'package:caraudit/notifications/push_service.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
@@ -21,6 +22,7 @@ import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/marketplace/reels_screens.dart';
+import 'package:caraudit/ui/marketplace/stories_screens.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
@@ -666,8 +668,26 @@ class ProfileHeaderPhotos extends ConsumerWidget {
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                     color: Theme.of(context).cardColor, shape: BoxShape.circle),
-                child: UserAvatar(
-                    uid: p.uid, name: p.name, radius: 46, avatarKey: p.avatar),
+                child: Builder(builder: (context) {
+                  final g = ref
+                      .watch(storyGroupsProvider)
+                      .where((g) => g.uid == p.uid)
+                      .firstOrNull;
+                  final avatar = UserAvatar(
+                      uid: p.uid,
+                      name: p.name,
+                      radius: g == null ? 46 : 41,
+                      avatarKey: p.avatar);
+                  if (g == null) return avatar;
+                  final seen = ref.watch(seenStoriesProvider);
+                  return GestureDetector(
+                    key: const Key('profile-story'),
+                    onTap: () => openStories(context, [g], 0),
+                    child: StoryRing(
+                        unseen: g.stories.any((s) => !seen.contains(s.id)),
+                        child: avatar),
+                  );
+                }),
               ),
               if (p.isPro && p.proVerified)
                 Positioned(
