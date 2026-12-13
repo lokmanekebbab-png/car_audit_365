@@ -354,6 +354,9 @@ Future<void> _seedSocial() async {
   await a.sendText(_dm, 'u1',
       'Top ! Vérifie la Golf avant de l\'acheter, le rapport montre le kilométrage réel.');
   await b.sendText(_dm, 'u3', 'Merci, je regarde ça ce soir.');
+  await b.sendMedia(_dm, 'u3', MsgType.file,
+      Uint8List.fromList(('%PDF-1.4 facture' * 9000).codeUnits),
+      ext: 'pdf', fileName: 'Facture_vidange_Golf7.pdf');
 }
 
 // Compte pro, pièces, commandes, avis.
@@ -1500,4 +1503,8 @@ void main() {
           user: luka,
           lang: AppLang.ar,
           settle: false));
+  testWidgets(
+      'market 136 joindre groupe pdf',
+      (t) => shot(t, '136_joindre_photos_videos_pdf', ChatScreen(thread: _dm),
+          user: luka, tap: 'chat-attach'));
 }

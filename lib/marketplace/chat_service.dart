@@ -114,7 +114,7 @@ class ChatService {
   /// Photo, vidéo ou vocal : chiffré puis envoyé au serveur ; le message
   /// (chiffré lui aussi) contient l'emplacement du fichier.
   Future<void> sendMedia(ChatThread t, String me, String type, Uint8List bytes,
-      {required String ext, int? durationMs}) async {
+      {required String ext, int? durationMs, String? fileName}) async {
     if (bytes.length > kMaxChatMedia) throw const ChatException('too_large');
     await ensureKey(me);
     final otherPub = await _otherPub(t, me);
@@ -130,6 +130,8 @@ class ChatService {
       'x': ext,
       'n': bytes.length,
       if (durationMs != null) 'ms': durationMs,
+      if (fileName != null)
+        'fn': fileName.length > 120 ? fileName.substring(0, 120) : fileName,
     });
   }
 

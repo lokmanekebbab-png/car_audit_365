@@ -58,6 +58,25 @@ class SafetyService {
   /// Ouvre une page web (https) dans le navigateur, ou le composeur (tel:).
   Future<bool> openUrl(String url) => _bool('openUrl', {'url': url});
 
+  /// Choisit un document (PDF par défaut) ; null si annulé.
+  Future<({String name, Uint8List? bytes, bool tooLarge})?> pickFile(
+      {String mime = 'application/pdf'}) async {
+    try {
+      final m = await _ch
+          .invokeMapMethod<String, dynamic>('pickFile', {'mime': mime});
+      if (m == null) return null;
+      return (
+        name: '${m['name'] ?? 'document.pdf'}',
+        bytes: m['bytes'] as Uint8List?,
+        tooLarge: m['tooLarge'] == true,
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   /// Ouvre un média privé (vidéo, photo) dans le lecteur du téléphone.
   Future<bool> openMedia(List<int> bytes, String name, String mime) => _bool(
       'openMedia',

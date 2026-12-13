@@ -159,6 +159,21 @@ public class MainActivity extends FlutterActivity {
                             result.success(ok);
                             break;
                         }
+                        case "pickFile": {
+                            if (pendingFile != null) pendingFile.success(null);
+                            pendingFile = result;
+                            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                            pick.addCategory(Intent.CATEGORY_OPENABLE);
+                            String mime = call.argument("mime");
+                            pick.setType(mime == null ? "application/pdf" : mime);
+                            try {
+                                startActivityForResult(pick, REQ_FILE);
+                            } catch (ActivityNotFoundException e) {
+                                pendingFile = null;
+                                result.success(null);
+                            }
+                            break;
+                        }
                         case "ringStart":
                             ringStart(Boolean.TRUE.equals(call.argument("incoming")));
                             result.success(null);
@@ -513,6 +528,10 @@ public class MainActivity extends FlutterActivity {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int code, int resultCode, Intent data) {
         super.onActivityResult(code, resultCode, data);
+        if (code == REQ_FILE) {
+            onFilePicked(resultCode, data);
+            return;
+        }
         if (code != REQ_CAPTURE || pendingCapture == null) return;
         MethodChannel.Result r = pendingCapture;
         pendingCapture = null;
@@ -844,6 +863,57 @@ public class MainActivity extends FlutterActivity {
                     "caraudit_default", "Messages et activité", android.app.NotificationManager.IMPORTANCE_HIGH);
             d.setDescription("Messages, demandes d'ami, commandes");
             nm.createNotificationChannel(d);
+        }
+    }
+
+    // ---- Choix d'un document (PDF) pour la messagerie ----
+    private static final int REQ_FILE = 4220;
+    private static final int MAX_FILE = 25 * 1024 * 1024;
+    private MethodChannel.Result pendingFile;
+
+    private void onFilePicked(int resultCode, Intent data) {
+        MethodChannel.Result r = pendingFile;
+        pendingFile = null;
+        if (r == null) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            r.success(null);
+            return;
+        }
+        Uri uri = data.getData();
+        String name = "document.pdf";
+        long size = -1;
+        try (android.database.Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int n = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                int z = c.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                if (n >= 0) name = c.getString(n);
+                if (z >= 0 && !c.isNull(z)) size = c.getLong(z);
+            }
+        } catch (Exception ignored) {
+        }
+        Map<String, Object> out = new HashMap<>();
+        out.put("name", name);
+        if (size > MAX_FILE) {
+            out.put("tooLarge", true);
+            r.success(out);
+            return;
+        }
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[64 * 1024];
+            int k;
+            while (in != null && (k = in.read(b)) > 0) {
+                buf.write(b, 0, k);
+                if (buf.size() > MAX_FILE) {
+                    out.put("tooLarge", true);
+                    r.success(out);
+                    return;
+                }
+            }
+            out.put("bytes", buf.toByteArray());
+            r.success(out);
+        } catch (Exception e) {
+            r.success(null);
         }
     }
 }

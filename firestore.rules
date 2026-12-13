@@ -547,7 +547,7 @@ service cloud.firestore {
         allow create: if participant(tid)
           && request.resource.data.from == request.auth.uid
           && request.resource.data.keys().hasOnly(['from', 'type', 'c', 'sp', 'rp', 'at'])
-          && request.resource.data.type in ['text', 'voice', 'photo', 'video', 'location']
+          && request.resource.data.type in ['text', 'voice', 'photo', 'video', 'location', 'file']
           && request.resource.data.c is string && request.resource.data.c.size() < 20000
           && request.resource.data.at == request.time;
         allow update, delete: if false;

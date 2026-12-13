@@ -339,4 +339,15 @@ const Map<String, Tr> kProTranslations = {
   'Répondre': Tr('رد', 'Answer', '接听'),
   'Un appel est déjà en cours.': Tr('هناك مكالمة جارية بالفعل.', 'A call is already in progress.', '已有通话正在进行。'),
   'Ça sonne…': Tr('يرنّ…', 'Ringing…', '正在呼叫…'),
+  // Messagerie : envois groupés, PDF, émojis.
+  'Document PDF': Tr('مستند PDF', 'PDF document', 'PDF 文件'),
+  'Photos et vidéos de la galerie': Tr('صور وفيديوهات من المعرض', 'Photos and videos from gallery', '相册中的照片和视频'),
+  '10 photos et 5 vidéos maximum': Tr('10 صور و5 فيديوهات كحد أقصى', 'Up to 10 photos and 5 videos', '最多 10 张照片和 5 个视频'),
+  'Filmer une vidéo (2 min max.)': Tr('تصوير فيديو (دقيقتان كحد أقصى)', 'Record a video (2 min max.)', '拍摄视频（最长 2 分钟）'),
+  '10 photos et 5 vidéos au maximum par envoi : les premières ont été gardées.': Tr('10 صور و5 فيديوهات كحد أقصى في كل إرسال: تم الاحتفاظ بالأولى.', 'Up to 10 photos and 5 videos per send: the first ones were kept.', '每次最多发送 10 张照片和 5 个视频：已保留前几个。'),
+  'Fichier illisible.': Tr('ملف غير مقروء.', 'Unreadable file.', '文件无法读取。'),
+  'Seuls les fichiers PDF sont acceptés.': Tr('تُقبل ملفات PDF فقط.', 'Only PDF files are accepted.', '仅接受 PDF 文件。'),
+  'Envoi': Tr('إرسال', 'Sending', '发送中'),
+  'Émojis': Tr('الرموز التعبيرية', 'Emojis', '表情'),
+  'Toucher pour ouvrir': Tr('اضغط للفتح', 'Tap to open', '点击打开'),
 };
