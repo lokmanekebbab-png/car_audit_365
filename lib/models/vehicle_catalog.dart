@@ -68,7 +68,10 @@ enum DataSource {
   autoDev,
   carsXe,
   sinoAuto,
-  cardog
+  cardog,
+
+  /// Base de véhicules CarAudit365 (dossiers vérifiés intégrés à l'appli).
+  caraudit365
 }
 
 /// Résultat du décodage d'un numéro VIN.

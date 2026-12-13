@@ -6,6 +6,7 @@ import '../models/vehicle_history.dart';
 import '../repositories/vehicle_history_repository.dart';
 import '../repositories/vehicle_repository.dart';
 import 'car_report.dart';
+import 'local_vehicle_db.dart';
 
 /// Assemble un rapport complet à partir de toutes les sources branchées.
 ///
@@ -34,6 +35,22 @@ class ReportBuilder {
         log('$what: $e', name: 'ReportBuilder');
         return null;
       }
+    }
+
+    // Dossier de la base CarAudit365 : données réelles vérifiées, seuls les
+    // rappels constructeur et le contrôle de vol viennent des sources en ligne.
+    final local = await LocalVehicleDb.instance.byVin(cleanVin);
+    if (local != null) {
+      final stolenF = safe('vol', () => history.getStolenCheck(cleanVin));
+      final recalls = (decode.make != null && decode.modelYear != null)
+          ? await safe(
+              'rappels',
+              () => history.getRecalls(
+                  decode.make!, decode.model ?? '', decode.modelYear!))
+          : null;
+      return local.toReport(
+          stolen: await stolenF,
+          recalls: (recalls ?? const []).map(ReportRecall.fromRecord).toList());
     }
 
     final photosF = safe('photos', () => history.getPhotos(cleanVin));

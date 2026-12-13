@@ -65,6 +65,18 @@ class ReportPdf {
       }
     }
 
+    // Photos des sinistres (6 au plus par sinistre pour garder un PDF léger).
+    final accidentPhotos = <int, List<pw.MemoryImage>>{};
+    for (var i = 0; i < r.accidents.length; i++) {
+      for (final src in r.accidents[i].photos.take(6)) {
+        final bytes = await load(src);
+        if (bytes == null) continue;
+        try {
+          (accidentPhotos[i] ??= []).add(pw.MemoryImage(bytes));
+        } catch (_) {}
+      }
+    }
+
     final doc = pw.Document(
       title: 'Rapport CarAudit365 ${HiddenVins.show(r.vin)}',
       author: 'CarAudit365',
@@ -339,6 +351,16 @@ class ReportPdf {
               (t('Dégâts constatés'), r.accidents[i].description),
               (t('Source'), r.accidents[i].source),
             ]),
+            if (accidentPhotos[i] != null) ...[
+              pw.SizedBox(height: 6),
+              pw.Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final p in accidentPhotos[i]!)
+                  pw.Container(
+                      width: 120,
+                      height: 90,
+                      child: pw.Image(p, fit: pw.BoxFit.cover)),
+              ]),
+            ],
           ],
         ],
 
@@ -381,6 +403,47 @@ class ReportPdf {
                 ),
             ],
           ),
+        ],
+
+        // ------------------------------------- Contrôle technique / entretien
+        if (r.inspections.isNotEmpty) ...[
+          title(t('Contrôle technique')),
+          for (final c in r.inspections) ...[
+            table([
+              (t('Date'), formatDate(c.date)),
+              (
+                t('Expiration'),
+                c.expiry == null ? null : formatDate(c.expiry!)
+              ),
+              (t('Résultat'), c.result),
+              (t('Défauts'), c.defects),
+              (t('Kilométrage'), c.mileage == null ? null : _km(c.mileage!)),
+            ]),
+            pw.SizedBox(height: 8),
+          ],
+        ],
+        if (r.services.isNotEmpty) ...[
+          title(t("Historique d'entretien")),
+          pw.Table(
+            border: pw.TableBorder.all(color: PdfColors.grey600, width: .5),
+            columnWidths: const {
+              0: pw.FixedColumnWidth(62),
+              1: pw.FixedColumnWidth(70),
+              2: pw.FlexColumnWidth(),
+            },
+            children: [
+              for (final sv in r.services)
+                pw.TableRow(children: [
+                  _cell(formatDate(sv.date), bold: bold),
+                  _cell(sv.mileage == null ? '' : _km(sv.mileage!)),
+                  _cell(sv.work),
+                ]),
+            ],
+          ),
+        ],
+        if (r.facts.isNotEmpty) ...[
+          title(t('Informations complémentaires')),
+          table([for (final f in r.facts) (t(f.label), f.value)]),
         ],
 
         // --------------------------------------------------------- Rappels

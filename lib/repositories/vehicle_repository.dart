@@ -12,6 +12,7 @@ import '../api/vehicle/vehicle_api_client.dart';
 import '../api/vehicle/vehicle_api_config.dart';
 import '../helpers/vin_utils.dart';
 import '../models/vehicle_catalog.dart';
+import '../report/local_vehicle_db.dart';
 import 'local_vehicle_catalog.dart';
 import 'vehicle_cache.dart';
 
@@ -201,6 +202,9 @@ class VehicleRepository {
       throw ApiException(ApiErrorType.invalidInput, error);
     }
     final vin = VinUtils.normalize(input);
+    // Base CarAudit365 intégrée : dossier vérifié, prioritaire.
+    final local = await LocalVehicleDb.instance.byVin(vin);
+    if (local != null) return local.decode;
     final key = 'vin3::$vin'; // v2 : années européennes corrigées
 
     final cached =

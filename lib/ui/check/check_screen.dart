@@ -17,6 +17,7 @@ import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/foreign_plate_field.dart';
 import 'package:caraudit/ui/widgets/dz_plate_field.dart';
 import 'package:caraudit/maintenance/plate_index.dart';
+import 'package:caraudit/report/local_vehicle_db.dart';
 import 'package:caraudit/ui/widgets/radar_scope.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
@@ -177,7 +178,8 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     SearchSound.play();
     String? vin;
     try {
-      vin = await ref.read(plateIndexProvider).find(_vin.text);
+      vin = await LocalVehicleDb.instance.vinForPlate(_vin.text) ??
+          await ref.read(plateIndexProvider).find(_vin.text);
     } catch (_) {
       vin = null;
     } finally {

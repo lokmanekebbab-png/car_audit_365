@@ -1065,4 +1065,23 @@ const Map<String, Tr> kProTranslations = {
   'La recherche par immatriculation n\'est pas encore activée sur le serveur.':
       Tr('البحث بالترقيم غير مفعّل بعد على الخادم.',
           'Plate search is not enabled on the server yet.', '服务器尚未启用车牌查询。'),
+  // Base de véhicules CarAudit365 (dossiers vérifiés)
+  'Photos du sinistre ({n})':
+      Tr('صور الحادث ({n})', 'Accident photos ({n})', '事故照片（{n}）'),
+  'Expiration': Tr('تاريخ الانتهاء', 'Expiry', '到期'),
+  '{n} entretiens enregistrés':
+      Tr('{n} عمليات صيانة مسجلة', '{n} services recorded', '已记录 {n} 次保养'),
+  'Prochaine vidange : {km}':
+      Tr('تغيير الزيت القادم: {km}', 'Next oil change: {km}', '下次换油：{km}'),
+  'Voir moins': Tr('عرض أقل', 'Show less', '收起'),
+  'Voir les {n} entretiens':
+      Tr('عرض {n} عمليات صيانة', 'Show all {n} services', '查看全部 {n} 次保养'),
+  'Informations complémentaires':
+      Tr('معلومات إضافية', 'Additional information', '补充信息'),
+  'Résultat': Tr('النتيجة', 'Result', '结果'),
+  'Défauts': Tr('العيوب', 'Defects', '缺陷'),
+  "Historique d'entretien": Tr('سجل الصيانة', 'Service history', '保养记录'),
+  'Vitesse maximale': Tr('السرعة القصوى', 'Top speed', '最高时速'),
+  '0 à 100 km/h': Tr('من 0 إلى 100 كم/س', '0 to 100 km/h', '0–100 公里/小时'),
+  'Couple': Tr('عزم الدوران', 'Torque', '扭矩'),
 };

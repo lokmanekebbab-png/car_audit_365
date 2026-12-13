@@ -929,7 +929,12 @@ extension on String {
 /// Aucune photo ni donnée du propriétaire n'est montrée publiquement.
 class ReportMaintenanceSection extends ConsumerWidget {
   final String vin;
-  const ReportMaintenanceSection({super.key, required this.vin});
+
+  /// Masque « aucun entretien vérifié » quand le rapport contient déjà
+  /// l'historique d'entretien du dossier CarAudit365.
+  final bool hasDossier;
+  const ReportMaintenanceSection(
+      {super.key, required this.vin, this.hasDossier = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -951,7 +956,7 @@ class ReportMaintenanceSection extends ConsumerWidget {
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (verified.isEmpty)
+              if (verified.isEmpty && !hasDossier)
                 Callout(
                     level: ReportLevel.unknown,
                     title: context.tr(
