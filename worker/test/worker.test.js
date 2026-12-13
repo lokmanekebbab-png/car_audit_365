@@ -486,11 +486,12 @@ test('compte pro : documents privés, abonnement 5000 DA / 30 jours', async () =
   assert.equal((await req(path, ta)).status, 200);
   assert.equal((await req(path, tx)).status, 403);
 
-  // Paiement refusé tant que l'administrateur n'a pas validé.
+  // Paiement refusé sans documents ou si la demande est refusée ; dès
+  // l'envoi des documents (« pending »), paiement immédiat.
+  assert.equal((await call('/pro/checkout', { body: {}, token: tp })).status, 403);
+  w.docs.set('market_pro/p1', { status: 'rejected' });
   assert.equal((await call('/pro/checkout', { body: {}, token: tp })).status, 403);
   w.docs.set('market_pro/p1', { status: 'pending' });
-  assert.equal((await call('/pro/checkout', { body: {}, token: tp })).status, 403);
-  w.docs.set('market_pro/p1', { status: 'approved' });
   const co = await call('/pro/checkout', { body: { method: 'edahabia' }, token: tp });
   assert.equal(co.status, 200);
   assert.equal(co.data.amount, PRO_PRICE);
@@ -502,7 +503,7 @@ test('compte pro : documents privés, abonnement 5000 DA / 30 jours', async () =
   assert.equal(v.data.kind, 'pro');
   const until = new Date(w.docs.get('market_pro/p1').paidUntil);
   assert.ok(Math.abs(until - Date.now() - 30 * 86400000) < 60000);
-  assert.equal(w.docs.get('market_pro/p1').status, 'approved');
+  assert.equal(w.docs.get('market_pro/p1').status, 'pending');
   await call('/verify', { body: { id: co.data.id }, token: tp });
   assert.equal(new Date(w.docs.get('market_pro/p1').paidUntil).getTime(), until.getTime());
   const n = new Date('2026-12-12T00:00:00Z');

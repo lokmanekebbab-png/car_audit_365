@@ -7,10 +7,10 @@ import 'dart:math';
 import 'package:caraudit/api/credits/credits_api.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'market_cloud.dart';
 
+/// Tout compte est personnel ; le professionnel s'y ajoute (option payante).
 enum AccountType { private, pro }
 
 /// Profil public minimal : prénom + identifiant (jamais e-mail ni téléphone).
@@ -48,9 +48,6 @@ String normalizeInviteCode(String s) =>
 String inviteLink(String code) => '$kCarauditApiUrl/i/$code';
 
 abstract class SocialCloud {
-  Future<AccountType?> accountType(String uid);
-  Future<void> setAccountType(String uid, AccountType t);
-
   /// Crée (une fois) le profil public et l'identifiant d'invitation.
   Future<UserProfile> ensureProfile(String uid, String name);
   Future<UserProfile?> profileByCode(String code);
@@ -63,19 +60,6 @@ abstract class SocialCloud {
 
 class FirestoreSocialCloud implements SocialCloud {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
-
-  @override
-  Future<AccountType?> accountType(String uid) async {
-    final d = await _db.collection('users').doc(uid).get();
-    final t = d.data()?['accountType'];
-    return AccountType.values.where((e) => e.name == t).firstOrNull;
-  }
-
-  @override
-  Future<void> setAccountType(String uid, AccountType t) => _db
-      .collection('users')
-      .doc(uid)
-      .set({'accountType': t.name}, SetOptions(merge: true));
 
   @override
   Future<UserProfile> ensureProfile(String uid, String name) async {
@@ -188,16 +172,8 @@ class FirestoreSocialCloud implements SocialCloud {
 
 /// Version en mémoire (captures d'écran, tests).
 class MemorySocialCloud implements SocialCloud {
-  final Map<String, AccountType> types = {};
   final Map<String, UserProfile> profiles = {};
   final Map<String, String> invitedBy = {}; // invité → parrain
-
-  @override
-  Future<AccountType?> accountType(String uid) async => types[uid];
-
-  @override
-  Future<void> setAccountType(String uid, AccountType t) async =>
-      types[uid] = t;
 
   @override
   Future<UserProfile> ensureProfile(String uid, String name) async =>
@@ -256,33 +232,6 @@ final contactsProvider = StreamProvider<List<Contact>>((ref) {
   if (u == null) return Stream.value(const []);
   return ref.watch(socialCloudProvider).contacts(u.uid);
 });
-
-/// Type de compte choisi (null = pas encore choisi). Mémorisé aussi sur le
-/// téléphone pour ne pas redemander à chaque ouverture.
-final accountTypeProvider = FutureProvider<AccountType?>((ref) async {
-  final u = ref.watch(currentMarketUserProvider);
-  if (u == null) return null;
-  final prefs = await SharedPreferences.getInstance();
-  final local = prefs.getString('acct_type_${u.uid}');
-  final l = AccountType.values.where((e) => e.name == local).firstOrNull;
-  if (l != null) return l;
-  try {
-    final t = await ref.watch(socialCloudProvider).accountType(u.uid);
-    if (t != null) await prefs.setString('acct_type_${u.uid}', t.name);
-    return t;
-  } catch (_) {
-    return null;
-  }
-});
-
-Future<void> saveAccountType(
-    SocialCloud cloud, String uid, AccountType t) async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setString('acct_type_$uid', t.name);
-  try {
-    await cloud.setAccountType(uid, t);
-  } catch (_) {}
-}
 
 /// Identifiant d'une discussion directe : dm_{plus petit uid}_{l'autre}.
 String directThreadId(String a, String b) =>

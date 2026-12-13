@@ -439,7 +439,7 @@ p{color:#c9c9c4;line-height:1.5}</style></head><body><div class="c">
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.2';
+const WORKER_VERSION = '2026-12-13.3';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -1259,10 +1259,11 @@ async function route(req, env) {
   if (req.method === 'POST' && p === '/order/checkout') return orderCheckout(env, user, url, body);
 
   if (req.method === 'POST' && p === '/pro/checkout') {
-    // Seul un compte professionnel validé (documents vérifiés) peut payer.
+    // Documents envoyés (en vérification) ou validés : paiement immédiat.
+    // Un compte refusé ne peut pas payer.
     const d = await fs(env, 'GET', `${fsRoot(env)}/market_pro/${user.uid}`);
     const pro = d ? fieldsToObj(d.fields) : null;
-    if (!pro || pro.status !== 'approved') throw new HttpError(403, 'pro_not_approved');
+    if (!pro || !['pending', 'approved'].includes(pro.status)) throw new HttpError(403, 'pro_not_approved');
     const method = body.method === 'cib' ? 'cib' : 'edahabia';
     const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
     const c = await chargily(env, 'POST', '/checkouts', {

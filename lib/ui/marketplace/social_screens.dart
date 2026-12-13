@@ -22,42 +22,37 @@ String _firstName(String s) {
   return t.isEmpty ? '' : t.split(RegExp(r'\s+')).first;
 }
 
-/// Fenêtre « Particulier ou professionnel ? ».
+/// « Mon compte » : le compte personnel est inclus pour tout le monde
+/// (même compte Google) ; le professionnel s'ajoute en option payante.
 Future<void> showAccountTypeSheet(BuildContext context, WidgetRef ref) async {
   final me = ref.read(currentMarketUserProvider);
   if (me == null) {
     await goLogin(context);
     return;
   }
-  final current = ref.read(accountTypeProvider).valueOrNull;
+  final pro = ref.read(proActiveProvider);
   final picked = await showModalBottomSheet<AccountType>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (c) => AccountTypeChooser(current: current),
+    builder: (c) => AccountTypeChooser(proActive: pro),
   );
-  if (picked == null) return;
-  await saveAccountType(ref.read(socialCloudProvider), me.uid, picked);
-  ref.invalidate(accountTypeProvider);
   if (picked == AccountType.pro && context.mounted) {
-    final pro = ref.read(myProProvider).valueOrNull;
-    if (pro == null || pro.status != ProStatus.approved) {
-      await Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(builder: (_) => ProApplyScreen(initial: pro)));
-    }
+    await Navigator.of(context, rootNavigator: true)
+        .push(MaterialPageRoute(builder: (_) => const ProSpaceScreen()));
   }
 }
 
 class AccountTypeChooser extends StatelessWidget {
-  final AccountType? current;
-  const AccountTypeChooser({super.key, this.current});
+  final bool proActive;
+  const AccountTypeChooser({super.key, this.proActive = false});
 
   @override
   Widget build(BuildContext context) {
     Widget option(
         AccountType t, IconData icon, String title, List<String> pts) {
-      final sel = current == t;
+      final sel = t == AccountType.private || proActive;
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: CaCard(
@@ -102,33 +97,37 @@ class AccountTypeChooser extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(context.tr('Quel type de compte ?'),
+          Text(context.tr('Mon compte'),
               style:
                   const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Text(
-              context
-                  .tr('Tu pourras changer plus tard dans Compte › Communauté.'),
+              context.tr(
+                  'Un seul compte Google pour tout : le compte personnel est inclus, le professionnel s\'ajoute en plus.'),
               style: TextStyle(color: context.muted)),
           const SizedBox(height: 16),
-          option(AccountType.private, Icons.person_outline, 'Particulier', [
-            'Gratuit',
+          option(AccountType.private, Icons.person_outline, 'Personnel', [
+            'Inclus · gratuit',
             'Vérifier des véhicules, carnet d\'entretien, messagerie',
             'Vendre 1 voiture tous les 3 mois et 10 pièces par mois',
           ]),
-          option(AccountType.pro, Icons.storefront_outlined, 'Professionnel', [
-            'Magasins de pièces, accessoires et showrooms',
-            'Registre du commerce, NIF et NIS vérifiés',
-            'Ventes illimitées · 5 000 DA / mois',
-          ]),
+          option(
+              AccountType.pro,
+              Icons.storefront_outlined,
+              proActive ? 'Professionnel · actif' : 'Ajouter le professionnel',
+              [
+                'Garde tous les avantages du compte personnel',
+                'Magasins de pièces, accessoires et showrooms',
+                'Ventes illimitées · 5 000 DA / mois',
+              ]),
         ]),
       ),
     );
   }
 }
 
-/// Demande le type de compte une seule fois après la connexion, crée le
-/// profil public (identifiant d'invitation) et la clé de messagerie.
+/// Après la connexion : crée le profil public (identifiant d'invitation) et
+/// la clé de messagerie. Tout compte est personnel d'office.
 class AccountTypePrompt extends ConsumerStatefulWidget {
   final Widget child;
   const AccountTypePrompt({super.key, required this.child});
@@ -145,12 +144,10 @@ class _PromptState extends ConsumerState<AccountTypePrompt> {
     final me = ref.watch(currentMarketUserProvider);
     if (me != null) {
       ref.watch(myProfileProvider);
-      final t = ref.watch(accountTypeProvider);
-      if (t.hasValue && t.value == null && _asked.add(me.uid)) {
+      if (_asked.add(me.uid)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           ref.read(chatServiceProvider).ensureKey(me.uid).catchError((_) => '');
-          showAccountTypeSheet(context, ref);
         });
       }
     }
@@ -165,7 +162,8 @@ class CommunityGroup extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(currentMarketUserProvider);
-    final type = ref.watch(accountTypeProvider).valueOrNull;
+    final pro = ref.watch(myProProvider).valueOrNull;
+    final proOn = ref.watch(proActiveProvider);
     final profile = ref.watch(myProfileProvider).valueOrNull;
     final contacts = ref.watch(contactsProvider).valueOrNull ?? const [];
     final unread = ref.watch(unreadThreadsProvider);
@@ -198,15 +196,15 @@ class CommunityGroup extends ConsumerWidget {
         CaCard(
           padding: EdgeInsets.zero,
           child: Column(children: [
-            tile(Icons.badge_outlined, 'Type de compte',
+            tile(Icons.badge_outlined, 'Mon compte',
                 key: const Key('community-type'),
                 subtitle: me == null
-                    ? context.tr('Connecte-toi pour choisir')
-                    : context.tr(switch (type) {
-                        AccountType.pro => 'Professionnel',
-                        AccountType.private => 'Particulier',
-                        null => 'À choisir',
-                      }),
+                    ? context.tr('Connecte-toi')
+                    : proOn
+                        ? context.tr('Personnel + Professionnel')
+                        : pro != null && pro.status != ProStatus.none
+                            ? '${context.tr('Personnel')} · ${context.tr(pro.status.label)}'
+                            : context.tr('Personnel'),
                 onTap: () => showAccountTypeSheet(context, ref)),
             tile(Icons.group_add_outlined, 'Inviter des amis',
                 key: const Key('community-invite'),

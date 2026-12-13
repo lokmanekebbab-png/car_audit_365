@@ -37,7 +37,7 @@ void main() {
     expect(commissionFor(PartCategory.tools, 1000), 30);
   });
 
-  test('abonnement pro actif seulement si validé et payé', () {
+  test('abonnement pro actif dès le paiement (documents envoyés), suspendu si refusé', () {
     final now = DateTime(2026, 12, 12);
     ProAccount p(ProStatus s, DateTime? until) => ProAccount(
         uid: 'u',
@@ -50,6 +50,9 @@ void main() {
         status: s,
         paidUntil: until);
     expect(p(ProStatus.pending, now.add(const Duration(days: 5))).active(now),
+        isTrue);
+    expect(p(ProStatus.pending, null).active(now), isFalse);
+    expect(p(ProStatus.rejected, now.add(const Duration(days: 5))).active(now),
         isFalse);
     expect(p(ProStatus.approved, null).active(now), isFalse);
     expect(p(ProStatus.approved, now.add(const Duration(days: 5))).active(now),

@@ -159,9 +159,11 @@ service cloud.firestore {
     // scans (stockés en privé sur le serveur). Toute demande ou modification
     // repasse « pending » ; seul un administrateur valide. L'abonnement
     // (paidUntil, 5000 DA / 30 jours) n'est écrit que par le serveur.
+    // Décision Luka (13/12) : payé = pro tout de suite, même pendant la
+    // vérification des documents ; un refus (« rejected ») suspend.
     function proActive(uid) {
       let p = /databases/$(database)/documents/market_pro/$(uid);
-      return exists(p) && get(p).data.status == 'approved'
+      return exists(p) && get(p).data.status in ['pending', 'approved']
         && get(p).data.get('paidUntil', timestamp.value(0)) > request.time;
     }
     function quotaPath(uid) { return /databases/$(database)/documents/market_quota/$(uid); }

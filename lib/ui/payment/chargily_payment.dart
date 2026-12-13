@@ -374,7 +374,7 @@ String paymentError(BuildContext context, Object e) {
     'bad_vin' => context.tr('Numéro VIN invalide (17 caractères).'),
     'not_yours' => context.tr('Ce paiement appartient à un autre compte.'),
     'pro_not_approved' => context.tr(
-        'Ton compte professionnel doit d\'abord être validé (documents vérifiés).'),
+        'Envoie d\'abord ton registre du commerce, ton NIF et ton NIS pour activer le compte professionnel.'),
     'not_available' => context.tr('Cet article vient d\'être vendu ou retiré.'),
     'delivery_unavailable' =>
       context.tr('Ce mode de livraison n\'est pas proposé par le vendeur.'),

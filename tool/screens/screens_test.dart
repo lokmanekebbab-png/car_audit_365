@@ -316,7 +316,6 @@ Future<void> _seedSocial() async {
   _social.invitedBy['u1'] = 'u4';
   _social.invitedBy['u3'] = 'u1';
   _social.invitedBy['u5'] = 'u1';
-  _social.types['u1'] = AccountType.private;
   final a = ChatService(_market, ChatCrypto(_vault));
   final b = ChatService(_market, ChatCrypto(_vault));
   await b.ensureKey('u3');
@@ -1421,7 +1420,7 @@ void main() {
           user: luka, scroll: 1100));
   testWidgets('market 125 type de compte', (t) async {
     await shot(t, '125_choix_type_compte',
-        const Scaffold(body: AccountTypeChooser(current: AccountType.private)),
+        const Scaffold(body: AccountTypeChooser()),
         user: luka);
   });
   testWidgets(
