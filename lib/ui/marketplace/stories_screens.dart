@@ -713,7 +713,6 @@ class StoryComposerScreen extends ConsumerStatefulWidget {
 class _StoryComposerState extends ConsumerState<StoryComposerScreen> {
   final _text = TextEditingController();
   int _bg = 0;
-  bool _friends = false;
   bool _busy = false;
   int _seconds = kStoryPhotoSeconds;
   Uint8List? _thumb;
@@ -780,7 +779,6 @@ class _StoryComposerState extends ConsumerState<StoryComposerScreen> {
                 : kStoryPhotoSeconds,
             text: _text.text.trim(),
             bg: _bg,
-            friends: _friends ? ref.read(myFriendUidsProvider) : null,
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -908,34 +906,13 @@ class _StoryComposerState extends ConsumerState<StoryComposerScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Row(children: [
+              const Icon(Icons.public, color: Colors.white70, size: 18),
+              const SizedBox(width: 6),
               Expanded(
-                child: SegmentedButton<bool>(
+                child: Text(
+                  context.tr('Visible par tous les utilisateurs pendant 24 h'),
                   key: const Key('story-audience'),
-                  style: SegmentedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: Colors.transparent,
-                      textStyle: Theme.of(context)
-                          .textTheme
-                          .labelLarge
-                          ?.copyWith(
-                              fontSize: 12.5, fontWeight: FontWeight.w600),
-                      visualDensity: VisualDensity.compact,
-                      selectedForegroundColor: CaTheme.ink,
-                      selectedBackgroundColor: CaTheme.yellow,
-                      side: const BorderSide(color: Colors.white38)),
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                        value: false,
-                        icon: const Icon(Icons.public, size: 18),
-                        label: Text(context.tr('Tout le monde'))),
-                    ButtonSegment(
-                        value: true,
-                        icon: const Icon(Icons.group, size: 18),
-                        label: Text(context.tr('Amis'))),
-                  ],
-                  selected: {_friends},
-                  onSelectionChanged: (v) => setState(() => _friends = v.first),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                 ),
               ),
               const SizedBox(width: 10),

@@ -975,4 +975,8 @@ const Map<String, Tr> kProTranslations = {
       Tr('إضافة نص (اختياري)', 'Add text (optional)', '添加文字（可选）'),
   'Nouvelle story': Tr('قصة جديدة', 'New story', '新快拍'),
   'Tout le monde': Tr('الجميع', 'Everyone', '所有人'),
+  'Visible par tous les utilisateurs pendant 24 h': Tr(
+      'مرئية لجميع المستخدمين لمدة 24 ساعة',
+      'Visible to all users for 24 hours',
+      '所有用户 24 小时内可见'),
 };
