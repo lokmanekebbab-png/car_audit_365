@@ -87,6 +87,10 @@ flutter {
 dependencies {
     // FileProvider : partage des photos / vidéos de signalement.
     implementation "androidx.core:core:1.13.1"
+    // Appels entrants plein écran (CallMessagingService) : même version que
+    // celle choisie par firebase_core 3.13.1.
+    implementation platform("com.google.firebase:firebase-bom:33.11.0")
+    implementation "com.google.firebase:firebase-messaging"
 }
 
 // Firebase : activé dès que google-services.json est présent dans android/app.

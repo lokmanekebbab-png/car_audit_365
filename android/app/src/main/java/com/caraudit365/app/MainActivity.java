@@ -187,6 +187,31 @@ public class MainActivity extends FlutterActivity {
                             ringStart(Boolean.TRUE.equals(call.argument("incoming")));
                             result.success(null);
                             break;
+                        case "fullScreenAllowed": {
+                            boolean ok = true;
+                            if (Build.VERSION.SDK_INT >= 34) {
+                                android.app.NotificationManager nm = (android.app.NotificationManager)
+                                        getSystemService(Context.NOTIFICATION_SERVICE);
+                                ok = nm == null || nm.canUseFullScreenIntent();
+                            }
+                            result.success(ok);
+                            break;
+                        }
+                        case "openFullScreenSettings":
+                            if (Build.VERSION.SDK_INT >= 34) {
+                                result.success(start(new Intent(
+                                        android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                        Uri.parse("package:" + getPackageName()))));
+                            } else {
+                                result.success(false);
+                            }
+                            break;
+                        case "callEnded":
+                            callActive = false;
+                            ringStop();
+                            showOverLock(false);
+                            result.success(null);
+                            break;
                         case "ringStop":
                             ringStop();
                             result.success(null);
@@ -795,8 +820,54 @@ public class MainActivity extends FlutterActivity {
     private final Handler ringHandler = new Handler(Looper.getMainLooper());
     private Runnable ringLoop;
 
+    /** Appel entrant : l'appli passe par-dessus l'écran verrouillé et l'allume. */
+    private void showOverLock(boolean on) {
+        try {
+            if (Build.VERSION.SDK_INT >= 27) {
+                setShowWhenLocked(on);
+                setTurnScreenOn(on);
+            } else {
+                int f = android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                        | android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+                if (on) getWindow().addFlags(f); else getWindow().clearFlags(f);
+            }
+            int keep = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+            if (on) getWindow().addFlags(keep); else getWindow().clearFlags(keep);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        if (isCallIntent(getIntent())) { showOverLock(true); overLockTimeout(); }
+        super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        if (isCallIntent(intent)) { showOverLock(true); overLockTimeout(); }
+        super.onNewIntent(intent);
+    }
+
+    private boolean callActive = false;
+
+    /** Ouvert depuis la notification mais l'appel n'est jamais arrivé :
+     *  l'appli ne reste pas par-dessus l'écran verrouillé. */
+    private void overLockTimeout() {
+        ringHandler.postDelayed(() -> { if (!callActive) showOverLock(false); }, 50000);
+    }
+
+    private static boolean isCallIntent(Intent i) {
+        return i != null && "caraudit.CALL".equals(i.getAction());
+    }
+
     private void ringStart(boolean incoming) {
         ringStop();
+        if (incoming) {
+            callActive = true;
+            showOverLock(true);
+            CallMessagingService.cancelIncomingCall(this);
+        }
         try {
             if (incoming) {
                 Uri u = android.media.RingtoneManager.getActualDefaultRingtoneUri(
@@ -831,6 +902,7 @@ public class MainActivity extends FlutterActivity {
     }
 
     private void ringStop() {
+        CallMessagingService.cancelIncomingCall(this);
         try {
             if (ringtone != null) ringtone.stop();
         } catch (Exception ignored) {
