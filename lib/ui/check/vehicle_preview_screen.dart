@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/hidden_vins.dart';
 import 'package:caraudit/maintenance/media_service.dart';
 import 'package:caraudit/maintenance/catalog.dart';
 import 'dart:ui' show ImageFilter;
@@ -175,7 +176,7 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
                                               fontSize: 19,
                                               fontWeight: FontWeight.w700)),
                                       const SizedBox(height: 4),
-                                      Text('VIN : ${d.vin}',
+                                      Text('VIN : ${HiddenVins.show(d.vin)}',
                                           style: TextStyle(
                                               color: context.muted,
                                               letterSpacing: .5)),

@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/hidden_vins.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/account_store.dart';
@@ -111,7 +112,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                       style: const TextStyle(
                                           fontWeight: FontWeight.w700)),
                                   const SizedBox(height: 2),
-                                  Text(r.vin,
+                                  Text(HiddenVins.show(r.vin),
                                       style: TextStyle(
                                           color: context.muted,
                                           fontSize: 12.5)),

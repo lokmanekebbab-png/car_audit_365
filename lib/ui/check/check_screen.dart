@@ -1,7 +1,9 @@
+import 'package:caraudit/helpers/hidden_vins.dart';
 import 'package:caraudit/api/vehicle/api_exception.dart';
+import 'package:caraudit/api/credits/credits_api.dart';
 import 'package:caraudit/api/vehicle/regcheck_service.dart';
+import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
-import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/ui/check/vin_scanner.dart';
 import 'package:caraudit/helpers/vin_utils.dart';
 import 'package:caraudit/l10n/l10n.dart';
@@ -12,6 +14,9 @@ import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/widgets/foreign_plate_field.dart';
+import 'package:caraudit/ui/widgets/dz_plate_field.dart';
+import 'package:caraudit/maintenance/plate_index.dart';
 import 'package:caraudit/ui/widgets/radar_scope.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
@@ -21,7 +26,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Onglet « Vérifie une auto » : saisie du VIN (ou de l'immatriculation).
 class CheckScreen extends ConsumerStatefulWidget {
-  const CheckScreen({super.key});
+  /// Pays de plaque présélectionné (code ISO), pour les captures d'écran.
+  final String? plateCountry;
+  const CheckScreen({super.key, this.plateCountry});
 
   @override
   ConsumerState<CheckScreen> createState() => _CheckScreenState();
@@ -29,17 +36,28 @@ class CheckScreen extends ConsumerStatefulWidget {
 
 class _CheckScreenState extends ConsumerState<CheckScreen> {
   final _vin = TextEditingController();
-  bool _usePlate = false;
+  final _extra = TextEditingController(); // État (USA, Australie) / province
+  late bool _usePlate = widget.plateCountry != null;
   String? _error;
   bool _busy = false;
 
   /// null = Algérie (aucune base publique pour les plaques algériennes).
-  PlateCountry? _country;
-  final _regcheck = RegCheckService();
+  late PlateCountry? _country = widget.plateCountry == null
+      ? null
+      : kPlateCountries.firstWhere((c) => c.code == widget.plateCountry);
+
+  /// Plaque personnalisée ou format inhabituel : une seule case libre.
+  bool _freePlate = false;
+
+  PlateFormat get _plateFormat =>
+      _freePlate ? kFreePlate : kPlateFormats[_country?.code] ?? kFreePlate;
+  late final _regcheck = RegCheckService(
+      server: kCarauditApiUrl, token: ref.read(authServiceProvider).idToken);
 
   @override
   void dispose() {
     _vin.dispose();
+    _extra.dispose();
     super.dispose();
   }
 
@@ -75,9 +93,24 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
 
   Future<void> _searchPlate() async {
     final country = _country;
-    if (country == null) return;
-    if (_vin.text.trim().length < 4) {
+    if (country == null) {
+      _searchDzPlate();
+      return;
+    }
+    final typed = _vin.text.replaceAll(RegExp(r'[\s-]'), '');
+    final need = _plateFormat.boxes
+        .where((b) => b.fixed == null)
+        .fold<int>(0, (n, b) => n + b.min)
+        .clamp(2, 12);
+    if (typed.length < need) {
       setState(() => _error = context.tr("Saisis l'immatriculation complète."));
+      return;
+    }
+    if (country.extra != null &&
+        RegCheckService.cleanExtra(_extra.text).length < 2) {
+      setState(() => _error = context.tr(country.extra == 'state'
+          ? "Indique l'État (ex. CA, TX, NSW)."
+          : 'Indique la province (ex. ON, QC).'));
       return;
     }
     if (!_regcheck.isConfigured) {
@@ -91,7 +124,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     });
     SearchSound.play();
     try {
-      final r = await _regcheck.lookup(_vin.text, country);
+      final r = await _regcheck.lookup(_vin.text, country, extra: _extra.text);
       if (!mounted) return;
       if (r.vin != null) {
         _openVin(r.vin!);
@@ -111,15 +144,90 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
       }
     } on ApiException catch (e) {
       if (mounted) {
-        setState(() => _error = e.type == ApiErrorType.notFound
-            ? context.tr('Immatriculation introuvable.')
-            : context.tr(
-                'Recherche impossible pour le moment. Réessaie plus tard.'));
+        setState(() => _error = switch (e.type) {
+              ApiErrorType.notFound =>
+                context.tr('Immatriculation introuvable.'),
+              ApiErrorType.rateLimited => context.tr(
+                  'Limite de 20 recherches par plaque atteinte aujourd\'hui. Réessaie demain ou utilise le VIN.'),
+              ApiErrorType.unauthorized => e.message == 'login_required'
+                  ? context.tr(
+                      'Connecte-toi à ton compte pour chercher par immatriculation.')
+                  : context.tr(
+                      'Recherche par immatriculation indisponible : identifiants RegCheck non configurés.'),
+              _ => context.tr(
+                  'Recherche impossible pour le moment. Réessaie plus tard.'),
+            });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// Plaque algérienne : pas encore de base publique plaque → VIN.
+  Future<void> _searchDzPlate() async {
+    if (!DzPlateField.isComplete(_vin.text)) {
+      setState(() => _error =
+          context.tr('Plaque incomplète : 3 à 6 chiffres, puis 3, puis 2.'));
+      return;
+    }
+    setState(() {
+      _error = null;
+      _busy = true;
+    });
+    SearchSound.play();
+    String? vin;
+    try {
+      vin = await ref.read(plateIndexProvider).find(_vin.text);
+    } catch (_) {
+      vin = null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    if (vin != null) {
+      // Trouvé par la plaque : le VIN reste masqué partout.
+      await HiddenVins.hide(vin);
+      _openVin(vin);
+      return;
+    }
+    final scan = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(c.tr('Plaque pas encore dans la base CarAudit365')),
+        content: Text(c.tr(
+            "Le propriétaire de cette voiture ne l'a pas encore rendue trouvable par sa plaque. Scanne le VIN de la carte grise (case E) ou du pare-brise pour obtenir le rapport complet.")),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(c.tr('Annuler'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(c.tr('Scanner le code VIN'))),
+        ],
+      ),
+    );
+    if (scan == true && mounted) _scan();
+  }
+
+  void _plateHelp() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(c.tr("Comment saisir l'immatriculation ?"),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              Text(c.tr(
+                  "Choisis le pays où la voiture est immatriculée, puis tape la plaque telle qu'elle est écrite (ex. France HG-647-QY, Royaume-Uni HN16 OPY). Les espaces et tirets sont ignorés. Pour les États-Unis et l'Australie, indique aussi l'État, pour le Canada la province. Si le pays fournit le VIN, le rapport s'ouvre directement.")),
+            ],
+          ),
+        ),
+      );
 
   void _vinHelp() => showModalBottomSheet<void>(
         context: context,
@@ -227,19 +335,67 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                     onChanged: (c) => setState(() {
                       _country = c;
                       _error = null;
+                      _freePlate = false;
+                      _extra.clear();
+                      _vin.clear();
                     }),
                   ),
                   const SizedBox(height: 14),
+                  if (_country?.extra != null) ...[
+                    TextField(
+                      key: const Key('plate-extra'),
+                      controller: _extra,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp('[A-Za-z]')),
+                        LengthLimitingTextInputFormatter(3),
+                      ],
+                      decoration: InputDecoration(
+                          labelText: context.tr(_country!.extra == 'state'
+                              ? 'État (ex. CA, TX, NSW)'
+                              : 'Province (ex. ON, QC)')),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                 ],
-                if (_usePlate && _country == null)
-                  Callout(
-                    level: ReportLevel.unknown,
-                    title: context.tr(
-                        "Pas de base publique pour les plaques algériennes"),
-                    body: context.tr(
-                        'Scanne ou saisis le numéro VIN (carte grise, case E) pour obtenir le rapport. La recherche par plaque fonctionne pour les véhicules immatriculés en France, Espagne, Italie, Portugal, Allemagne, Tunisie, Royaume-Uni et Irlande.'),
-                  )
-                else
+                if (_usePlate && _country == null) ...[
+                  DzPlateField(
+                    key: const Key('dz-plate'),
+                    controller: _vin,
+                    label: 'Immatriculation algérienne',
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 4),
+                    Text(_error!,
+                        style: const TextStyle(
+                            color: CaTheme.danger, fontSize: 12.5)),
+                  ],
+                ] else if (_usePlate) ...[
+                  ForeignPlateField(
+                    key: ValueKey('${_country!.code}-$_freePlate'),
+                    controller: _vin,
+                    format: _plateFormat,
+                    errorText: _error,
+                    onSubmitted: _submit,
+                    help: IconButton(
+                        onPressed: _plateHelp,
+                        icon: Icon(Icons.help, color: context.muted)),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: const Key('plate-free'),
+                      onPressed: () => setState(() {
+                        _freePlate = !_freePlate;
+                        _error = null;
+                        _vin.clear();
+                      }),
+                      child: Text(context.tr(_freePlate
+                          ? 'Revenir au format du pays'
+                          : 'Plaque personnalisée ou autre format ?')),
+                    ),
+                  ),
+                ] else
                   TextField(
                     controller: _vin,
                     textCapitalization: TextCapitalization.characters,
@@ -260,27 +416,26 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                       errorText: _error,
                       errorMaxLines: 3,
                       suffixIcon: IconButton(
-                          onPressed: _vinHelp,
+                          onPressed: _usePlate ? _plateHelp : _vinHelp,
                           icon: Icon(Icons.help, color: context.muted)),
                     ),
                   ),
                 const SizedBox(height: 16),
-                if (!(_usePlate && _country == null))
-                  ElevatedButton(
-                    onPressed: _busy ? null : _submit,
-                    child: _busy
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.5))
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                                const Icon(Icons.search, size: 22),
-                                const SizedBox(width: 10),
-                                Text(context.tr('Lancer le scan')),
-                              ]),
-                  ),
+                ElevatedButton(
+                  onPressed: _busy ? null : _submit,
+                  child: _busy
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                              const Icon(Icons.search, size: 22),
+                              const SizedBox(width: 10),
+                              Text(context.tr('Lancer le scan')),
+                            ]),
+                ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _scan,

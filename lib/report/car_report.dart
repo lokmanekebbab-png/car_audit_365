@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/hidden_vins.dart';
 import '../models/vehicle_catalog.dart';
 import '../models/vehicle_history.dart';
 
@@ -92,7 +93,7 @@ class CarReport {
 
   String get title {
     final t = [decode.make, decode.model].whereType<String>().join(' ');
-    return t.isEmpty ? 'Véhicule $vin' : t;
+    return t.isEmpty ? 'Véhicule ${HiddenVins.show(vin)}' : t;
   }
 
   String get maskedVin =>

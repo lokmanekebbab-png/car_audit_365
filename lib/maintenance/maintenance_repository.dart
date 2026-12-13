@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
+import 'package:caraudit/maintenance/plate_index.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -294,6 +295,13 @@ class FirestoreGarageRepository implements GarageRepository {
 
   @override
   Future<void> deleteVehicle(String uid, String vin) async {
+    // Voiture retirée : elle n'est plus trouvable par sa plaque.
+    try {
+      final card = await vehicle(uid, vin);
+      if (card?.plateSearchable == true && (card?.plate ?? '').isNotEmpty) {
+        await FirestorePlateIndex(_db).remove(uid, card!.plate!);
+      }
+    } catch (_) {}
     final exp = await _exp(uid).where('vin', isEqualTo: vin).get();
     final q = await quota(uid);
     final batch = _db.batch()..delete(_garage(uid).doc(vin));

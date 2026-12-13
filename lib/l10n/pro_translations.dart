@@ -985,4 +985,81 @@ const Map<String, Tr> kProTranslations = {
       'To wake the screen when someone calls you, allow CarAudit365 to show calls in full screen.',
       '为了在有人来电时点亮屏幕，请允许 CarAudit365 全屏显示来电。'),
   'Autoriser': Tr('السماح', 'Allow', '允许'),
+  'Pays-Bas': Tr('هولندا', 'Netherlands', '荷兰'),
+  'Suisse': Tr('سويسرا', 'Switzerland', '瑞士'),
+  'Suède': Tr('السويد', 'Sweden', '瑞典'),
+  'Norvège': Tr('النرويج', 'Norway', '挪威'),
+  'Danemark': Tr('الدنمارك', 'Denmark', '丹麦'),
+  'Finlande': Tr('فنلندا', 'Finland', '芬兰'),
+  'Pologne': Tr('بولندا', 'Poland', '波兰'),
+  'Grèce': Tr('اليونان', 'Greece', '希腊'),
+  'Afrique du Sud': Tr('جنوب أفريقيا', 'South Africa', '南非'),
+  'États-Unis': Tr('الولايات المتحدة', 'United States', '美国'),
+  'Canada': Tr('كندا', 'Canada', '加拿大'),
+  'Mexique': Tr('المكسيك', 'Mexico', '墨西哥'),
+  'Brésil': Tr('البرازيل', 'Brazil', '巴西'),
+  'Inde': Tr('الهند', 'India', '印度'),
+  'Malaisie': Tr('ماليزيا', 'Malaysia', '马来西亚'),
+  'Singapour': Tr('سنغافورة', 'Singapore', '新加坡'),
+  'Australie': Tr('أستراليا', 'Australia', '澳大利亚'),
+  'Nouvelle-Zélande': Tr('نيوزيلندا', 'New Zealand', '新西兰'),
+  'Indique l\'État (ex. CA, TX, NSW).': Tr(
+      'أدخل الولاية (مثل CA أو TX أو NSW).',
+      'Enter the state (e.g. CA, TX, NSW).',
+      '请填写州（如 CA、TX、NSW）。'),
+  'Indique la province (ex. ON, QC).': Tr('أدخل المقاطعة (مثل ON أو QC).',
+      'Enter the province (e.g. ON, QC).', '请填写省份（如 ON、QC）。'),
+  'État (ex. CA, TX, NSW)': Tr('الولاية (مثل CA، TX، NSW)',
+      'State (e.g. CA, TX, NSW)', '州（如 CA、TX、NSW）'),
+  'Province (ex. ON, QC)':
+      Tr('المقاطعة (مثل ON، QC)', 'Province (e.g. ON, QC)', '省份（如 ON、QC）'),
+  'Limite de 20 recherches par plaque atteinte aujourd\'hui. Réessaie demain ou utilise le VIN.': Tr(
+      'تم بلوغ حد 20 بحثًا بالترقيم اليوم. حاول غدًا أو استعمل رقم VIN.',
+      'Daily limit of 20 plate searches reached. Try again tomorrow or use the VIN.',
+      '今天已达到 20 次车牌查询上限。请明天再试或使用 VIN。'),
+  'Connecte-toi à ton compte pour chercher par immatriculation.': Tr(
+      'سجّل الدخول إلى حسابك للبحث بالترقيم.',
+      'Sign in to your account to search by plate.',
+      '请登录账户以按车牌查询。'),
+  'Comment saisir l\'immatriculation ?':
+      Tr('كيف أُدخل رقم الترقيم؟', 'How do I enter the plate?', '如何输入车牌？'),
+  'Choisis le pays où la voiture est immatriculée, puis tape la plaque telle qu\'elle est écrite (ex. France HG-647-QY, Royaume-Uni HN16 OPY). Les espaces et tirets sont ignorés. Pour les États-Unis et l\'Australie, indique aussi l\'État, pour le Canada la province. Si le pays fournit le VIN, le rapport s\'ouvre directement.': Tr(
+      'اختر البلد الذي سُجّلت فيه السيارة، ثم اكتب اللوحة كما هي مكتوبة (مثال: فرنسا HG-647-QY، المملكة المتحدة HN16 OPY). يتم تجاهل المسافات والشرطات. للولايات المتحدة وأستراليا أدخل الولاية أيضًا، ولكندا المقاطعة. إذا كان البلد يوفّر رقم VIN يُفتح التقرير مباشرة.',
+      'Pick the country where the car is registered, then type the plate as written (e.g. France HG-647-QY, United Kingdom HN16 OPY). Spaces and dashes are ignored. For the United States and Australia also enter the state, for Canada the province. If the country provides the VIN, the report opens directly.',
+      '选择车辆注册的国家，然后按原样输入车牌（例如法国 HG-647-QY，英国 HN16 OPY）。空格和横线会被忽略。美国和澳大利亚还需填写州，加拿大需填写省份。如果该国提供 VIN，报告会直接打开。'),
+  'Scanne ou saisis le numéro VIN (carte grise, case E) pour obtenir le rapport. La recherche par plaque fonctionne pour les véhicules immatriculés en Europe, aux États-Unis, au Canada, en Asie et en Océanie : choisis le pays dans la liste.': Tr(
+      'امسح أو أدخل رقم VIN (البطاقة الرمادية، الخانة E) للحصول على التقرير. البحث بالترقيم يعمل للسيارات المسجلة في أوروبا والولايات المتحدة وكندا وآسيا وأوقيانوسيا: اختر البلد من القائمة.',
+      'Scan or enter the VIN (registration card, box E) to get the report. Plate search works for cars registered in Europe, the United States, Canada, Asia and Oceania: pick the country in the list.',
+      '扫描或输入 VIN（行驶证 E 栏）以获取报告。车牌查询适用于在欧洲、美国、加拿大、亚洲和大洋洲注册的车辆：请在列表中选择国家。'),
+  'Exemple': Tr('مثال', 'Example', '示例'),
+  'Revenir au format du pays':
+      Tr('العودة إلى صيغة البلد', 'Back to the country format', '恢复该国格式'),
+  'Plaque personnalisée ou autre format ?': Tr('لوحة مخصصة أو صيغة أخرى؟',
+      'Personalised plate or other format?', '个性化车牌或其他格式？'),
+  'Immatriculation algérienne':
+      Tr('الترقيم الجزائري', 'Algerian plate', '阿尔及利亚车牌'),
+  'Aucune base publique ne relie une plaque algérienne à son VIN. Scanne le VIN de la carte grise (case E) ou du pare-brise pour obtenir le rapport complet.': Tr(
+      'لا توجد قاعدة عامة تربط اللوحة الجزائرية برقم VIN. امسح رقم VIN من البطاقة الرمادية (الخانة E) أو من الزجاج الأمامي للحصول على التقرير الكامل.',
+      'No public database links an Algerian plate to its VIN. Scan the VIN on the registration card (box E) or the windscreen to get the full report.',
+      '没有公开数据库能将阿尔及利亚车牌与 VIN 关联。请扫描行驶证（E 栏）或挡风玻璃上的 VIN 以获取完整报告。'),
+  'Rendre ma voiture trouvable par sa plaque': Tr(
+      'اجعل سيارتي قابلة للبحث برقم لوحتها',
+      'Make my car findable by its plate',
+      '允许通过车牌找到我的车'),
+  'Un acheteur qui tape ta plaque retrouve le VIN et l\'historique de la voiture. Ni ton nom ni ta plaque ne sont affichés. Tu peux décocher à tout moment.': Tr(
+      'المشتري الذي يكتب رقم لوحتك يجد رقم VIN وتاريخ السيارة. لا يظهر اسمك ولا لوحتك. يمكنك إلغاء ذلك في أي وقت.',
+      'A buyer who types your plate finds the car\'s VIN and history. Neither your name nor your plate is shown. You can untick it at any time.',
+      '买家输入你的车牌即可找到车辆的 VIN 和历史记录。不会显示你的姓名和车牌。你可以随时取消勾选。'),
+  'Jamais affichée : sert seulement à retrouver le VIN.': Tr(
+      'لا تُعرض أبدًا: تُستخدم فقط لإيجاد رقم VIN.',
+      'Never shown: only used to find the VIN.',
+      '从不显示：仅用于查找 VIN。'),
+  'Plaque pas encore dans la base CarAudit365': Tr(
+      'اللوحة ليست بعد في قاعدة CarAudit365',
+      'Plate not yet in the CarAudit365 database',
+      '该车牌尚未收录于 CarAudit365 数据库'),
+  'Le propriétaire de cette voiture ne l\'a pas encore rendue trouvable par sa plaque. Scanne le VIN de la carte grise (case E) ou du pare-brise pour obtenir le rapport complet.': Tr(
+      'لم يجعل مالك هذه السيارة سيارته قابلة للبحث برقم لوحتها بعد. امسح رقم VIN من البطاقة الرمادية (الخانة E) أو من الزجاج الأمامي للحصول على التقرير الكامل.',
+      'The owner of this car hasn\'t made it findable by its plate yet. Scan the VIN on the registration card (box E) or the windscreen to get the full report.',
+      '该车车主尚未开启车牌查询。请扫描行驶证（E 栏）或挡风玻璃上的 VIN 以获取完整报告。'),
 };

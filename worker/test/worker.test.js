@@ -208,6 +208,9 @@ function fakeBucket() {
       return o ? { body: o.body, httpMetadata: o.httpMetadata, customMetadata: o.customMetadata } : null;
     },
     async delete(k) { m.delete(k); },
+    async list({ prefix = '', limit = 1000 } = {}) {
+      return { objects: [...m.keys()].filter((k) => k.startsWith(prefix)).slice(0, limit).map((key) => ({ key })) };
+    },
   };
 }
 
@@ -688,4 +691,31 @@ test('boost : 200/500/1000/3000 DA, -20 % pro, publication à moi et en ligne', 
   c3.status = 'paid'; c3.amount = 10;
   await call('/verify', { body: { id: co3.data.id }, token: tu });
   assert.equal(new Date(w.docs.get('market_reels/r1').boostUntil).getTime(), until.getTime() + 86400000);
+});
+
+test('plaques étrangères : RegCheck via le serveur, limite par jour', async () => {
+  fakeWorld();
+  const inner = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).startsWith('https://www.regcheck.org.uk/')) {
+      seen.push([String(url), init.headers.authorization]);
+      return new Response('{"Description":"RENAULT CLIO","VechileIdentificationNumber":"VF1RFB00X12345678"}', { status: 200 });
+    }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u1'));
+  const get = (path, e) => worker.fetch(new Request(`https://api.test${path}`, { headers: { authorization: `Bearer ${tok}` } }), e);
+  assert.equal((await worker.fetch(new Request('https://api.test/plate/CheckFrance/HG647QY'), env)).status, 401);
+  assert.equal((await get('/plate/CheckFrance/HG647QY', env)).status, 503);
+  const penv = { ...env, MEDIA: fakeBucket(), REGCHECK_USERNAME: 'luka', REGCHECK_API_KEY: 'k' };
+  assert.equal((await get('/plate/Evil/HG647QY', penv)).status, 400);
+  assert.equal((await get('/plate/CheckFrance/HG-647', penv)).status, 400);
+  const r = await get('/plate/CheckUSA/jxv7422/pa', penv);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /RENAULT/);
+  assert.equal(seen[0][0], 'https://www.regcheck.org.uk/api/json.aspx/CheckUSA/jxv7422/pa');
+  assert.equal(seen[0][1], `Basic ${btoa('luka:k')}`);
+  for (let i = 1; i < 20; i++) await get('/plate/CheckFrance/HG647QY', penv);
+  assert.equal((await get('/plate/CheckFrance/HG647QY', penv)).status, 429);
 });

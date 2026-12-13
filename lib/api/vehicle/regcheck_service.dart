@@ -12,18 +12,44 @@ class PlateCountry {
   final String code;
   final String name;
   final String operation;
-  const PlateCountry(this.code, this.name, this.operation);
+
+  /// Deuxième information demandée par certains pays : 'state' (USA,
+  /// Australie) ou 'province' (Canada). null = la plaque suffit.
+  final String? extra;
+  const PlateCountry(this.code, this.name, this.operation, {this.extra});
 }
 
 const List<PlateCountry> kPlateCountries = [
+  // Europe
   PlateCountry('FR', 'France', 'CheckFrance'),
   PlateCountry('ES', 'Espagne', 'CheckSpain'),
   PlateCountry('IT', 'Italie', 'CheckItaly'),
   PlateCountry('PT', 'Portugal', 'CheckPortugal'),
   PlateCountry('DE', 'Allemagne', 'CheckGermany'),
-  PlateCountry('TN', 'Tunisie', 'CheckTunisia'),
   PlateCountry('GB', 'Royaume-Uni', 'Check'),
   PlateCountry('IE', 'Irlande', 'CheckIreland'),
+  PlateCountry('NL', 'Pays-Bas', 'CheckNetherlands'),
+  PlateCountry('CH', 'Suisse', 'CheckSwitzerland'),
+  PlateCountry('SE', 'Suède', 'CheckSweden'),
+  PlateCountry('NO', 'Norvège', 'CheckNorway'),
+  PlateCountry('DK', 'Danemark', 'CheckDenmark'),
+  PlateCountry('FI', 'Finlande', 'CheckFinland'),
+  PlateCountry('PL', 'Pologne', 'CheckPoland'),
+  PlateCountry('GR', 'Grèce', 'CheckGreece'),
+  // Afrique et Moyen-Orient
+  PlateCountry('TN', 'Tunisie', 'CheckTunisia'),
+  PlateCountry('ZA', 'Afrique du Sud', 'CheckSouthAfrica'),
+  // Amérique
+  PlateCountry('US', 'États-Unis', 'CheckUSA', extra: 'state'),
+  PlateCountry('CA', 'Canada', 'CheckCanada', extra: 'province'),
+  PlateCountry('MX', 'Mexique', 'CheckMexico'),
+  PlateCountry('BR', 'Brésil', 'CheckBrazil'),
+  // Asie et Océanie
+  PlateCountry('IN', 'Inde', 'CheckIndia'),
+  PlateCountry('MY', 'Malaisie', 'CheckMalaysia'),
+  PlateCountry('SG', 'Singapour', 'CheckSingapore'),
+  PlateCountry('AU', 'Australie', 'CheckAustralia', extra: 'state'),
+  PlateCountry('NZ', 'Nouvelle-Zélande', 'CheckNewZealand'),
 ];
 
 class PlateLookup {
@@ -52,7 +78,8 @@ class PlateLookup {
 /// Identifiants injectés au build :
 ///   --dart-define=REGCHECK_USERNAME=monidentifiant
 ///   --dart-define=REGCHECK_API_KEY=macle
-/// Sans identifiant, la recherche par immatriculation est désactivée.
+/// Sans identifiant dans l'APK, la recherche passe par le serveur
+/// CarAudit365 (GET /plate/...), qui garde les identifiants RegCheck.
 class RegCheckService {
   static const String username =
       String.fromEnvironment('REGCHECK_USERNAME', defaultValue: '');
@@ -64,12 +91,23 @@ class RegCheckService {
   final String _username;
   final String _apiKey;
 
-  RegCheckService({http.Client? client, String? user, String? key})
+  /// Serveur CarAudit365 et jeton de connexion (mode sans identifiant local).
+  final String server;
+  final Future<String?> Function()? token;
+
+  RegCheckService(
+      {http.Client? client,
+      String? user,
+      String? key,
+      this.server = '',
+      this.token})
       : _http = client ?? http.Client(),
         _username = user ?? username,
         _apiKey = key ?? apiKey;
 
-  bool get isConfigured => _username.isNotEmpty && _apiKey.isNotEmpty;
+  bool get _local => _username.isNotEmpty && _apiKey.isNotEmpty;
+  bool get _viaServer => server.isNotEmpty && token != null;
+  bool get isConfigured => _local || _viaServer;
 
   /// Segments de chemin de la plaque. L'Allemagne attend
   /// « préfixe/suffixe » (ex. B/AB1234).
@@ -83,34 +121,73 @@ class RegCheckService {
     return [p.replaceAll(RegExp(r'[\s\-]'), '')];
   }
 
-  Uri buildUri(String plate, PlateCountry country) =>
-      Uri.parse(_base).replace(pathSegments: [
-        ...Uri.parse(_base).pathSegments,
+  /// État (USA, Australie) ou province (Canada), en majuscules sans espace.
+  static String cleanExtra(String? extra) =>
+      (extra ?? '').toUpperCase().replaceAll(RegExp('[^A-Z]'), '');
+
+  static List<String> _segments(
+          String plate, PlateCountry country, String? extra) =>
+      [
         country.operation,
         ...plateSegments(plate, country),
+        if (country.extra != null) cleanExtra(extra),
+      ];
+
+  Uri buildUri(String plate, PlateCountry country, {String? extra}) =>
+      Uri.parse(_base).replace(pathSegments: [
+        ...Uri.parse(_base).pathSegments,
+        ..._segments(plate, country, extra),
       ]);
 
-  Future<PlateLookup> lookup(String plate, PlateCountry country) async {
+  Uri serverUri(String plate, PlateCountry country, {String? extra}) {
+    final b = Uri.parse(server.replaceAll(RegExp(r'/+$'), ''));
+    return b.replace(pathSegments: [
+      ...b.pathSegments.where((e) => e.isNotEmpty),
+      'plate',
+      ..._segments(plate, country, extra),
+    ]);
+  }
+
+  Future<PlateLookup> lookup(String plate, PlateCountry country,
+      {String? extra}) async {
     if (!isConfigured) {
       throw const ApiException(ApiErrorType.unauthorized,
           'Recherche par immatriculation non configurée');
     }
-    final auth = base64Encode(utf8.encode('$_username:$_apiKey'));
+    final Uri uri;
+    final Map<String, String> headers;
+    if (_local) {
+      uri = buildUri(plate, country, extra: extra);
+      headers = {
+        'Authorization':
+            'Basic ${base64Encode(utf8.encode('$_username:$_apiKey'))}',
+        'Accept': 'application/json',
+      };
+    } else {
+      final t = await token!();
+      if (t == null) {
+        throw const ApiException(ApiErrorType.unauthorized, 'login_required');
+      }
+      uri = serverUri(plate, country, extra: extra);
+      headers = {'authorization': 'Bearer $t'};
+    }
     final http.Response res;
     try {
-      res = await _http.get(buildUri(plate, country), headers: {
-        'Authorization': 'Basic $auth',
-        'Accept': 'application/json',
-      }).timeout(const Duration(seconds: 20));
+      res = await _http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 20));
     } on TimeoutException {
       throw const ApiException(ApiErrorType.timeout, 'Délai dépassé');
     } catch (e) {
       throw ApiException(ApiErrorType.noConnection, '$e');
     }
     final body = utf8.decode(res.bodyBytes);
-    if (res.statusCode == 401) {
-      throw const ApiException(
-          ApiErrorType.unauthorized, 'Identifiants RegCheck refusés');
+    if (res.statusCode == 401 || res.statusCode == 503) {
+      throw ApiException(ApiErrorType.unauthorized,
+          body.contains('plate_not_configured') ? 'not_configured' : body);
+    }
+    if (res.statusCode == 429) {
+      throw const ApiException(ApiErrorType.rateLimited, 'too_many');
     }
     if (res.statusCode != 200) {
       // 500 : texte brut (plaque inconnue, crédits épuisés, méthode inconnue).

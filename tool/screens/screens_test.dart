@@ -145,7 +145,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     bool settle = true,
     AppUser? user,
     EmergencyContact? sosContact,
-    String? tap}) async {
+    String? tap,
+    Future<void> Function(WidgetTester)? before}) async {
   tester.view.physicalSize = const Size(1080, 2280);
   tester.view.devicePixelRatio = 2.75;
   final acc = (account ?? const AccountState(loaded: true))
@@ -209,6 +210,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     });
     await tester.pump(const Duration(milliseconds: 100));
   }
+  if (before != null) await before(tester);
   if (tap != null) {
     final byKey = find.byKey(Key(tap));
     await tester
@@ -1262,6 +1264,11 @@ void main() {
       (t) => shot(t, '57_fiche_vehicule', const VehicleFormScreen(vin: _va),
           user: luka));
   testWidgets(
+      '57b plaque trouvable',
+      (t) => shot(t, '57b_fiche_plaque_trouvable',
+          const VehicleFormScreen(vin: _va),
+          user: luka, scroll: 480, tap: 'veh-plate-search'));
+  testWidgets(
       '58 ajout pieces',
       (t) => shot(t, '58_carnet_ajout_pieces_photos',
           const AddMaintenanceScreen(vin: _va),
@@ -1833,4 +1840,40 @@ void main() {
       (t) => shot(t, '157_story_arabe',
           StoryViewerScreen(groups: [grp('u4')], autoplay: false),
           user: luka, lang: AppLang.ar, settle: false));
+  Future<void> plate(
+      WidgetTester t, String name, String code, Map<int, String> boxes,
+      {AppLang lang = AppLang.fr}) {
+    return shot(t, name, CheckScreen(plateCountry: code),
+        scroll: 250, lang: lang, before: (t) async {
+      for (final e in boxes.entries) {
+        await t.enterText(find.byKey(Key('fplate-${e.key}')), e.value);
+      }
+      await t.pump();
+    });
+  }
+
+  testWidgets(
+      'plaque 00 Algerie',
+      (t) => shot(t, 'plaque_00_algerie', const CheckScreen(),
+          tap: 'IMM', scroll: 250, before: (t) async {}));
+  testWidgets('plaque 01 France',
+      (t) => plate(t, 'plaque_01_france', 'FR', {0: 'HG', 1: '647', 2: 'QY'}));
+  testWidgets(
+      'plaque 02 Royaume-Uni',
+      (t) => plate(
+          t, 'plaque_02_royaume_uni', 'GB', {0: 'HN', 1: '16', 2: 'OPY'}));
+  testWidgets(
+      'plaque 03 Allemagne',
+      (t) =>
+          plate(t, 'plaque_03_allemagne', 'DE', {0: 'B', 1: 'AB', 2: '1234'}));
+  testWidgets('plaque 04 Etats-Unis',
+      (t) => plate(t, 'plaque_04_usa', 'US', {0: 'JXV7422'}));
+  testWidgets(
+      'plaque 05 Inde',
+      (t) => plate(
+          t, 'plaque_05_inde', 'IN', {0: 'WB', 1: '24', 2: 'AE', 3: '4770'}));
+  testWidgets(
+      'plaque 06 Tunisie arabe',
+      (t) => plate(t, 'plaque_06_tunisie_arabe', 'TN', {0: '818', 2: '223'},
+          lang: AppLang.ar));
 }

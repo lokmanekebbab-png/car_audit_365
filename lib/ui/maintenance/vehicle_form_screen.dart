@@ -17,6 +17,7 @@ import 'package:caraudit/ui/maintenance/car_picker.dart';
 import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/dz_plate_field.dart';
+import 'package:caraudit/maintenance/plate_index.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +43,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
   late final _version = TextEditingController(text: i?.version);
   late final _year = TextEditingController(text: i?.year?.toString());
   late final _plate = TextEditingController(text: i?.plate);
+  late bool _plateSearchable = i?.plateSearchable ?? false;
   late final _displacement = TextEditingController(text: i?.displacement);
   late final _power = TextEditingController(text: i?.powerHp?.toString());
   late final _color = TextEditingController(text: i?.color);
@@ -359,6 +361,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
         year: _n(_year),
         firstRegistration: _firstReg,
         plate: _t(_plate),
+        plateSearchable: _plateSearchable && _t(_plate) != null,
         fuel: _fuel,
         displacement: _t(_displacement),
         engine: _engine,
@@ -374,6 +377,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
         vignetteExpiry: _vignette,
       );
       await ref.read(garageRepositoryProvider).saveVehicle(uid, card);
+      await _syncPlateIndex(uid, card);
       if (mounted) await DeadlineReminders.sync(card, context.tr);
       await _shareToCatalog(uid);
       ref.invalidate(myVehiclesProvider);
@@ -397,6 +401,26 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       }
     }
     if (retry && mounted) await _save();
+  }
+
+  /// Base plaque → VIN : ajout si le propriétaire l'accepte, retrait sinon
+  /// (et retrait de l'ancienne plaque si elle a changé).
+  Future<void> _syncPlateIndex(String uid, VehicleCard card) async {
+    final idx = ref.read(plateIndexProvider);
+    final old = widget.initial;
+    try {
+      final oldPlate = old?.plate ?? '';
+      if (old?.plateSearchable == true &&
+          oldPlate.isNotEmpty &&
+          (!card.plateSearchable || oldPlate != card.plate)) {
+        await idx.remove(uid, oldPlate);
+      }
+      if (card.plateSearchable && DzPlateField.isComplete(card.plate ?? '')) {
+        await idx.publish(uid, card.plate!, card.vin);
+      }
+    } catch (e) {
+      debugPrint('plateIndex: $e');
+    }
   }
 
   @override
@@ -514,7 +538,21 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
             DzPlateField(
               key: const Key('veh-plate'),
               controller: _plate,
-              helper: 'Privée : jamais partagée ni publiée.',
+              helper: _plateSearchable
+                  ? 'Jamais affichée : sert seulement à retrouver le VIN.'
+                  : 'Privée : jamais partagée ni publiée.',
+            ),
+            CheckboxListTile(
+              key: const Key('veh-plate-search'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _plateSearchable,
+              onChanged: (v) => setState(() => _plateSearchable = v ?? false),
+              title: Text(
+                  context.tr('Rendre ma voiture trouvable par sa plaque'),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(context.tr(
+                  "Un acheteur qui tape ta plaque retrouve le VIN et l'historique de la voiture. Ni ton nom ni ta plaque ne sont affichés. Tu peux décocher à tout moment.")),
             ),
             gap,
             pair(

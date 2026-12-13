@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/hidden_vins.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -65,7 +66,7 @@ class ReportPdf {
     }
 
     final doc = pw.Document(
-      title: 'Rapport CarAudit365 ${r.vin}',
+      title: 'Rapport CarAudit365 ${HiddenVins.show(r.vin)}',
       author: 'CarAudit365',
       // En arabe, la police arabe passe en premier pour que le texte soit
       // lié et ordonné de droite à gauche ; Roboto sert pour le latin.
@@ -96,7 +97,7 @@ class ReportPdf {
                       padding: const pw.EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
                       color: _yellow,
-                      child: pw.Text(r.vin,
+                      child: pw.Text(HiddenVins.show(r.vin),
                           style: pw.TextStyle(
                               fontWeight: pw.FontWeight.bold,
                               fontSize: 13,
