@@ -115,7 +115,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     }
     if (!_regcheck.isConfigured) {
       setState(() => _error = context.tr(
-          'Recherche par immatriculation indisponible : identifiants RegCheck non configurés.'));
+          'La recherche par immatriculation n\'est pas encore activée sur le serveur.'));
       return;
     }
     setState(() {
@@ -153,7 +153,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                   ? context.tr(
                       'Connecte-toi à ton compte pour chercher par immatriculation.')
                   : context.tr(
-                      'Recherche par immatriculation indisponible : identifiants RegCheck non configurés.'),
+                      'La recherche par immatriculation n\'est pas encore activée sur le serveur.'),
               _ => context.tr(
                   'Recherche impossible pour le moment. Réessaie plus tard.'),
             });

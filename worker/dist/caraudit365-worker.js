@@ -501,7 +501,7 @@ function validDocId(id) {
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.8';
+const WORKER_VERSION = '2026-12-13.9';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -832,17 +832,52 @@ async function creditOrder(env, checkout) {
 }
 
 // ------------------------------------------------------------ plaques
-// Recherche par immatriculation étrangère (RegCheck). Les identifiants restent
-// sur le serveur (secrets REGCHECK_USERNAME + REGCHECK_API_KEY) ; chaque
+// Recherche par immatriculation étrangère : CarsXE (secret CARSXE_KEY) puis
+// RegCheck (secrets REGCHECK_USERNAME + REGCHECK_API_KEY) en secours ; chaque
 // recherche coûte un crédit RegCheck, d'où la limite par utilisateur.
 const PLATE_PER_DAY = 20;
+
+// Méthode RegCheck → code pays ISO (pour CarsXE).
+const PLATE_ISO = {
+  Check: 'GB', CheckFrance: 'FR', CheckSpain: 'ES', CheckItaly: 'IT', CheckPortugal: 'PT',
+  CheckGermany: 'DE', CheckIreland: 'IE', CheckNetherlands: 'NL', CheckSwitzerland: 'CH',
+  CheckSweden: 'SE', CheckNorway: 'NO', CheckDenmark: 'DK', CheckFinland: 'FI', CheckPoland: 'PL',
+  CheckGreece: 'GR', CheckTunisia: 'TN', CheckSouthAfrica: 'ZA', CheckUSA: 'US', CheckCanada: 'CA',
+  CheckMexico: 'MX', CheckBrazil: 'BR', CheckIndia: 'IN', CheckMalaysia: 'MY', CheckSingapore: 'SG',
+  CheckAustralia: 'AU', CheckNewZealand: 'NZ',
+};
+const PLATE_WITH_STATE = new Set(['US', 'CA', 'AU']);
+
+/** CarsXE (clé CARSXE_KEY) : réponse remise au format lu par l'appli, ou null. */
+async function carsxePlate(env, method, segs) {
+  const country = PLATE_ISO[method];
+  if (!env.CARSXE_KEY || !country) return null;
+  const withState = PLATE_WITH_STATE.has(country);
+  const plate = (withState ? segs.slice(0, -1) : segs).join('');
+  const q = new URLSearchParams({ key: env.CARSXE_KEY, plate, country });
+  if (withState) q.set('state', segs[segs.length - 1]);
+  try {
+    const r = await fetch(`https://api.carsxe.com/v2/platedecoder?${q}`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d || d.success === false || !(d.vin || d.make || d.description)) return null;
+    return {
+      Description: d.description || [d.make, d.model, d.year].filter(Boolean).join(' '),
+      CarMake: d.make || '', CarModel: d.model || '', RegistrationYear: d.year ? String(d.year) : '',
+      VechileIdentificationNumber: d.vin || '', source: 'carsxe',
+    };
+  } catch {
+    return null;
+  }
+}
 
 async function plateLookup(env, user, path) {
   const parts = path.split('/').slice(2).map((x) => decodeURIComponent(x));
   const [method, ...segs] = parts;
   if (!/^Check[A-Za-z]{0,24}$/.test(method || '') || segs.length < 1 || segs.length > 3
     || !segs.every((x) => /^[A-Za-z0-9]{1,15}$/.test(x))) throw new HttpError(400, 'bad_plate');
-  if (!env.REGCHECK_USERNAME || !env.REGCHECK_API_KEY) throw new HttpError(503, 'plate_not_configured');
+  const regcheck = env.REGCHECK_USERNAME && env.REGCHECK_API_KEY;
+  if (!env.CARSXE_KEY && !regcheck) throw new HttpError(503, 'plate_not_configured');
   if (env.MEDIA) {
     const day = new Date().toISOString().slice(0, 10);
     const prefix = `plateu/${user.uid}/${day}/`;
@@ -850,6 +885,10 @@ async function plateLookup(env, user, path) {
     if (list.objects.length >= PLATE_PER_DAY) throw new HttpError(429, 'too_many');
     await env.MEDIA.put(`${prefix}${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, new Uint8Array([1]));
   }
+  // 1. CarsXE (60+ pays), 2. RegCheck en secours.
+  const x = await carsxePlate(env, method, segs);
+  if (x) return json(x);
+  if (!regcheck) return new Response('Immatriculation introuvable', { status: 404 });
   const auth = btoa(`${env.REGCHECK_USERNAME}:${env.REGCHECK_API_KEY}`);
   const r = await fetch(`https://www.regcheck.org.uk/api/json.aspx/${[method, ...segs].map(encodeURIComponent).join('/')}`, {
     headers: { authorization: `Basic ${auth}`, accept: 'application/json' },
