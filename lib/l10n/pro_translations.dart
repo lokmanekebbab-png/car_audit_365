@@ -1031,4 +1031,9 @@ const Map<String, Tr> kProTranslations = {
       'امسح أو أدخل رقم VIN (البطاقة الرمادية، الخانة E) للحصول على التقرير. البحث بالترقيم يعمل للسيارات المسجلة في أوروبا والولايات المتحدة وكندا وآسيا وأوقيانوسيا: اختر البلد من القائمة.',
       'Scan or enter the VIN (registration card, box E) to get the report. Plate search works for cars registered in Europe, the United States, Canada, Asia and Oceania: pick the country in the list.',
       '扫描或输入 VIN（行驶证 E 栏）以获取报告。车牌查询适用于在欧洲、美国、加拿大、亚洲和大洋洲注册的车辆：请在列表中选择国家。'),
+  'Exemple': Tr('مثال', 'Example', '示例'),
+  'Revenir au format du pays':
+      Tr('العودة إلى صيغة البلد', 'Back to the country format', '恢复该国格式'),
+  'Plaque personnalisée ou autre format ?': Tr('لوحة مخصصة أو صيغة أخرى؟',
+      'Personalised plate or other format?', '个性化车牌或其他格式？'),
 };

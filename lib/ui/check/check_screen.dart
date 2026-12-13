@@ -14,6 +14,7 @@ import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/safety/incident_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/widgets/foreign_plate_field.dart';
 import 'package:caraudit/ui/widgets/radar_scope.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
@@ -23,7 +24,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Onglet « Vérifie une auto » : saisie du VIN (ou de l'immatriculation).
 class CheckScreen extends ConsumerStatefulWidget {
-  const CheckScreen({super.key});
+  /// Pays de plaque présélectionné (code ISO), pour les captures d'écran.
+  final String? plateCountry;
+  const CheckScreen({super.key, this.plateCountry});
 
   @override
   ConsumerState<CheckScreen> createState() => _CheckScreenState();
@@ -32,12 +35,20 @@ class CheckScreen extends ConsumerStatefulWidget {
 class _CheckScreenState extends ConsumerState<CheckScreen> {
   final _vin = TextEditingController();
   final _extra = TextEditingController(); // État (USA, Australie) / province
-  bool _usePlate = false;
+  late bool _usePlate = widget.plateCountry != null;
   String? _error;
   bool _busy = false;
 
   /// null = Algérie (aucune base publique pour les plaques algériennes).
-  PlateCountry? _country;
+  late PlateCountry? _country = widget.plateCountry == null
+      ? null
+      : kPlateCountries.firstWhere((c) => c.code == widget.plateCountry);
+
+  /// Plaque personnalisée ou format inhabituel : une seule case libre.
+  bool _freePlate = false;
+
+  PlateFormat get _plateFormat =>
+      _freePlate ? kFreePlate : kPlateFormats[_country?.code] ?? kFreePlate;
   late final _regcheck = RegCheckService(
       server: kCarauditApiUrl, token: ref.read(authServiceProvider).idToken);
 
@@ -81,7 +92,12 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   Future<void> _searchPlate() async {
     final country = _country;
     if (country == null) return;
-    if (_vin.text.trim().length < 4) {
+    final typed = _vin.text.replaceAll(RegExp(r'[\s-]'), '');
+    final need = _plateFormat.boxes
+        .where((b) => b.fixed == null)
+        .fold<int>(0, (n, b) => n + b.min)
+        .clamp(2, 12);
+    if (typed.length < need) {
       setState(() => _error = context.tr("Saisis l'immatriculation complète."));
       return;
     }
@@ -268,7 +284,9 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                     onChanged: (c) => setState(() {
                       _country = c;
                       _error = null;
+                      _freePlate = false;
                       _extra.clear();
+                      _vin.clear();
                     }),
                   ),
                   const SizedBox(height: 14),
@@ -297,7 +315,32 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                     body: context.tr(
                         'Scanne ou saisis le numéro VIN (carte grise, case E) pour obtenir le rapport. La recherche par plaque fonctionne pour les véhicules immatriculés en Europe, aux États-Unis, au Canada, en Asie et en Océanie : choisis le pays dans la liste.'),
                   )
-                else
+                else if (_usePlate) ...[
+                  ForeignPlateField(
+                    key: ValueKey('${_country!.code}-$_freePlate'),
+                    controller: _vin,
+                    format: _plateFormat,
+                    errorText: _error,
+                    onSubmitted: _submit,
+                    help: IconButton(
+                        onPressed: _plateHelp,
+                        icon: Icon(Icons.help, color: context.muted)),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: const Key('plate-free'),
+                      onPressed: () => setState(() {
+                        _freePlate = !_freePlate;
+                        _error = null;
+                        _vin.clear();
+                      }),
+                      child: Text(context.tr(_freePlate
+                          ? 'Revenir au format du pays'
+                          : 'Plaque personnalisée ou autre format ?')),
+                    ),
+                  ),
+                ] else
                   TextField(
                     controller: _vin,
                     textCapitalization: TextCapitalization.characters,
