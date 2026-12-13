@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/hidden_vins.dart';
 import 'package:caraudit/api/vehicle/api_exception.dart';
 import 'package:caraudit/api/credits/credits_api.dart';
 import 'package:caraudit/api/vehicle/regcheck_service.dart';
@@ -184,6 +185,8 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     }
     if (!mounted) return;
     if (vin != null) {
+      // Trouvé par la plaque : le VIN reste masqué partout.
+      await HiddenVins.hide(vin);
       _openVin(vin);
       return;
     }

@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/hidden_vins.dart';
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
@@ -14,6 +15,7 @@ import 'package:riverpod_context/riverpod_context.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final firebase = await initFirebase();
+  await HiddenVins.load();
   runApp(
     ProviderScope(
       overrides: [

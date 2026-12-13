@@ -1,3 +1,4 @@
+import 'package:caraudit/helpers/hidden_vins.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/car_report.dart';
@@ -89,7 +90,7 @@ class _ReportScreenState extends State<ReportScreen> {
     try {
       final bytes = await ReportPdf.build(r, lang: context.lang);
       final name =
-          'CarAudit365_${r.vin}_${r.generatedAt.toIso8601String().substring(0, 10)}.pdf';
+          'CarAudit365_${HiddenVins.isHidden(r.vin) ? r.vin.substring(0, 3) : r.vin}_${r.generatedAt.toIso8601String().substring(0, 10)}.pdf';
       if (share) {
         await Printing.sharePdf(bytes: bytes, filename: name);
       } else {
@@ -245,7 +246,7 @@ class _ReportScreenState extends State<ReportScreen> {
                           style: const TextStyle(
                               fontSize: 21, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
-                      Text(r.isSample ? r.maskedVin : r.vin,
+                      Text(r.isSample ? r.maskedVin : HiddenVins.show(r.vin),
                           style: CaTheme.mono(
                               size: 12.5,
                               color: context.muted,
