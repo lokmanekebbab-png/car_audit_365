@@ -778,3 +778,28 @@ test('plaques étrangères : MyCarPlate quand CarsXE ne trouve pas', async () =>
   globalThis.fetch = inner;
 });
 
+test('plaques étrangères : CarAPI (jeton de connexion puis recherche)', async () => {
+  fakeWorld();
+  const inner = globalThis.fetch;
+  const seen = [];
+  const jwt = `x.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.y`;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u === 'https://carapi.app/api/auth/login') { seen.push(JSON.parse(init.body)); return new Response(jwt, { status: 200 }); }
+    if (u.startsWith('https://carapi.app/api/license-plate')) {
+      seen.push([u, init.headers.authorization]);
+      return new Response(JSON.stringify({ year: 2018, make: 'Honda', model: 'Civic', vin: '2HGFC2F59JH123456' }), { status: 200 });
+    }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u4'));
+  const r = await worker.fetch(new Request('https://api.test/plate/CheckUSA/830UNL/ny', { headers: { authorization: `Bearer ${tok}` } }),
+    { ...env, MEDIA: fakeBucket(), CARAPI_APP_TOKEN: 't', CARAPI_APP_SECRET: 's' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).VechileIdentificationNumber, '2HGFC2F59JH123456');
+  assert.deepEqual(seen[0], { api_token: 't', api_secret: 's' });
+  assert.equal(seen[1][0], 'https://carapi.app/api/license-plate?country_code=US&lookup=830UNL&region=ny');
+  assert.equal(seen[1][1], `Bearer ${jwt}`);
+  globalThis.fetch = inner;
+});
+

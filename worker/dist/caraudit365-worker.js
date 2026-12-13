@@ -501,7 +501,7 @@ function validDocId(id) {
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.10';
+const WORKER_VERSION = '2026-12-13.11';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -833,7 +833,8 @@ async function creditOrder(env, checkout) {
 
 // ------------------------------------------------------------ plaques
 // Recherche par immatriculation étrangère : CarsXE (secret CARSXE_KEY),
-// MyCarPlate (secret MYCARPLATE_KEY), puis
+// MyCarPlate (secret MYCARPLATE_KEY), CarAPI (CARAPI_APP_TOKEN +
+// CARAPI_APP_SECRET), puis
 // RegCheck (secrets REGCHECK_USERNAME + REGCHECK_API_KEY) en secours ; chaque
 // recherche coûte un crédit RegCheck, d'où la limite par utilisateur.
 const PLATE_PER_DAY = 20;
@@ -911,13 +912,57 @@ async function mycarplatePlate(env, method, segs) {
   }
 }
 
+/** CarAPI (carapi.app, secrets CARAPI_APP_TOKEN + CARAPI_APP_SECRET). */
+const CARAPI_COUNTRIES = { US: 'US', CA: 'CA', AU: 'AU', GB: 'UK', FR: 'FR', IE: 'IE', NZ: 'NZ', MX: 'MX', PT: 'PT' };
+let carapiJwt = { token: '', exp: 0 };
+async function carapiAppPlate(env, method, segs) {
+  const iso = PLATE_ISO[method];
+  const cc = CARAPI_COUNTRIES[iso];
+  if (!env.CARAPI_APP_TOKEN || !env.CARAPI_APP_SECRET || !cc) return null;
+  try {
+    if (!carapiJwt.token || carapiJwt.exp < Date.now() + 60000) {
+      const l = await fetch('https://carapi.app/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'text/plain' },
+        body: JSON.stringify({ api_token: env.CARAPI_APP_TOKEN, api_secret: env.CARAPI_APP_SECRET }),
+      });
+      if (!l.ok) return null;
+      const jwt = (await l.text()).trim().replace(/^"|"$/g, '');
+      let exp = Date.now() + 6 * 86400000;
+      try { exp = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000; } catch { /* durée par défaut */ }
+      carapiJwt = { token: jwt, exp };
+    }
+    const withState = PLATE_WITH_STATE.has(iso);
+    const q = new URLSearchParams({ country_code: cc, lookup: (withState ? segs.slice(0, -1) : segs).join('') });
+    if (withState) q.set('region', segs[segs.length - 1]);
+    const r = await fetch(`https://carapi.app/api/license-plate?${q}`, {
+      headers: { authorization: `Bearer ${carapiJwt.token}`, accept: 'application/json' },
+    });
+    if (r.status === 401) carapiJwt = { token: '', exp: 0 };
+    if (!r.ok) return null;
+    const d = await r.json();
+    const vin = pickField(d, ['vin']);
+    const make = pickField(d, ['make']);
+    const model = pickField(d, ['model']);
+    const year = pickField(d, ['year']);
+    if (!vin && !make) return null;
+    return {
+      Description: [make, model, year].filter(Boolean).join(' '),
+      CarMake: make, CarModel: model, RegistrationYear: year,
+      VechileIdentificationNumber: vin, source: 'carapi',
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function plateLookup(env, user, path) {
   const parts = path.split('/').slice(2).map((x) => decodeURIComponent(x));
   const [method, ...segs] = parts;
   if (!/^Check[A-Za-z]{0,24}$/.test(method || '') || segs.length < 1 || segs.length > 3
     || !segs.every((x) => /^[A-Za-z0-9]{1,15}$/.test(x))) throw new HttpError(400, 'bad_plate');
   const regcheck = env.REGCHECK_USERNAME && env.REGCHECK_API_KEY;
-  if (!env.CARSXE_KEY && !env.MYCARPLATE_KEY && !regcheck) throw new HttpError(503, 'plate_not_configured');
+  if (!env.CARSXE_KEY && !env.MYCARPLATE_KEY && !env.CARAPI_APP_TOKEN && !regcheck) throw new HttpError(503, 'plate_not_configured');
   if (env.MEDIA) {
     const day = new Date().toISOString().slice(0, 10);
     const prefix = `plateu/${user.uid}/${day}/`;
@@ -925,8 +970,9 @@ async function plateLookup(env, user, path) {
     if (list.objects.length >= PLATE_PER_DAY) throw new HttpError(429, 'too_many');
     await env.MEDIA.put(`${prefix}${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, new Uint8Array([1]));
   }
-  // 1. CarsXE (60+ pays), 2. MyCarPlate, 3. RegCheck en secours.
-  const x = (await carsxePlate(env, method, segs)) || (await mycarplatePlate(env, method, segs));
+  // 1. CarsXE (60+ pays), 2. MyCarPlate, 3. CarAPI, 4. RegCheck en secours.
+  const x = (await carsxePlate(env, method, segs)) || (await mycarplatePlate(env, method, segs))
+    || (await carapiAppPlate(env, method, segs));
   if (x) return json(x);
   if (!regcheck) return new Response('Immatriculation introuvable', { status: 404 });
   const auth = btoa(`${env.REGCHECK_USERNAME}:${env.REGCHECK_API_KEY}`);
