@@ -719,3 +719,107 @@ test('plaques étrangères : RegCheck via le serveur, limite par jour', async ()
   for (let i = 1; i < 20; i++) await get('/plate/CheckFrance/HG647QY', penv);
   assert.equal((await get('/plate/CheckFrance/HG647QY', penv)).status, 429);
 });
+
+test('plaques étrangères : CarsXE en premier, RegCheck en secours', async () => {
+  fakeWorld();
+  const inner = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://api.carsxe.com/')) {
+      calls.push(u);
+      const q = new URL(u).searchParams;
+      if (q.get('plate') === 'HG647QY') return new Response(JSON.stringify({ success: true, vin: 'VF1RFB00X12345678', make: 'Renault', model: 'Clio', year: 2019 }), { status: 200 });
+      return new Response(JSON.stringify({ success: false, message: 'not found' }), { status: 404 });
+    }
+    if (u.startsWith('https://www.regcheck.org.uk/')) { calls.push(u); return new Response('{"Description":"FORD"}', { status: 200 }); }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u2'));
+  const get = (path, e) => worker.fetch(new Request(`https://api.test${path}`, { headers: { authorization: `Bearer ${tok}` } }), e);
+  const xenv = { ...env, MEDIA: fakeBucket(), CARSXE_KEY: 'cx' };
+  const a = await get('/plate/CheckFrance/HG647QY', xenv);
+  assert.equal(a.status, 200);
+  const d = await a.json();
+  assert.equal(d.VechileIdentificationNumber, 'VF1RFB00X12345678');
+  assert.equal(d.CarMake, 'Renault');
+  assert.match(calls[0], /country=FR/);
+  await get('/plate/CheckUSA/JXV7422/PA', xenv);
+  assert.match(calls.at(-1), /plate=JXV7422&country=US&state=PA/);
+  assert.equal((await get('/plate/CheckSpain/1234BCD', xenv)).status, 404);
+  const both = { ...xenv, REGCHECK_USERNAME: 'l', REGCHECK_API_KEY: 'k' };
+  const b = await get('/plate/CheckSpain/1234BCD', both);
+  assert.equal(b.status, 200);
+  assert.match(calls.at(-1), /regcheck/);
+  globalThis.fetch = inner;
+});
+
+test('plaques étrangères : MyCarPlate quand CarsXE ne trouve pas', async () => {
+  fakeWorld();
+  const inner = globalThis.fetch;
+  let hdr = '';
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://api.carsxe.com/')) return new Response('{"success":false}', { status: 404 });
+    if (u.startsWith('https://mycarplate.online/')) {
+      hdr = init.headers['x-api-key'];
+      return new Response(JSON.stringify({ data: { vehicle: { brand: 'Volkswagen', model: 'Golf', vin: 'WVWZZZAUZKW123456' } } }), { status: 200 });
+    }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u3'));
+  const r = await worker.fetch(new Request('https://api.test/plate/CheckNetherlands/G243XP', { headers: { authorization: `Bearer ${tok}` } }),
+    { ...env, MEDIA: fakeBucket(), CARSXE_KEY: 'cx', MYCARPLATE_KEY: 'mk' });
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.VechileIdentificationNumber, 'WVWZZZAUZKW123456');
+  assert.equal(d.CarMake, 'Volkswagen');
+  assert.equal(hdr, 'mk');
+  globalThis.fetch = inner;
+});
+
+test('plaques étrangères : CarAPI (jeton de connexion puis recherche)', async () => {
+  fakeWorld();
+  const inner = globalThis.fetch;
+  const seen = [];
+  const jwt = `x.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.y`;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u === 'https://carapi.app/api/auth/login') { seen.push(JSON.parse(init.body)); return new Response(jwt, { status: 200 }); }
+    if (u.startsWith('https://carapi.app/api/license-plate')) {
+      seen.push([u, init.headers.authorization]);
+      return new Response(JSON.stringify({ year: 2018, make: 'Honda', model: 'Civic', vin: '2HGFC2F59JH123456' }), { status: 200 });
+    }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u4'));
+  const r = await worker.fetch(new Request('https://api.test/plate/CheckUSA/830UNL/ny', { headers: { authorization: `Bearer ${tok}` } }),
+    { ...env, MEDIA: fakeBucket(), CARAPI_APP_TOKEN: 't', CARAPI_APP_SECRET: 's' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).VechileIdentificationNumber, '2HGFC2F59JH123456');
+  assert.deepEqual(seen[0], { api_token: 't', api_secret: 's' });
+  assert.equal(seen[1][0], 'https://carapi.app/api/license-plate?country_code=US&lookup=830UNL&region=ny');
+  assert.equal(seen[1][1], `Bearer ${jwt}`);
+  globalThis.fetch = inner;
+});
+
+test('plaques étrangères : VinAudit pour les États-Unis', async () => {
+  fakeWorld();
+  const inner = globalThis.fetch;
+  let seen = '';
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://plate2vin.vinaudit.com/')) { seen = u; return new Response('{"success":true,"vin":"1FTFW1ET5DFC12345"}', { status: 200 }); }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u5'));
+  const e = { ...env, MEDIA: fakeBucket(), VINAUDIT_KEY: 'va' };
+  const r = await worker.fetch(new Request('https://api.test/plate/CheckUSA/JXV7422/pa', { headers: { authorization: `Bearer ${tok}` } }), e);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).VechileIdentificationNumber, '1FTFW1ET5DFC12345');
+  assert.equal(seen, 'https://plate2vin.vinaudit.com/v1/licenselookup?key=va&plate=JXV7422&state=PA&format=json');
+  const fr = await worker.fetch(new Request('https://api.test/plate/CheckFrance/HG647QY', { headers: { authorization: `Bearer ${tok}` } }), e);
+  assert.equal(fr.status, 404);
+  globalThis.fetch = inner;
+});
+

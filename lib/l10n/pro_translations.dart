@@ -1062,4 +1062,7 @@ const Map<String, Tr> kProTranslations = {
       'لم يجعل مالك هذه السيارة سيارته قابلة للبحث برقم لوحتها بعد. امسح رقم VIN من البطاقة الرمادية (الخانة E) أو من الزجاج الأمامي للحصول على التقرير الكامل.',
       'The owner of this car hasn\'t made it findable by its plate yet. Scan the VIN on the registration card (box E) or the windscreen to get the full report.',
       '该车车主尚未开启车牌查询。请扫描行驶证（E 栏）或挡风玻璃上的 VIN 以获取完整报告。'),
+  'La recherche par immatriculation n\'est pas encore activée sur le serveur.':
+      Tr('البحث بالترقيم غير مفعّل بعد على الخادم.',
+          'Plate search is not enabled on the server yet.', '服务器尚未启用车牌查询。'),
 };
