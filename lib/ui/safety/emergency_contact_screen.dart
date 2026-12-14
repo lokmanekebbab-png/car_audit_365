@@ -6,6 +6,7 @@ import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/safety/sos.dart';
 import 'package:caraudit/ui/safety/fall_alert_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -42,6 +43,10 @@ class _EmergencyContactScreenState
   late bool _background = _initial?.background ?? true;
   bool _batteryWarn = false;
 
+  /// iPhone : iOS interdit l'envoi de SMS sans appui sur « Envoyer », les
+  /// photos sans aperçu et la surveillance appli fermée.
+  bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
+
   @override
   void initState() {
     super.initState();
@@ -73,9 +78,9 @@ class _EmergencyContactScreenState
     final c = EmergencyContact(
       name: _name.text.trim(),
       phone: normalizePhone(_phone.text)!,
-      autoSms: _autoSms,
-      photos: _photos,
-      background: _background,
+      autoSms: _autoSms && !_ios,
+      photos: _photos && !_ios,
+      background: _background && !_ios,
       consentAt: DateTime.now(),
     );
     final granted =
@@ -219,48 +224,55 @@ class _EmergencyContactScreenState
                 : null,
           ),
           const SizedBox(height: 8),
-          SwitchListTile(
-            key: const Key('sos-auto'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.tr('Envoyer le SMS automatiquement')),
-            subtitle: Text(context.tr(
-                "Sinon, l'application SMS s'ouvre avec le message et il faut appuyer sur Envoyer.")),
-            value: _autoSms,
-            onChanged: (v) => setState(() => _autoSms = v),
-          ),
-          SwitchListTile(
-            key: const Key('sos-photos'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.tr('Joindre les photos avant et arrière')),
-            subtitle: Text(context.tr(
-                'Nécessite un compte Google connecté et Internet. Photos visibles par lien privé, supprimées après 7 jours.')),
-            value: _photos,
-            onChanged: (v) => setState(() => _photos = v),
-          ),
-          SwitchListTile(
-            key: const Key('sos-background'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.tr("Aussi quand l'application est fermée")),
-            subtitle: Text(context.tr(
-                "Une notification discrète reste affichée tant que la surveillance est active (obligatoire sur Android). Après un redémarrage du téléphone, ouvre l'application une fois.")),
-            value: _background,
-            onChanged: (v) => setState(() => _background = v),
-          ),
-          if (_background && _batteryWarn)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: OutlinedButton.icon(
-                key: const Key('sos-battery'),
-                icon: const Icon(Icons.battery_alert_outlined),
-                label: Text(
-                    context.tr("Autoriser l'appli en arrière-plan (batterie)")),
-                onPressed: () async {
-                  await widget.native.openBatterySettings();
-                  final v = await widget.native.batteryOptimized();
-                  if (mounted) setState(() => _batteryWarn = v);
-                },
-              ),
+          if (_ios)
+            Text(
+                context.tr(
+                    "Sur iPhone, l'alerte ouvre un SMS pré-rempli avec ta position : il suffit d'appuyer sur Envoyer. iOS ne permet pas l'envoi automatique ni la surveillance quand l'application est fermée."),
+                style: TextStyle(color: context.muted, fontSize: 13)),
+          if (!_ios) ...[
+            SwitchListTile(
+              key: const Key('sos-auto'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.tr('Envoyer le SMS automatiquement')),
+              subtitle: Text(context.tr(
+                  "Sinon, l'application SMS s'ouvre avec le message et il faut appuyer sur Envoyer.")),
+              value: _autoSms,
+              onChanged: (v) => setState(() => _autoSms = v),
             ),
+            SwitchListTile(
+              key: const Key('sos-photos'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.tr('Joindre les photos avant et arrière')),
+              subtitle: Text(context.tr(
+                  'Nécessite un compte Google connecté et Internet. Photos visibles par lien privé, supprimées après 7 jours.')),
+              value: _photos,
+              onChanged: (v) => setState(() => _photos = v),
+            ),
+            SwitchListTile(
+              key: const Key('sos-background'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.tr("Aussi quand l'application est fermée")),
+              subtitle: Text(context.tr(
+                  "Une notification discrète reste affichée tant que la surveillance est active (obligatoire sur Android). Après un redémarrage du téléphone, ouvre l'application une fois.")),
+              value: _background,
+              onChanged: (v) => setState(() => _background = v),
+            ),
+            if (_background && _batteryWarn)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: OutlinedButton.icon(
+                  key: const Key('sos-battery'),
+                  icon: const Icon(Icons.battery_alert_outlined),
+                  label: Text(context
+                      .tr("Autoriser l'appli en arrière-plan (batterie)")),
+                  onPressed: () async {
+                    await widget.native.openBatterySettings();
+                    final v = await widget.native.batteryOptimized();
+                    if (mounted) setState(() => _batteryWarn = v);
+                  },
+                ),
+              ),
+          ],
           const SizedBox(height: 4),
           CheckboxListTile(
             key: const Key('sos-consent'),
@@ -298,7 +310,7 @@ class _EmergencyContactScreenState
                   builder: (_) =>
                       const FallAlertScreen(seconds: 10, test: true))),
             ),
-            if (saved.background) ...[
+            if (saved.background && !_ios) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 key: const Key('sos-test-bg'),

@@ -75,7 +75,7 @@ class _ContactScreenState extends State<ContactScreen> {
               controller: _email, keyboardType: TextInputType.emailAddress),
           _label('Sujet'),
           DropdownButtonFormField<String>(
-            value: _subject,
+            isExpanded: true, value: _subject,
             items: [
               for (final s in _subjects)
                 DropdownMenuItem(value: s, child: Text(context.tr(s))),

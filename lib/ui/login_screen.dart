@@ -6,6 +6,7 @@ import 'package:caraudit/ui/account/legal_texts.dart';
 import 'package:caraudit/ui/email_auth_screen.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:flutter/gestures.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,7 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         decoration: TextDecoration.underline);
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: ScrollFill(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -71,7 +72,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(24)),
                   child: Image.asset('assets/images/logo_caraudit365.png',
-                      height: 120),
+                      height: MediaQuery.sizeOf(context).height < 640 ? 80 : 120),
                 ),
               ),
               const SizedBox(height: 28),
@@ -86,8 +87,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: context.muted, height: 1.4)),
               const Spacer(flex: 3),
-              SizedBox(
-                height: 54,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 54),
                 child: OutlinedButton(
                   key: const Key('google-sign-in'),
                   style: OutlinedButton.styleFrom(
@@ -104,16 +105,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       : Row(mainAxisSize: MainAxisSize.min, children: [
                           const _GoogleG(size: 22),
                           const SizedBox(width: 12),
-                          Text(context.tr('Continuer avec Google'),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1F1F1F))),
+                          Flexible(
+                            child: Text(context.tr('Continuer avec Google'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1F1F1F))),
+                          ),
                         ]),
                 ),
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                height: 54,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 54),
                 child: OutlinedButton.icon(
                   key: const Key('email-sign-in'),
                   onPressed: _busy

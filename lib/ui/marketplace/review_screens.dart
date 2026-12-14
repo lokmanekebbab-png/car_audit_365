@@ -44,13 +44,14 @@ class SellerRatingRow extends ConsumerWidget {
         child: Row(children: [
           Stars(r.average),
           const SizedBox(width: 6),
-          Text(
-              r.count == 0
-                  ? context.tr('Pas encore d\'avis')
-                  : context.tr('{a} · {n} avis',
-                      {'a': r.average.toStringAsFixed(1), 'n': r.count}),
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          const Spacer(),
+          Expanded(
+            child: Text(
+                r.count == 0
+                    ? context.tr('Pas encore d\'avis')
+                    : context.tr('{a} · {n} avis',
+                        {'a': r.average.toStringAsFixed(1), 'n': r.count}),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
           Icon(Icons.chevron_right, color: context.muted),
         ]),
       ),
@@ -74,11 +75,14 @@ class SellerReviewsScreen extends ConsumerWidget {
           Text(r.count == 0 ? '—' : r.average.toStringAsFixed(1),
               style: CaTheme.mono(size: 40, weight: FontWeight.w700)),
           const SizedBox(width: 14),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             Stars(r.average, size: 22),
             Text(context.tr('{n} avis d\'acheteurs vérifiés', {'n': r.count}),
                 style: TextStyle(color: context.muted)),
-          ]),
+          ])),
         ]),
         const SizedBox(height: 6),
         Text(

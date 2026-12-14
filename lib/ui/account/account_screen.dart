@@ -191,7 +191,7 @@ class AccountScreen extends ConsumerWidget {
         context: context,
         showDragHandle: true,
         builder: (c) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
               title: Text(c.tr('Langue du téléphone')),
               trailing: ref.read(accountProvider).lang == null
@@ -213,7 +213,7 @@ class AccountScreen extends ConsumerWidget {
                   Navigator.pop(c);
                 },
               ),
-          ]),
+          ])),
         ),
       );
 }
@@ -525,11 +525,16 @@ class _ProfileCard extends StatelessWidget {
                         SnackBar(content: Text(c.tr('Identifiant copié'))));
                   }
                 },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  alignment: AlignmentDirectional.centerStart,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('${c.tr('Mon identifiant')} ',
-                        style: TextStyle(color: c.muted, fontSize: 13)),
+                    Flexible(
+                      child: Text('${c.tr('Mon identifiant')} ',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: c.muted, fontSize: 13)),
+                    ),
                     Text(p.code,
                         style: CaTheme.mono(
                             size: 14,
@@ -545,8 +550,10 @@ class _ProfileCard extends StatelessWidget {
             Row(children: [
               const Icon(Icons.verified, size: 15, color: CaTheme.success),
               const SizedBox(width: 4),
-              Text(context.tr('Connecté avec Google'),
-                  style: const TextStyle(fontSize: 12.5)),
+              Flexible(
+                child: Text(context.tr('Connecté avec Google'),
+                    style: const TextStyle(fontSize: 12.5)),
+              ),
             ]),
           ]),
         ),

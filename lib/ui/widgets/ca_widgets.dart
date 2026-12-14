@@ -75,7 +75,10 @@ class PillButton extends StatelessWidget {
           customBorder:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           onTap: onPressed,
-          child: Padding(
+          // Zone tactile d'au moins 48 dp (recommandation Android / iOS).
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
             child: Text(label,
                 style: const TextStyle(

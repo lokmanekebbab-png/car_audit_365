@@ -67,7 +67,17 @@ class MainScreenState extends State<MainScreen> {
                     KeepAlivePage(child: AccountScreen()),
                   ],
                 ),
-                bottomNavigationBar: NavigationBar(
+                // Libellés des onglets à taille fixe (5 onglets côte à côte :
+                // une grande police les couperait en deux lignes).
+                bottomNavigationBar: MediaQuery.withNoTextScaling(
+                    child: NavigationBar(
+                  // Paysage / petit écran : barre plus basse, libellé de
+                  // l'onglet actif seulement.
+                  height: MediaQuery.sizeOf(context).height < 500 ? 60 : null,
+                  labelBehavior: MediaQuery.sizeOf(context).height < 500 ||
+                          MediaQuery.sizeOf(context).width < 360
+                      ? NavigationDestinationLabelBehavior.onlyShowSelected
+                      : null,
                   selectedIndex: _index,
                   onDestinationSelected: goTo,
                   destinations: [
@@ -97,7 +107,7 @@ class MainScreenState extends State<MainScreen> {
                       label: context.tr('Compte'),
                     ),
                   ],
-                ),
+                )),
               ),
             ),
           ),

@@ -651,7 +651,7 @@ Future<void> openStoryComposer(BuildContext context, WidgetRef ref) async {
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
           leading: const Icon(Icons.photo_camera_outlined),
           title: Text(c.tr('Prendre une photo')),
@@ -672,7 +672,7 @@ Future<void> openStoryComposer(BuildContext context, WidgetRef ref) async {
           title: Text(c.tr('Texte')),
           onTap: () => Navigator.pop(c, 'text'),
         ),
-      ]),
+      ])),
     ),
   );
   if (choice == null || !context.mounted) return;

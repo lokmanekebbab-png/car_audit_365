@@ -39,6 +39,7 @@ import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/reports/reports_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/radar_scope.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:caraudit/safety/sos.dart';
 import 'package:caraudit/ui/safety/emergency_contact_screen.dart';
 import 'package:caraudit/report/local_vehicle_db.dart';
@@ -149,8 +150,19 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     EmergencyContact? sosContact,
     String? tap,
     Future<void> Function(WidgetTester)? before}) async {
-  tester.view.physicalSize = const Size(1080, 2280);
+  // Profil d'écran (audit « tous les téléphones ») : CA_SCREEN=largeurxhauteur
+  // en points logiques, CA_SCALE=taille de police du téléphone.
+  final env = Platform.environment;
+  final screen = env['CA_SCREEN']?.split('x').map(double.parse).toList();
   tester.view.devicePixelRatio = 2.75;
+  tester.view.physicalSize = screen == null
+      ? const Size(1080, 2280)
+      : Size(screen[0] * 2.75, screen[1] * 2.75);
+  final scale = double.tryParse(env['CA_SCALE'] ?? '');
+  if (scale != null) {
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
   final acc = (account ?? const AccountState(loaded: true))
       .copyWith(themeMode: mode, lang: lang);
   await tester.pumpWidget(ProviderScope(
@@ -192,6 +204,7 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: responsiveAppBuilder,
       home: home,
     ),
   ));
@@ -241,8 +254,14 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     });
     await tester.pumpAndSettle();
   }
+  if (Platform.environment['CA_A11Y'] != null) {
+    // Zones tactiles d'au moins 48 dp : signalées sans faire échouer.
+    final r = await androidTapTargetGuideline.evaluate(tester);
+    if (!r.passed) debugPrint('CIBLE-TACTILE $name\n${r.reason}');
+  }
   await expectLater(
-      find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
+      find.byType(MaterialApp), matchesGoldenFile(
+          'out/${Platform.environment['CA_OUT'] ?? ''}$name.png'));
   if (!settle) {
     await tester.pumpWidget(const SizedBox());
   }

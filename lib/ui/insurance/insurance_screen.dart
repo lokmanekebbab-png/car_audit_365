@@ -206,9 +206,11 @@ class _LevelBadge extends StatelessWidget {
     return Row(children: [
       Icon(i, size: 16, color: c),
       const SizedBox(width: 6),
-      Text(context.tr(t),
-          style:
-              TextStyle(fontSize: 12.5, color: c, fontWeight: FontWeight.w600)),
+      Flexible(
+        child: Text(context.tr(t),
+            style: TextStyle(
+                fontSize: 12.5, color: c, fontWeight: FontWeight.w600)),
+      ),
     ]);
   }
 }

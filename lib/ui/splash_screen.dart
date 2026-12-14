@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:caraudit/helpers/crash_guard.dart';
 import 'dart:math' as math;
 
 import 'package:caraudit/auth/auth_service.dart';
@@ -66,7 +68,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       return;
     }
     _c.forward().whenComplete(_leave);
+    // Filet de sécurité : si l'animation est suspendue (appli mise en
+    // arrière-plan, animations désactivées…), on quitte quand même l'écran.
+    _failsafe = Timer(SplashScreen.total + const Duration(seconds: 2), _leave);
   }
+
+  Timer? _failsafe;
 
   double get _secs => SplashScreen.total.inMilliseconds / 1000;
 
@@ -74,8 +81,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   Future<void> _leave() async {
     if (_left || !mounted) return;
     _left = true;
-    final signedIn = ref.read(authServiceProvider).currentUser != null;
-    final guest = await GuestMode.get();
+    _failsafe?.cancel();
+    var signedIn = false;
+    try {
+      signedIn = ref.read(authServiceProvider).currentUser != null;
+    } catch (e, s) {
+      CrashGuard.record(e, s);
+    }
+    final guest = await CrashGuard.safe(GuestMode.get, false,
+        max: const Duration(seconds: 3));
     if (!mounted) return;
     AppNavigator.fadeInPushReplacement(
         context, signedIn || guest ? const MainScreen() : const LoginScreen());
@@ -83,6 +97,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   void dispose() {
+    _failsafe?.cancel();
     _c.dispose();
     super.dispose();
   }

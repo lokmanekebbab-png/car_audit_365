@@ -179,60 +179,68 @@ class _RadarScanViewState extends State<RadarScanView>
               final turns = (RadarScanView.debugFreezeAt ?? 0) +
                   (_c.lastElapsedDuration?.inMilliseconds ?? 0) / 2000;
               final step = turns.floor().clamp(0, _steps.length - 1);
-              return Column(mainAxisSize: MainAxisSize.min, children: [
-                RadarScope(size: 230, sweep: _c.value),
-                const SizedBox(height: 26),
-                RadarLabel(context.tr('Scan en cours'),
-                    color: context.isDark ? CaTheme.yellow : CaTheme.ink),
-                const SizedBox(height: 8),
-                Text(widget.title ?? context.tr('Recherche du véhicule'),
-                    style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.w700)),
-                if (widget.vin != null) ...[
-                  const SizedBox(height: 6),
-                  Text(widget.vin!,
-                      style: CaTheme.mono(
-                          size: 14, letterSpacing: 2, color: context.muted)),
-                ],
-                const SizedBox(height: 22),
-                for (var i = 0; i < _steps.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: SizedBox(
-                      width: 250,
-                      child: Row(children: [
-                        GlowDot(
-                            i < step
-                                ? CaTheme.success
-                                : i == step
-                                    ? CaTheme.yellow
-                                    : context.cs.outline,
-                            size: 7),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(context.tr(_steps[i]),
-                              style: CaTheme.mono(
-                                  size: 12.5,
-                                  color: i <= step
-                                      ? context.cs.onSurface
-                                      : context.muted)),
-                        ),
-                        Text(
-                            i < step
-                                ? 'OK'
-                                : i == step
-                                    ? '…'
-                                    : '',
-                            style: CaTheme.mono(
-                                size: 12,
-                                weight: FontWeight.w700,
-                                color: i < step
+              // Petit écran ou paysage : radar réduit, et la liste défile.
+              final h = MediaQuery.sizeOf(context).height;
+              return SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    RadarScope(
+                        size: (h * .32).clamp(120.0, 230.0), sweep: _c.value),
+                    const SizedBox(height: 26),
+                    RadarLabel(context.tr('Scan en cours'),
+                        color: context.isDark ? CaTheme.yellow : CaTheme.ink),
+                    const SizedBox(height: 8),
+                    Text(widget.title ?? context.tr('Recherche du véhicule'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.w700)),
+                    if (widget.vin != null) ...[
+                      const SizedBox(height: 6),
+                      Text(widget.vin!,
+                          style: CaTheme.mono(
+                              size: 14,
+                              letterSpacing: 2,
+                              color: context.muted)),
+                    ],
+                    const SizedBox(height: 22),
+                    for (var i = 0; i < _steps.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: SizedBox(
+                          width: 250,
+                          child: Row(children: [
+                            GlowDot(
+                                i < step
                                     ? CaTheme.success
-                                    : context.muted)),
-                      ]),
-                    ),
-                  ),
-              ]);
+                                    : i == step
+                                        ? CaTheme.yellow
+                                        : context.cs.outline,
+                                size: 7),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(context.tr(_steps[i]),
+                                  style: CaTheme.mono(
+                                      size: 12.5,
+                                      color: i <= step
+                                          ? context.cs.onSurface
+                                          : context.muted)),
+                            ),
+                            Text(
+                                i < step
+                                    ? 'OK'
+                                    : i == step
+                                        ? '…'
+                                        : '',
+                                style: CaTheme.mono(
+                                    size: 12,
+                                    weight: FontWeight.w700,
+                                    color: i < step
+                                        ? CaTheme.success
+                                        : context.muted)),
+                          ]),
+                        ),
+                      ),
+                  ]));
             },
           ),
         ),
