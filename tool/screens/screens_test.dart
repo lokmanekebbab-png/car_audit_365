@@ -44,6 +44,8 @@ import 'package:caraudit/safety/sos.dart';
 import 'package:caraudit/ui/safety/emergency_contact_screen.dart';
 import 'package:caraudit/report/local_vehicle_db.dart';
 import 'package:caraudit/report/car_report.dart';
+import 'package:caraudit/ui/guide/guide_content.dart';
+import 'package:caraudit/ui/guide/guide_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -1943,5 +1945,29 @@ void main() {
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await shot(t, 'grande_police_2_compte', const AccountScreen(),
         user: luka, scroll: 900);
+  });
+  // Guide d'utilisation (premier lancement + parties).
+  testWidgets('guide 1 accueil',
+      (t) => shot(t, 'guide_1_accueil', const GuideScreen(firstRun: true)));
+  testWidgets('guide 2 bas',
+      (t) => shot(t, 'guide_2_bas', const GuideScreen(firstRun: true),
+          scroll: 900));
+  testWidgets('guide 3 rapport',
+      (t) => shot(t, 'guide_3_rapport',
+          GuideTopicScreen(topic: kGuideTopics[2], initialStep: 3)));
+  testWidgets('guide 4 marketplace sombre',
+      (t) => shot(t, 'guide_4_vendre',
+          GuideTopicScreen(topic: kGuideTopics[4]),
+          mode: ThemeMode.dark));
+  testWidgets('guide 5 arabe',
+      (t) => shot(t, 'guide_5_arabe', const GuideScreen(firstRun: true),
+          lang: AppLang.ar));
+  testWidgets('guide 6 anglais etape',
+      (t) => shot(t, 'guide_6_anglais',
+          GuideTopicScreen(topic: kGuideTopics[0], initialStep: 1),
+          lang: AppLang.en));
+  testWidgets('guide 7 compte', (t) async {
+    await shot(t, 'guide_7_compte', const AccountScreen(),
+        user: luka, scroll: 1300);
   });
 }

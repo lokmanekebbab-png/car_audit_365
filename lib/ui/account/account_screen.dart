@@ -9,6 +9,7 @@ import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/ui/account/contact_screen.dart';
 import 'package:caraudit/ui/account/legal_screen.dart';
 import 'package:caraudit/ui/account/legal_texts.dart';
+import 'package:caraudit/ui/guide/guide_screen.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
@@ -56,11 +57,13 @@ class AccountScreen extends ConsumerWidget {
         );
 
     Widget tile(IconData? icon, String title,
-            {Widget? trailing,
+            {Key? key,
+            Widget? trailing,
             VoidCallback? onTap,
             Color? color,
             String? subtitle}) =>
         ListTile(
+          key: key,
           leading: icon == null
               ? null
               : Icon(icon, color: color ?? context.muted, size: 22),
@@ -143,6 +146,9 @@ class AccountScreen extends ConsumerWidget {
                 onTap: () => _pickLanguage(context, ref)),
           ]),
           group(label: 'Aide', children: [
+            tile(Icons.help_outline, "Guide d'utilisation",
+                key: const Key('account-guide'),
+                onTap: () => push(const GuideScreen())),
             tile(null, 'Contacte-nous',
                 onTap: () => push(const ContactScreen())),
           ]),
