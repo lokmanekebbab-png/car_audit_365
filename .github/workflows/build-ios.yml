@@ -16,8 +16,8 @@ on:
 
 jobs:
   build:
-    # Mac fourni par GitHub (macos-15 manquait de machines le 14/12/2026).
-    runs-on: macos-latest
+    # Mac Intel : les Mac arm64 de GitHub manquaient de machines (14/12/2026).
+    runs-on: macos-15-intel
     timeout-minutes: 60
 
     steps:
