@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Caraudit</string>
+	<string>CarAudit365</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>caraudit</string>
+	<string>CarAudit365</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,6 +31,7 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
@@ -46,9 +47,33 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>App needs access to your Library to select car or car papers images</string>
+	<string>CarAudit365 utilise tes photos pour ajouter des images de voiture, de pièces, de factures ou de la carte grise.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>CarAudit365 enregistre les photos et rapports que tu choisis de sauvegarder.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>App needs access to your Camera to select car or car papers images</string>
+	<string>CarAudit365 utilise la caméra pour scanner le VIN et la carte grise, photographier la voiture et passer des appels vidéo.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>CarAudit365 utilise le micro pour les messages vocaux, les appels et les vidéos.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>CarAudit365 utilise ta position pour l'envoyer à ton contact d'urgence ou aux secours lors d'un signalement.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>CarAudit365 utilise les capteurs de mouvement pour détecter une chute ou un choc violent.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+		<string>tel</string>
+		<string>sms</string>
+		<string>https</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>fr</string>
+		<string>ar</string>
+		<string>en</string>
+		<string>zh</string>
+	</array>
 
 </dict>
 </plist>

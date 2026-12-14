@@ -1,0 +1,65 @@
+# Compile la version iPhone de CarAudit365 sur les Mac de GitHub (gratuit :
+# dépôt public). Résultat : CarAudit365.ipa dans « Artifacts » en bas du run.
+#
+# L'IPA n'est PAS signée (pas de compte Apple Developer) : pour l'installer,
+# Sideloadly ou AltStore la signent avec ton identifiant Apple (gratuit,
+# valable 7 jours) depuis un PC Windows ou un Mac.
+# Avec un compte Apple Developer (99 $/an), on ajoutera la signature et
+# l'envoi automatique vers TestFlight / App Store.
+
+name: Build iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [firebase-google-login, claude/project-thread-8mqymk]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - uses: actions/cache@v4
+        with:
+          path: ios/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('pubspec.lock', 'ios/Podfile') }}
+
+      - run: cd ios && pod install --repo-update
+
+      # Mêmes clés facultatives que l'APK Android (voir build-apk.yml).
+      - name: Build iOS (non signé)
+        run: >
+          flutter build ios --release --no-codesign
+          --dart-define=API_NINJAS_KEY=${{ secrets.API_NINJAS_KEY }}
+          --dart-define=CARAPI_DEV_KEY=${{ secrets.CARAPI_DEV_KEY }}
+          --dart-define=AUTO_DEV_KEY=${{ secrets.AUTO_DEV_KEY }}
+          --dart-define=CARSXE_KEY=${{ secrets.CARSXE_KEY }}
+          --dart-define=SINOAUTO_KEY=${{ secrets.SINOAUTO_KEY }}
+          --dart-define=VEHICLEAPI_KEY=${{ secrets.VEHICLEAPI_KEY }}
+          --dart-define=CARDOG_KEY=${{ secrets.CARDOG_KEY }}
+          --dart-define=REGCHECK_USERNAME=${{ secrets.REGCHECK_USERNAME }}
+          --dart-define=REGCHECK_API_KEY=${{ secrets.REGCHECK_API_KEY }}
+
+      - name: Création de l'IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qry CarAudit365.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarAudit365-iphone-ipa
+          path: build/ipa/CarAudit365.ipa
+          compression-level: 0
+          retention-days: 30

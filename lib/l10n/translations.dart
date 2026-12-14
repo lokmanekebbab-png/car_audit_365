@@ -1092,6 +1092,11 @@ const Map<String, Tr> kTranslations = {
       'رقم غير صالح (مثال: 0661 23 45 67).',
       'Invalid number (e.g. 0661 23 45 67).',
       '号码无效（例如 0661 23 45 67）。'),
+  "Sur iPhone, l'alerte ouvre un SMS pré-rempli avec ta position : il suffit d'appuyer sur Envoyer. iOS ne permet pas l'envoi automatique ni la surveillance quand l'application est fermée.":
+      Tr(
+          'على آيفون، يفتح التنبيه رسالة SMS جاهزة بموقعك: يكفي الضغط على إرسال. لا يسمح iOS بالإرسال التلقائي ولا بالمراقبة عندما يكون التطبيق مغلقًا.',
+          'On iPhone, the alert opens a pre-filled SMS with your location: just tap Send. iOS does not allow automatic sending or monitoring while the app is closed.',
+          '在 iPhone 上，警报会打开一条已填好位置的短信，只需点击发送。iOS 不允许自动发送，也不允许在应用关闭时进行监测。'),
   'Envoyer le SMS automatiquement':
       Tr('إرسال الرسالة تلقائيًا', 'Send the SMS automatically', '自动发送短信'),
   "Sinon, l'application SMS s'ouvre avec le message et il faut appuyer sur Envoyer.":
