@@ -49,6 +49,9 @@ abstract class AuthService {
   Stream<AppUser?> userChanges();
   Future<AppUser> signInWithGoogle();
 
+  /// « Continuer avec Apple » (Android et iPhone, via Firebase).
+  Future<AppUser> signInWithApple();
+
   /// Connexion par e-mail et mot de passe (gratuit sur le plan Spark).
   Future<AppUser> signInWithEmail(String email, String password);
 
@@ -135,6 +138,49 @@ class FirebaseAuthService implements AuthService {
       if (s.contains('sign_in_canceled') || s.contains('ApiException: 12501')) {
         throw const AuthException(AuthFailure.cancelled);
       }
+      throw AuthException(AuthFailure.unknown, s);
+    }
+  }
+
+  @override
+  Future<AppUser> signInWithApple() async {
+    if (!available) throw const AuthException(AuthFailure.notConfigured);
+    try {
+      // iPhone : fenêtre Apple native. Android : page de connexion Apple
+      // ouverte par Firebase (même compte Apple, même utilisateur).
+      final provider = AppleAuthProvider()
+        ..addScope('email')
+        ..addScope('name');
+      final res = await FirebaseAuth.instance.signInWithProvider(provider);
+      final user = _map(res.user)!;
+      await UserProfileStore.save(user,
+          isNew: res.additionalUserInfo?.isNewUser ?? false, provider: 'apple');
+      return user;
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(
+          switch (e.code) {
+            'network-request-failed' => AuthFailure.network,
+            'canceled' ||
+            'cancelled' ||
+            'web-context-canceled' ||
+            'web-context-cancelled' ||
+            'user-cancelled' =>
+              AuthFailure.cancelled,
+            'operation-not-allowed' ||
+            'invalid-credential' ||
+            'missing-or-invalid-nonce' =>
+              AuthFailure.notConfigured,
+            _ => AuthFailure.unknown,
+          },
+          e.code);
+    } catch (e) {
+      final s = '$e';
+      // iOS : 1001 = annulé ; 1000 = capacité « Sign in with Apple »
+      // absente (compte Apple Developer requis).
+      if (s.contains('1001') || s.contains('canceled')) {
+        throw const AuthException(AuthFailure.cancelled);
+      }
+      if (s.contains('1000')) throw AuthException(AuthFailure.notConfigured, s);
       throw AuthException(AuthFailure.unknown, s);
     }
   }

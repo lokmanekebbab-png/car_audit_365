@@ -962,12 +962,12 @@ const Map<String, Tr> kTranslations = {
       Tr("حادث واحد مسجّل", "1 recorded claim", "已登记 1 起事故"),
   "{n} sinistres enregistrés":
       Tr("{n} حوادث مسجّلة", "{n} recorded claims", "已登记 {n} 起事故"),
-  "dont {n} photos des dommages": Tr("منها {n} صورة للأضرار",
-      "including {n} damage photos", "其中 {n} 张损坏照片"),
-  "Dates, dégâts, dossiers d'assurance et photos : débloque-les avec le rapport complet":
-      Tr("التواريخ والأضرار وملفات التأمين والصور: افتحها مع التقرير الكامل",
-          "Dates, damage, insurance files and photos: unlock them with the full report",
-          "日期、损坏情况、保险档案和照片：购买完整报告即可查看"),
+  "dont {n} photos des dommages": Tr(
+      "منها {n} صورة للأضرار", "including {n} damage photos", "其中 {n} 张损坏照片"),
+  "Dates, dégâts, dossiers d'assurance et photos : débloque-les avec le rapport complet": Tr(
+      "التواريخ والأضرار وملفات التأمين والصور: افتحها مع التقرير الكامل",
+      "Dates, damage, insurance files and photos: unlock them with the full report",
+      "日期、损坏情况、保险档案和照片：购买完整报告即可查看"),
   "{n} photo(s) de cette voiture dans la base CarAudit365": Tr(
       "{n} صورة لهذه السيارة في قاعدة CarAudit365",
       "{n} photo(s) of this car in the CarAudit365 database",
@@ -1106,11 +1106,20 @@ const Map<String, Tr> kTranslations = {
       'رقم غير صالح (مثال: 0661 23 45 67).',
       'Invalid number (e.g. 0661 23 45 67).',
       '号码无效（例如 0661 23 45 67）。'),
-  "Sur iPhone, l'alerte ouvre un SMS pré-rempli avec ta position : il suffit d'appuyer sur Envoyer. iOS ne permet pas l'envoi automatique ni la surveillance quand l'application est fermée.":
-      Tr(
-          'على آيفون، يفتح التنبيه رسالة SMS جاهزة بموقعك: يكفي الضغط على إرسال. لا يسمح iOS بالإرسال التلقائي ولا بالمراقبة عندما يكون التطبيق مغلقًا.',
-          'On iPhone, the alert opens a pre-filled SMS with your location: just tap Send. iOS does not allow automatic sending or monitoring while the app is closed.',
-          '在 iPhone 上，警报会打开一条已填好位置的短信，只需点击发送。iOS 不允许自动发送，也不允许在应用关闭时进行监测。'),
+  "Sur iPhone, l'alerte ouvre un SMS pré-rempli avec ta position : il suffit d'appuyer sur Envoyer. iOS ne permet pas l'envoi automatique ni la surveillance quand l'application est fermée.": Tr(
+      'على آيفون، يفتح التنبيه رسالة SMS جاهزة بموقعك: يكفي الضغط على إرسال. لا يسمح iOS بالإرسال التلقائي ولا بالمراقبة عندما يكون التطبيق مغلقًا.',
+      'On iPhone, the alert opens a pre-filled SMS with your location: just tap Send. iOS does not allow automatic sending or monitoring while the app is closed.',
+      '在 iPhone 上，警报会打开一条已填好位置的短信，只需点击发送。iOS 不允许自动发送，也不允许在应用关闭时进行监测。'),
+  'Continuer avec Apple':
+      Tr('المتابعة باستخدام Apple', 'Continue with Apple', '通过 Apple 继续'),
+  "La connexion Apple n'est pas encore activée sur cette version.": Tr(
+      'تسجيل الدخول عبر Apple غير مفعّل بعد في هذه النسخة.',
+      'Sign in with Apple is not enabled in this version yet.',
+      '此版本尚未启用 Apple 登录。'),
+  'Connexion Apple impossible. Réessaie plus tard.': Tr(
+      'تعذّر تسجيل الدخول عبر Apple. حاول لاحقًا.',
+      'Apple sign-in failed. Try again later.',
+      'Apple 登录失败，请稍后再试。'),
   'Envoyer le SMS automatiquement':
       Tr('إرسال الرسالة تلقائيًا', 'Send the SMS automatically', '自动发送短信'),
   "Sinon, l'application SMS s'ouvre avec le message et il faut appuyer sur Envoyer.":
@@ -1363,11 +1372,25 @@ const Map<String, Tr> kTranslations = {
       "Your password is handled by Google Firebase: CarAudit365 never sees it.",
       "你的密码由Google Firebase管理：CarAudit365永远看不到。"),
   // Erreurs de paiement
-  "Ta session a expiré. Déconnecte-toi puis reconnecte-toi, et réessaie.": Tr("انتهت جلستك. سجّل الخروج ثم الدخول من جديد وأعد المحاولة.", "Your session has expired. Sign out, sign back in and try again.", "会话已过期。请退出后重新登录再试。"),
-  "Le serveur CarAudit365 n’est pas à jour pour ce paiement. Réessaie plus tard.": Tr("خادم CarAudit365 غير محدّث لهذا الدفع. أعد المحاولة لاحقًا.", "The CarAudit365 server is not up to date for this payment. Try again later.", "CarAudit365 服务器尚未支持此付款，请稍后再试。"),
-  "Numéro VIN invalide (17 caractères).": Tr("رقم الهيكل غير صالح (17 حرفًا).", "Invalid VIN (17 characters).", "车辆识别码无效（17 位）。"),
-  "Ce paiement appartient à un autre compte.": Tr("هذا الدفع تابع لحساب آخر.", "This payment belongs to another account.", "此付款属于另一个账户。"),
-  "Chargily Pay refuse le paiement pour le moment. Réessaie plus tard.": Tr("Chargily Pay يرفض الدفع حاليًا. أعد المحاولة لاحقًا.", "Chargily Pay is refusing the payment right now. Try again later.", "Chargily Pay 暂时拒绝付款，请稍后再试。"),
-  "Erreur du serveur CarAudit365. Réessaie plus tard.": Tr("خطأ في خادم CarAudit365. أعد المحاولة لاحقًا.", "CarAudit365 server error. Try again later.", "CarAudit365 服务器错误，请稍后再试。"),
+  "Ta session a expiré. Déconnecte-toi puis reconnecte-toi, et réessaie.": Tr(
+      "انتهت جلستك. سجّل الخروج ثم الدخول من جديد وأعد المحاولة.",
+      "Your session has expired. Sign out, sign back in and try again.",
+      "会话已过期。请退出后重新登录再试。"),
+  "Le serveur CarAudit365 n’est pas à jour pour ce paiement. Réessaie plus tard.": Tr(
+      "خادم CarAudit365 غير محدّث لهذا الدفع. أعد المحاولة لاحقًا.",
+      "The CarAudit365 server is not up to date for this payment. Try again later.",
+      "CarAudit365 服务器尚未支持此付款，请稍后再试。"),
+  "Numéro VIN invalide (17 caractères).": Tr("رقم الهيكل غير صالح (17 حرفًا).",
+      "Invalid VIN (17 characters).", "车辆识别码无效（17 位）。"),
+  "Ce paiement appartient à un autre compte.": Tr("هذا الدفع تابع لحساب آخر.",
+      "This payment belongs to another account.", "此付款属于另一个账户。"),
+  "Chargily Pay refuse le paiement pour le moment. Réessaie plus tard.": Tr(
+      "Chargily Pay يرفض الدفع حاليًا. أعد المحاولة لاحقًا.",
+      "Chargily Pay is refusing the payment right now. Try again later.",
+      "Chargily Pay 暂时拒绝付款，请稍后再试。"),
+  "Erreur du serveur CarAudit365. Réessaie plus tard.": Tr(
+      "خطأ في خادم CarAudit365. أعد المحاولة لاحقًا.",
+      "CarAudit365 server error. Try again later.",
+      "CarAudit365 服务器错误，请稍后再试。"),
   "code": Tr("الرمز", "code", "代码"),
 };

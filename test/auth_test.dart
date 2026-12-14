@@ -33,6 +33,8 @@ class FakeAuth implements AuthService {
   }
 
   @override
+  Future<AppUser> signInWithApple() async => signInWithGoogle();
+  @override
   Future<AppUser> signInWithEmail(String email, String password) async =>
       throw const AuthException(AuthFailure.wrongPassword);
   @override
