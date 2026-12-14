@@ -958,6 +958,16 @@ const Map<String, Tr> kTranslations = {
   // Photo du véhicule, base partagée, aperçu gratuit
   "Informations de base": Tr("المعلومات الأساسية", "Basic information", "基本信息"),
   "Gratuit": Tr("مجاني", "Free", "免费"),
+  "1 sinistre enregistré":
+      Tr("حادث واحد مسجّل", "1 recorded claim", "已登记 1 起事故"),
+  "{n} sinistres enregistrés":
+      Tr("{n} حوادث مسجّلة", "{n} recorded claims", "已登记 {n} 起事故"),
+  "dont {n} photos des dommages": Tr("منها {n} صورة للأضرار",
+      "including {n} damage photos", "其中 {n} 张损坏照片"),
+  "Dates, dégâts, dossiers d'assurance et photos : débloque-les avec le rapport complet":
+      Tr("التواريخ والأضرار وملفات التأمين والصور: افتحها مع التقرير الكامل",
+          "Dates, damage, insurance files and photos: unlock them with the full report",
+          "日期、损坏情况、保险档案和照片：购买完整报告即可查看"),
   "{n} photo(s) de cette voiture dans la base CarAudit365": Tr(
       "{n} صورة لهذه السيارة في قاعدة CarAudit365",
       "{n} photo(s) of this car in the CarAudit365 database",

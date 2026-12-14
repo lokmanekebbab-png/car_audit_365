@@ -202,6 +202,7 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
                     ),
                     const SizedBox(height: 16),
                     _BaseInfo(d),
+                    _AccidentsTeaser(d.vin, onUnlock: () => _getReport(d)),
                     _CommunityTeaser(d, onUnlock: () => _getReport(d)),
                     const SizedBox(height: 20),
                     Text(context.tr('Ce que contient le rapport complet'),
@@ -372,6 +373,79 @@ class _LocalCover extends ConsumerWidget {
           aspectRatio: 16 / 10,
           child: Image.asset(own.first,
               key: const Key('preview-cover'), fit: BoxFit.cover),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sinistres enregistrés dans la base CarAudit365 : nombre et période
+/// visibles dès la recherche, détails et photos réservés au rapport.
+class _AccidentsTeaser extends ConsumerWidget {
+  final String vin;
+  final VoidCallback onUnlock;
+  const _AccidentsTeaser(this.vin, {required this.onUnlock});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final acc =
+        ref.watch(_localCarProvider(vin)).valueOrNull?.accidents ?? const [];
+    if (acc.isEmpty) return const SizedBox.shrink();
+    final years = acc.map((a) => a.date?.year).whereType<int>().toList()
+      ..sort();
+    final photos = acc.fold<int>(0, (n, a) => n + a.photos.length);
+    final period = years.isEmpty
+        ? ''
+        : years.first == years.last
+            ? ' (${years.first})'
+            : ' (${years.first} – ${years.last})';
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: CaTheme.warning.withValues(alpha: .14),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          key: const Key('preview-accidents'),
+          onTap: onUnlock,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              const Icon(Icons.car_crash_outlined,
+                  color: CaTheme.warning, size: 34),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          (acc.length == 1
+                                  ? context.tr('1 sinistre enregistré')
+                                  : context.tr('{n} sinistres enregistrés',
+                                      {'n': acc.length})) +
+                              period,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w800)),
+                      if (photos > 0) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                            context.tr(
+                                'dont {n} photos des dommages', {'n': photos}),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600)),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                          context.tr(
+                              'Dates, dégâts, dossiers d\'assurance et photos : débloque-les avec le rapport complet'),
+                          style:
+                              TextStyle(color: context.muted, fontSize: 12.5)),
+                    ]),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.lock_outline, color: context.muted),
+            ]),
+          ),
         ),
       ),
     );
