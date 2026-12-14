@@ -51,7 +51,7 @@ Future<String?> scanVinWithCamera(BuildContext context) async {
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(c.tr('Quel numéro est le VIN ?'),
@@ -66,7 +66,7 @@ Future<String?> scanVinWithCamera(BuildContext context) async {
                     letterSpacing: 1.2, fontWeight: FontWeight.w600)),
             onTap: () => Navigator.pop(c, v),
           ),
-      ]),
+      ])),
     ),
   );
 }
@@ -80,7 +80,7 @@ Future<CarteGriseData?> scanCarteGrise(BuildContext context) async {
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
             leading: const Icon(Icons.photo_camera_outlined),
             title: Text(c.tr('Prendre la carte grise en photo')),
@@ -89,7 +89,7 @@ Future<CarteGriseData?> scanCarteGrise(BuildContext context) async {
             leading: const Icon(Icons.photo_library_outlined),
             title: Text(c.tr('Choisir une photo')),
             onTap: () => Navigator.pop(c, ImageSource.gallery)),
-      ]),
+      ])),
     ),
   );
   if (source == null || !context.mounted) return null;

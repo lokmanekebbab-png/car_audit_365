@@ -489,7 +489,7 @@ class ReelPage extends ConsumerWidget {
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!mine)
             ListTile(
               leading: const Icon(Icons.flag_outlined),
@@ -508,7 +508,7 @@ class ReelPage extends ConsumerWidget {
               title: Text(c.tr('Masquer (modération)')),
               onTap: () => Navigator.pop(c, 'hide'),
             ),
-        ]),
+        ])),
       ),
     );
     if (!context.mounted) return;
@@ -823,7 +823,7 @@ Future<void> openReelComposer(BuildContext context, WidgetRef ref) async {
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
           leading: const Icon(Icons.video_library_outlined),
           title: Text(c.tr('Choisir une vidéo de la galerie')),
@@ -835,7 +835,7 @@ Future<void> openReelComposer(BuildContext context, WidgetRef ref) async {
               c.tr('Filmer maintenant ({n} s max.)', {'n': kReelMaxSeconds})),
           onTap: () => Navigator.pop(c, ImageSource.camera),
         ),
-      ]),
+      ])),
     ),
   );
   if (src == null || !context.mounted) return;

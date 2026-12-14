@@ -15,6 +15,7 @@ import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/ui/marketplace/parts_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -673,7 +674,7 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
                 crossAxisCount: 3,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: 1.35,
+                childAspectRatio: gridRatio(context, 1.25),
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
                 children: [

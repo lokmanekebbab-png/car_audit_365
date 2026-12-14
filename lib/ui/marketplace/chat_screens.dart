@@ -513,7 +513,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         context: context,
         showDragHandle: true,
         builder: (c) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
               title: Text(c.tr('Prendre une photo')),
@@ -566,7 +566,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 _shareLocation();
               },
             ),
-          ]),
+          ])),
         ),
       );
 
@@ -616,7 +616,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.lock, color: CaTheme.success),
         title: Text(c.tr('Chiffrement de bout en bout')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(c.tr(
               'Compare ce code de sécurité avec celui affiché sur le téléphone de ton interlocuteur. S\'ils sont identiques, personne ne peut lire vos échanges.')),
           const SizedBox(height: 14),
@@ -624,7 +624,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               textAlign: TextAlign.center,
               style: CaTheme.mono(
                   size: 16, weight: FontWeight.w700, letterSpacing: 1)),
-        ]),
+        ])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c), child: const Text('OK')),

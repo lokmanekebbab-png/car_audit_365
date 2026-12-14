@@ -164,7 +164,7 @@ class _BoostSheetState extends State<BoostSheet> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-        child: Column(
+        child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -234,7 +234,7 @@ class _BoostSheetState extends State<BoostSheet> {
                       'Paiement sécurisé Edahabia ou CIB. Le boost démarre dès la confirmation du paiement.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: context.muted, fontSize: 12)),
-            ]),
+            ])),
       ),
     );
   }
@@ -275,9 +275,11 @@ class _PlanTile extends StatelessWidget {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Text(plan.label(context),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 16)),
+                Flexible(
+                  child: Text(plan.label(context),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
                 if (best) ...[
                   const SizedBox(width: 8),
                   Container(

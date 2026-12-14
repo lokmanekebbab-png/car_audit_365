@@ -12,6 +12,7 @@ import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/marketplace/reels_screens.dart';
 import 'package:caraudit/ui/marketplace/stories_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -30,8 +31,8 @@ class MarketplaceScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
               Row(children: [
-                const CaLogoTitle(height: 26),
-                const Spacer(),
+                const Expanded(
+                    child: FitLine(CaLogoTitle(height: 26))),
                 const MessagesIconButton(),
                 IconButton(
                   tooltip: context.tr('Mon espace'),

@@ -14,6 +14,7 @@ import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/check/vin_scanner.dart';
 import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,7 +130,7 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
         context: context,
         showDragHandle: true,
         builder: (c) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
                 leading: const Icon(Icons.photo_camera),
                 title: Text(c.tr('Prendre une photo')),
@@ -162,7 +163,7 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
                   Navigator.pop(c);
                   _addMedia(video: true, live: false);
                 }),
-          ]),
+          ])),
         ),
       );
 
@@ -307,7 +308,7 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: .78,
+            childAspectRatio: gridRatio(context, .78),
             children: [
               for (final t in MaintenanceType.values)
                 InkWell(

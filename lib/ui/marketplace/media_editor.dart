@@ -103,7 +103,7 @@ Future<ListingMedia?> pickMediaItem(BuildContext context,
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
             leading: const Icon(Icons.videocam_outlined),
             title: Text(c.tr('Filmer une vidéo')),
@@ -112,7 +112,7 @@ Future<ListingMedia?> pickMediaItem(BuildContext context,
             leading: const Icon(Icons.video_library_outlined),
             title: Text(c.tr('Choisir dans la galerie')),
             onTap: () => Navigator.pop(c, ImageSource.gallery)),
-      ]),
+      ])),
     ),
   );
   if (src == null) return null;
@@ -190,7 +190,7 @@ class MediaEditor extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!m.video && !cover)
             ListTile(
                 leading: const Icon(Icons.star_outline),
@@ -206,7 +206,7 @@ class MediaEditor extends StatelessWidget {
               title: Text(c.tr('Supprimer'),
                   style: const TextStyle(color: CaTheme.danger)),
               onTap: () => Navigator.pop(c, 'delete')),
-        ]),
+        ])),
       ),
     );
     if (!context.mounted) return;

@@ -59,6 +59,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Moteur graphique Skia au lieu d'Impeller : Impeller (Vulkan) donne
+             des écrans noirs et des plantages sur beaucoup de téléphones
+             d'entrée de gamme (GPU Mali / PowerVR). -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <!-- Remplace le service push du plugin : il lui passe tout, et affiche
              en plus les appels entrants en plein écran. -->
         <service
@@ -82,7 +88,7 @@
         <service
             android:name=".SosMonitorService"
             android:exported="false"
-            android:foregroundServiceType="location|camera" />
+            android:foregroundServiceType="location|camera|shortService" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.incident"

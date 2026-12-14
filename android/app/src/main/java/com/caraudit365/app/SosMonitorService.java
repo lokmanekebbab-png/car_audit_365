@@ -66,8 +66,45 @@ public class SosMonitorService extends Service implements SensorEventListener {
         return SosSender.config(ctx).usable();
     }
 
+    /**
+     * Android 10+ : sans permission de position, startForeground échoue ; le
+     * service s'arrêterait sans passer au premier plan et Android fermerait
+     * toute l'application (ForegroundServiceDidNotStartInTimeException).
+     */
+    static boolean hasForegroundType(Context ctx) {
+        if (Build.VERSION.SDK_INT < 29) return true;
+        return ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+                || ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+                || ctx.checkSelfPermission(Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Échec du passage au premier plan : on s'arrête sans faire planter l'appli. */
+    private void bail() {
+        // Android ferme l'appli si un service lancé par startForegroundService()
+        // s'arrête sans être passé au premier plan : on y passe brièvement.
+        try {
+            Notification n = watchNotification();
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(ID_WATCH, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE);
+            } else {
+                startForeground(ID_WATCH, n);
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
+            else stopForeground(true);
+        } catch (Exception ignored) {
+        }
+        running = false;
+        stopSelf();
+    }
+
     static void start(Context ctx) {
-        if (!canRun(ctx)) return;
+        if (!canRun(ctx) || !hasForegroundType(ctx)) return;
         Intent i = new Intent(ctx, SosMonitorService.class);
         try {
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
@@ -87,13 +124,13 @@ public class SosMonitorService extends Service implements SensorEventListener {
         super.onCreate();
         channels(this);
         if (!goForeground()) {
-            stopSelf();
+            bail();
             return;
         }
         SensorManager sm = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         Sensor s = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         if (s == null) {
-            stopSelf();
+            bail();
             return;
         }
         // 50 mesures/s, livrées par paquets (batterie) : le délai d'alerte
@@ -104,7 +141,7 @@ public class SosMonitorService extends Service implements SensorEventListener {
 
     /** Simulation (bouton « Tester l'alerte appli fermée »). */
     static boolean test(Context ctx, int delaySeconds) {
-        if (!canRun(ctx)) return false;
+        if (!canRun(ctx) || !hasForegroundType(ctx)) return false;
         Intent i = new Intent(ctx, SosMonitorService.class).setAction(ACT_TEST)
                 .putExtra("delay", Math.max(3, Math.min(delaySeconds, 60)));
         try {
@@ -152,6 +189,13 @@ public class SosMonitorService extends Service implements SensorEventListener {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // Chaque startForegroundService() exige un startForeground() : on le
+        // refait à chaque démarrage (sans effet visible s'il est déjà actif).
+        if (!running || !goForeground()) {
+            if (!running) return START_NOT_STICKY;
+            bail();
+            return START_NOT_STICKY;
+        }
         String a = intent == null ? null : intent.getAction();
         if (ACT_TEST.equals(a)) {
             int delay = intent.getIntExtra("delay", 10);

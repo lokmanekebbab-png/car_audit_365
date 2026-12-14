@@ -5,6 +5,7 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/safety/sos.dart';
 import 'package:caraudit/ui/safety/incident_screen.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,7 +70,7 @@ class _FallAlertScreenState extends ConsumerState<FallAlertScreen> {
     return Scaffold(
       backgroundColor: CaTheme.danger,
       body: SafeArea(
-        child: Padding(
+        child: ScrollFill(
           padding: const EdgeInsets.all(24),
           child: Column(children: [
             if (widget.test)

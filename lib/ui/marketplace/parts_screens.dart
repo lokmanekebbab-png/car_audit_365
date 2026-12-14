@@ -13,6 +13,7 @@ import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
 import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/marketplace/pro_models.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -68,7 +69,7 @@ class PartsHomeScreen extends ConsumerWidget {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: .95,
+            childAspectRatio: gridRatio(context, .95),
             children: [
               for (final c in PartCategory.values)
                 Card(

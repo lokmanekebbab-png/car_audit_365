@@ -8,6 +8,7 @@ import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -39,11 +40,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: Row(children: [
               CreditsChip(credits: account.credits),
-              const Spacer(),
-              PillButton(
-                label: context.tr('Acheter des rapports'),
-                onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const OffersScreen())),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FitLine(
+                  alignment: AlignmentDirectional.centerEnd,
+                  PillButton(
+                    label: context.tr('Acheter des rapports'),
+                    onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const OffersScreen())),
+                  ),
+                ),
               ),
             ]),
           ),

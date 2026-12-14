@@ -1102,7 +1102,7 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
             leading: const Icon(Icons.photo_library_outlined),
             title: Text(c.tr('Choisir dans la galerie')),
@@ -1119,7 +1119,7 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
               title: Text(c.tr('Retirer la photo')),
               onTap: () => Navigator.pop(c, 'remove'),
             ),
-        ]),
+        ])),
       ),
     );
     if (choice == null || !mounted) return;
@@ -1475,9 +1475,13 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(i, size: 15, color: strong ? const Color(0xFF1E88E5) : null),
           const SizedBox(width: 5),
-          Text(t,
-              style:
-                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Text(t,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
         ]),
       );
 

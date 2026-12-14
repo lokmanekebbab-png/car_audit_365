@@ -7,6 +7,7 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/calls.dart';
 import 'package:caraudit/marketplace/market_cloud.dart';
 import 'package:caraudit/notifications/push_service.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -586,7 +587,7 @@ class _CallScreenState extends State<CallScreen> {
       context: context,
       builder: (d) => AlertDialog(
         title: Text(d.tr('Chiffrement de bout en bout')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(
               d.tr(
                   'La voix et l\'image passent chiffrées directement entre vos deux téléphones. Comparez ce code de vive voix : s\'il est identique des deux côtés, personne ne s\'est interposé.'),
@@ -595,7 +596,7 @@ class _CallScreenState extends State<CallScreen> {
           SelectableText(c.safetyCode,
               textAlign: TextAlign.center,
               style: CaTheme.mono(size: 18, weight: FontWeight.w700)),
-        ]),
+        ])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(d), child: const Text('OK')),
@@ -620,7 +621,8 @@ class _CallScreenState extends State<CallScreen> {
           if (remote == null)
             const Positioned.fill(child: CustomPaint(painter: _RingsPainter())),
           SafeArea(
-            child: Column(children: [
+            child: ScrollFill(
+              child: Column(children: [
               const SizedBox(height: 12),
               GestureDetector(
                 key: const Key('call-e2ee'),
@@ -633,7 +635,11 @@ class _CallScreenState extends State<CallScreen> {
                       style: const TextStyle(color: fg, fontSize: 13)),
                 ]),
               ),
-              SizedBox(height: remote == null ? 60 : 20),
+              SizedBox(
+                  height: remote == null &&
+                          MediaQuery.sizeOf(context).height > 600
+                      ? 60
+                      : 20),
               if (remote == null)
                 Container(
                   width: 120,
@@ -649,6 +655,7 @@ class _CallScreenState extends State<CallScreen> {
                 ),
               const SizedBox(height: 18),
               Text(name,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                       color: fg, fontSize: 28, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
@@ -657,9 +664,10 @@ class _CallScreenState extends State<CallScreen> {
                   textAlign: TextAlign.center,
                   style: CaTheme.mono(size: 15, color: Colors.white70)),
               const Spacer(),
+              const SizedBox(height: 16),
               _controls(context),
               const SizedBox(height: 28),
-            ]),
+            ])),
           ),
           if (local != null && c.phase != CallPhase.ended)
             Positioned(

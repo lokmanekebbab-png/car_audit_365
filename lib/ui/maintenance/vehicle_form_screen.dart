@@ -183,7 +183,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     final src = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
               title: Text(c.tr('Prendre une photo')),
@@ -192,7 +192,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
               leading: const Icon(Icons.photo_library_outlined),
               title: Text(c.tr('Choisir dans la galerie')),
               onTap: () => Navigator.pop(c, ImageSource.gallery)),
-        ]),
+        ])),
       ),
     );
     if (src == null) return;
@@ -557,7 +557,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
             gap,
             pair(
               DropdownButtonFormField<String>(
-                value: _fuel,
+                isExpanded: true, value: _fuel,
                 decoration: InputDecoration(labelText: context.tr('Carburant')),
                 items: [
                   for (final f in _fuels)
@@ -566,7 +566,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                 onChanged: (v) => setState(() => _fuel = v),
               ),
               DropdownButtonFormField<String>(
-                value: _gearbox,
+                isExpanded: true, value: _gearbox,
                 decoration:
                     InputDecoration(labelText: context.tr('Boîte de vitesses')),
                 items: [

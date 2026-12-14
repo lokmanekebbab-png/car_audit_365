@@ -47,7 +47,7 @@ Future<XFile?> pickPhoto(BuildContext context) async {
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
             leading: const Icon(Icons.photo_camera_outlined),
             title: Text(c.tr('Prendre une photo')),
@@ -56,7 +56,7 @@ Future<XFile?> pickPhoto(BuildContext context) async {
             leading: const Icon(Icons.photo_library_outlined),
             title: Text(c.tr('Choisir dans la galerie')),
             onTap: () => Navigator.pop(c, ImageSource.gallery)),
-      ]),
+      ])),
     ),
   );
   if (src == null) return null;
