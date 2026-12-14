@@ -44,6 +44,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _apple() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(authServiceProvider).signInWithApple();
+      await GuestMode.set(false);
+      if (mounted) _goHome();
+    } on AuthException catch (e) {
+      if (!mounted || e.reason == AuthFailure.cancelled) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.tr(switch (e.reason) {
+        AuthFailure.network => 'Pas de connexion Internet. Réessaie.',
+        AuthFailure.notConfigured =>
+          'La connexion Apple n\'est pas encore activée sur cette version.',
+        _ => 'Connexion Apple impossible. Réessaie plus tard.',
+      }))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _guest() async {
     await GuestMode.set(true);
     if (mounted) _goHome();
@@ -72,7 +92,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(24)),
                   child: Image.asset('assets/images/logo_caraudit365.png',
-                      height: MediaQuery.sizeOf(context).height < 640 ? 80 : 120),
+                      height:
+                          MediaQuery.sizeOf(context).height < 640 ? 80 : 120),
                 ),
               ),
               const SizedBox(height: 28),
@@ -113,6 +134,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     color: Color(0xFF1F1F1F))),
                           ),
                         ]),
+                ),
+              ),
+              const SizedBox(height: 10),
+              // Bouton Apple selon les règles d'Apple : noir, logo blanc.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 54),
+                child: FilledButton.icon(
+                  key: const Key('apple-sign-in'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.black,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _busy ? null : _apple,
+                  icon: const Icon(Icons.apple, size: 26),
+                  label: Text(context.tr('Continuer avec Apple'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ),
               const SizedBox(height: 10),

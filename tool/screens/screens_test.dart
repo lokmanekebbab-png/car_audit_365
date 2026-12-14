@@ -1012,6 +1012,8 @@ class _StaticAuth implements AuthService {
   @override
   Future<AppUser> signInWithGoogle() async => currentUser!;
   @override
+  Future<AppUser> signInWithApple() async => currentUser!;
+  @override
   Future<AppUser> signInWithEmail(String email, String password) async =>
       throw const AuthException(AuthFailure.wrongPassword);
   @override
