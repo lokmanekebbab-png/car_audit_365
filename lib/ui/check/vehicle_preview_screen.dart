@@ -9,6 +9,7 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/models/vehicle_catalog.dart';
 import 'package:caraudit/report/account_store.dart';
 import 'package:caraudit/report/car_report.dart';
+import 'package:caraudit/report/local_vehicle_db.dart';
 import 'package:caraudit/report/report_providers.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/providers/vehicle_history_provider.dart';
@@ -91,9 +92,12 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
     }
   }
 
-  void _open(String vin) {
-    final report = ref.read(accountProvider).reportFor(vin);
-    if (report == null) return;
+  Future<void> _open(String vin) async {
+    final stored = ref.read(accountProvider).reportFor(vin);
+    if (stored == null) return;
+    final report =
+        await ref.read(accountProvider.notifier).withLatestBaseData(stored);
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => ReportScreen(report: report)));
   }
@@ -344,8 +348,12 @@ class _BaseInfo extends StatelessWidget {
   }
 }
 
-/// Photos du même modèle dans la base CarAudit365 : visibles floutées,
-/// débloquées avec le rapport.
+/// Véhicule présent dans la base CarAudit365 (ses propres photos).
+final _localCarProvider = FutureProvider.family<LocalVehicle?, String>(
+    (ref, vin) => LocalVehicleDb.instance.byVin(vin));
+
+/// Photos de CETTE voiture (base CarAudit365) ou, à défaut, du même modèle :
+/// visibles floutées, débloquées avec le rapport.
 class _CommunityTeaser extends ConsumerWidget {
   final VinDecodeResult d;
   final VoidCallback onUnlock;
@@ -353,11 +361,17 @@ class _CommunityTeaser extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final photos =
-        ref.watch(catalogPhotosProvider((d.make, d.model))).valueOrNull ??
+    final local = ref.watch(_localCarProvider(d.vin)).valueOrNull;
+    final own = local?.photos ?? const <String>[];
+    final photos = own.isNotEmpty
+        ? const []
+        : ref.watch(catalogPhotosProvider((d.make, d.model))).valueOrNull ??
             const [];
-    if (photos.isEmpty) return const SizedBox.shrink();
-    final bytes = ref.watch(mediaBytesProvider(photos.first.key)).valueOrNull;
+    final count = own.isNotEmpty ? own.length : photos.length;
+    if (count == 0) return const SizedBox.shrink();
+    final bytes = own.isNotEmpty
+        ? null
+        : ref.watch(mediaBytesProvider(photos.first.key)).valueOrNull;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: InkWell(
@@ -369,7 +383,12 @@ class _CommunityTeaser extends ConsumerWidget {
           child: SizedBox(
             height: 150,
             child: Stack(fit: StackFit.expand, children: [
-              if (bytes != null)
+              if (own.isNotEmpty)
+                ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: Image.asset(own.first, fit: BoxFit.cover),
+                )
+              else if (bytes != null)
                 ImageFiltered(
                   imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                   child: Image.memory(bytes, fit: BoxFit.cover),
@@ -382,9 +401,17 @@ class _CommunityTeaser extends ConsumerWidget {
                   const Icon(Icons.lock_outline, color: Colors.white, size: 30),
                   const SizedBox(height: 6),
                   Text(
-                      context.tr(
-                          '{n} photo(s) de ce modèle dans la base CarAudit365',
-                          {'n': photos.length}),
+                      own.isNotEmpty
+                          ? context.tr(
+                              '{n} photo(s) de cette voiture dans la base CarAudit365',
+                              {
+                                  'n': count
+                                })
+                          : context.tr(
+                              '{n} photo(s) de ce modèle dans la base CarAudit365',
+                              {
+                                  'n': count
+                                }),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           color: Colors.white,

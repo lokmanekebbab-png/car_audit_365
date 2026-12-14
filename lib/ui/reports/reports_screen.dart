@@ -23,8 +23,13 @@ class ReportsScreen extends ConsumerStatefulWidget {
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   bool _hideBanner = false;
 
-  void _open(CarReport r) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => ReportScreen(report: r)));
+  Future<void> _open(CarReport r) async {
+    final report =
+        await ref.read(accountProvider.notifier).withLatestBaseData(r);
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => ReportScreen(report: report)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +52,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   PillButton(
                     label: context.tr('Acheter des rapports'),
                     onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const OffersScreen())),
+                        MaterialPageRoute(
+                            builder: (_) => const OffersScreen())),
                   ),
                 ),
               ),
