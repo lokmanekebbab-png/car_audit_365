@@ -175,8 +175,14 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       maintenanceRepositoryProvider.overrideWithValue(_sampleCarnet()),
       garageRepositoryProvider.overrideWithValue(_sampleGarage()),
       mediaServiceProvider.overrideWithValue(_media),
-      vinPreviewProvider.overrideWith(
-          (ref, vin) async => vin == _va ? _clioDecode : sampleReport().decode),
+      vinPreviewProvider.overrideWith((ref, vin) async => vin == _va
+          ? _clioDecode
+          : vin == 'KNMC4C2HM8P680495'
+              ? LocalVehicleDb.parse(
+                      File('assets/vehicle_db/index.json').readAsStringSync())
+                  .single
+                  .decode
+              : sampleReport().decode),
       catalogRepositoryProvider.overrideWithValue(_sampleCatalog()),
       marketCloudProvider.overrideWithValue(_market),
       keyVaultProvider.overrideWithValue(_vault),
@@ -1235,6 +1241,11 @@ void main() {
         (t) =>
             shot(t, 'nissan_$n', ReportScreen(report: nissan()), scroll: sc));
   }
+  testWidgets(
+      'nissan apercu',
+      (t) => shot(t, 'nissan_0_apercu',
+          const VehiclePreviewScreen(vin: 'KNMC4C2HM8P680495'),
+          scroll: 500));
   testWidgets('39 assurance',
       (t) => shot(t, '39_assurance_auto', const InsuranceScreen()));
   testWidgets(

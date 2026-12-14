@@ -2,7 +2,10 @@ import 'dart:io';
 
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/local_vehicle_db.dart';
+import 'package:caraudit/report/account_store.dart';
+import 'package:caraudit/models/vehicle_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final cars = LocalVehicleDb.parse(
@@ -38,5 +41,27 @@ void main() {
     expect(back.accidents[4].photos, r.accidents[4].photos);
     expect(back.services.length, r.services.length);
     expect(back.inspections.single.result, 'Favorable');
+  });
+
+  test('un ancien rapport acheté est remplacé par le dossier de la base',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    LocalVehicleDb.instance.debugSet(cars);
+    final old = CarReport(
+      vin: 'KNMC4C2HM8P680495',
+      generatedAt: DateTime(2026, 12, 13),
+      decode: const VinDecodeResult(vin: 'KNMC4C2HM8P680495'),
+      photos: const ['https://upload.wikimedia.org/n16.jpg'],
+      photosExact: false,
+    );
+    final n = AccountNotifier(autoLoad: false);
+    await n.unlockReport(old, serverCredits: 0);
+    final fresh = await n.withLatestBaseData(old);
+    expect(fresh.accidents.length, 6);
+    expect(fresh.photos.every((p) => p.startsWith('assets/vehicle_db/')),
+        isTrue);
+    expect(n.state.reportFor(old.vin)!.accidents.length, 6);
+    LocalVehicleDb.instance.debugSet(null);
   });
 }

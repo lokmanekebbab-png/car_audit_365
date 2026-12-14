@@ -958,6 +958,10 @@ const Map<String, Tr> kTranslations = {
   // Photo du véhicule, base partagée, aperçu gratuit
   "Informations de base": Tr("المعلومات الأساسية", "Basic information", "基本信息"),
   "Gratuit": Tr("مجاني", "Free", "免费"),
+  "{n} photo(s) de cette voiture dans la base CarAudit365": Tr(
+      "{n} صورة لهذه السيارة في قاعدة CarAudit365",
+      "{n} photo(s) of this car in the CarAudit365 database",
+      "CarAudit365 数据库中有这辆车的 {n} 张照片"),
   "{n} photo(s) de ce modèle dans la base CarAudit365": Tr(
       "{n} صورة لهذا الطراز في قاعدة CarAudit365",
       "{n} photo(s) of this model in the CarAudit365 database",

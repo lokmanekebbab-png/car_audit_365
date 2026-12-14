@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../account/cloud_backup.dart';
 import '../l10n/l10n.dart';
 import 'car_report.dart';
+import 'local_vehicle_db.dart';
 
 /// Paiement Chargily enregistré (affiché dans Facturation).
 class Invoice {
@@ -243,6 +244,21 @@ class AccountNotifier extends StateNotifier<AccountState> {
     );
     await _save();
     return true;
+  }
+
+  /// Rapport déjà acheté dont le VIN est dans la base CarAudit365 : on le
+  /// reconstruit à partir de la base (photos, sinistres, kilométrage à jour)
+  /// au lieu d'afficher l'ancienne version gardée sur le téléphone. Gratuit.
+  Future<CarReport> withLatestBaseData(CarReport r) async {
+    if (r.isSample) return r;
+    final local = await LocalVehicleDb.instance.byVin(r.vin);
+    if (local == null) return r;
+    final fresh = local.toReport(recalls: r.recalls, stolen: r.stolen);
+    state = state.copyWith(reports: [
+      for (final x in state.reports) x.vin == r.vin ? fresh : x,
+    ]);
+    await _save();
+    return fresh;
   }
 
   /// Solde et VIN déjà payés, lus sur le serveur (compte Google).
