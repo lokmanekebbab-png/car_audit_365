@@ -149,6 +149,7 @@ class _VehiclePreviewScreenState extends ConsumerState<VehiclePreviewScreen> {
                           countries: stolenIn(stolen!)),
                       const SizedBox(height: 14),
                     ],
+                    _LocalCover(d.vin),
                     CaCard(
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,6 +353,31 @@ class _BaseInfo extends StatelessWidget {
 final _localCarProvider = FutureProvider.family<LocalVehicle?, String>(
     (ref, vin) => LocalVehicleDb.instance.byVin(vin));
 
+/// Photo de présentation d'un véhicule de la base CarAudit365, visible
+/// dès la recherche (les autres photos restent réservées au rapport).
+class _LocalCover extends ConsumerWidget {
+  final String vin;
+  const _LocalCover(this.vin);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final own = ref.watch(_localCarProvider(vin)).valueOrNull?.photos ??
+        const <String>[];
+    if (own.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: AspectRatio(
+          aspectRatio: 16 / 10,
+          child: Image.asset(own.first,
+              key: const Key('preview-cover'), fit: BoxFit.cover),
+        ),
+      ),
+    );
+  }
+}
+
 /// Photos de CETTE voiture (base CarAudit365) ou, à défaut, du même modèle :
 /// visibles floutées, débloquées avec le rapport.
 class _CommunityTeaser extends ConsumerWidget {
@@ -386,7 +412,9 @@ class _CommunityTeaser extends ConsumerWidget {
               if (own.isNotEmpty)
                 ImageFiltered(
                   imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                  child: Image.asset(own.first, fit: BoxFit.cover),
+                  // La 1re photo est déjà affichée en clair en haut.
+                  child: Image.asset(own.length > 1 ? own[1] : own.first,
+                      fit: BoxFit.cover),
                 )
               else if (bytes != null)
                 ImageFiltered(

@@ -1245,7 +1245,7 @@ void main() {
       'nissan apercu',
       (t) => shot(t, 'nissan_0_apercu',
           const VehiclePreviewScreen(vin: 'KNMC4C2HM8P680495'),
-          scroll: 500));
+          scroll: 0));
   testWidgets('39 assurance',
       (t) => shot(t, '39_assurance_auto', const InsuranceScreen()));
   testWidgets(
