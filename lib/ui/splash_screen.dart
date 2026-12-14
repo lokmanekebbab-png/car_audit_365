@@ -9,6 +9,7 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'guide/guide_screen.dart';
 import 'login_screen.dart';
 import 'main/main_screen.dart';
 
@@ -90,9 +91,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     }
     final guest = await CrashGuard.safe(GuestMode.get, false,
         max: const Duration(seconds: 3));
+    final seen = await CrashGuard.safe(GuideSeen.get, true,
+        max: const Duration(seconds: 3));
     if (!mounted) return;
+    final Widget next =
+        signedIn || guest ? const MainScreen() : const LoginScreen();
+    // Premier lancement : guide d'utilisation (avec « Passer »).
     AppNavigator.fadeInPushReplacement(
-        context, signedIn || guest ? const MainScreen() : const LoginScreen());
+        context, seen ? next : GuideScreen(firstRun: true, next: next));
   }
 
   @override
