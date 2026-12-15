@@ -71,6 +71,13 @@ function chargilyBase(secretKey) {
     : 'https://pay.chargily.net/test/api/v2';
 }
 
+/** Code d'erreur Chargily lisible : chargily_530_1016 quand Cloudflare
+ * donne son code 1xxx (1016 = serveur Chargily introuvable…). */
+function chargilyErrorCode(status, body) {
+  const m = /error code:?\s*(1\d{3})/i.exec(String(body || ''));
+  return m ? `chargily_${status}_${m[1]}` : `chargily_${status}`;
+}
+
 function normalizeVin(v) {
   const s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   return /^[A-HJ-NPR-Z0-9]{17}$/.test(s) ? s : null;
@@ -501,7 +508,7 @@ function validDocId(id) {
 // Variable : FIREBASE_PROJECT_ID
 
 
-const WORKER_VERSION = '2026-12-13.12';
+const WORKER_VERSION = '2026-12-15.1';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -1152,18 +1159,38 @@ async function orderCheckout(env, user, url, body) {
   });
 }
 
-async function chargily(env, method, path, body) {
-  const r = await fetch(`${chargilyBase(env.CHARGILY_SECRET_KEY)}${path}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${env.CHARGILY_SECRET_KEY}`,
-      'content-type': 'application/json',
-      accept: 'application/json',
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!r.ok) throw new HttpError(502, `chargily_${r.status}`);
-  return r.json();
+// Chargily est derrière Cloudflare : un 52x / 530 veut dire que Cloudflare
+// n'a pas pu joindre le serveur de Chargily (la demande ne lui est pas
+// parvenue), donc on peut réessayer sans risque de double paiement.
+const CHARGILY_RETRY = new Set([520, 521, 522, 523, 524, 525, 526, 530]);
+
+async function chargily(env, method, path, body, { tries = 3, wait = 700 } = {}) {
+  let last = 'chargily_network';
+  for (let i = 0; i < tries; i++) {
+    if (i) await new Promise((ok) => setTimeout(ok, wait * i));
+    let r;
+    try {
+      r = await fetch(`${chargilyBase(env.CHARGILY_SECRET_KEY)}${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${env.CHARGILY_SECRET_KEY}`,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      console.log(`chargily ${method} ${path} réseau: ${e}`);
+      last = 'chargily_network';
+      continue;
+    }
+    if (r.ok) return r.json();
+    const text = await r.text().catch(() => '');
+    last = chargilyErrorCode(r.status, text);
+    console.log(`chargily ${method} ${path} -> ${r.status} ${text.slice(0, 300)}`);
+    if (!CHARGILY_RETRY.has(r.status)) break;
+  }
+  throw new HttpError(502, last);
 }
 
 async function credits(env, uid) {

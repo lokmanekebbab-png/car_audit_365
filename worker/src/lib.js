@@ -68,6 +68,13 @@ export function chargilyBase(secretKey) {
     : 'https://pay.chargily.net/test/api/v2';
 }
 
+/** Code d'erreur Chargily lisible : chargily_530_1016 quand Cloudflare
+ * donne son code 1xxx (1016 = serveur Chargily introuvable…). */
+export function chargilyErrorCode(status, body) {
+  const m = /error code:?\s*(1\d{3})/i.exec(String(body || ''));
+  return m ? `chargily_${status}_${m[1]}` : `chargily_${status}`;
+}
+
 export function normalizeVin(v) {
   const s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   return /^[A-HJ-NPR-Z0-9]{17}$/.test(s) ? s : null;

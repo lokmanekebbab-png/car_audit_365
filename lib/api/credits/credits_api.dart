@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:caraudit/api/credits/api_endpoint.dart';
+export 'package:caraudit/api/credits/api_endpoint.dart' show ApiEndpoint;
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -8,8 +10,11 @@ import 'package:http/http.dart' as http;
 /// secrète. On peut la remplacer au build :
 ///   --dart-define=CARAUDIT_API_URL=https://…
 /// Une valeur vide repasse à l'ancien mode (crédits sur le téléphone).
-const kCarauditApiUrl = String.fromEnvironment('CARAUDIT_API_URL',
-    defaultValue: 'https://caraudit365-api.lokmanekebbab.workers.dev');
+///
+/// Si l'adresse principale ne répond pas (par exemple bloquée par un
+/// opérateur), l'application bascule au démarrage sur une adresse de
+/// secours : voir [ApiEndpoint].
+String get kCarauditApiUrl => ApiEndpoint.current;
 
 class CreditsApiException implements Exception {
   /// Code renvoyé par le serveur : login_required, no_credits, bad_offer…

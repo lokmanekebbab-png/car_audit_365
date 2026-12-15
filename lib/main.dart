@@ -1,3 +1,4 @@
+import 'package:caraudit/api/credits/api_endpoint.dart';
 import 'package:caraudit/helpers/crash_guard.dart';
 import 'package:caraudit/helpers/hidden_vins.dart';
 import 'package:caraudit/auth/auth_service.dart';
@@ -20,6 +21,9 @@ Future<void> main() async {
   // répondent pas, l'application démarre quand même (sans compte).
   final firebase = await CrashGuard.safe(initFirebase, false);
   await CrashGuard.safe(HiddenVins.load, null, max: const Duration(seconds: 3));
+  // Adresse de secours du serveur si la principale est bloquée.
+  await CrashGuard.safe(ApiEndpoint.pick, null,
+      max: const Duration(seconds: 9));
   runApp(
     ProviderScope(
       overrides: [
