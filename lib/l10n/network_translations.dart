@@ -1,0 +1,41 @@
+import 'l10n.dart';
+
+/// Traductions de l'écran Diagnostic réseau (ar, en, zh).
+const Map<String, Tr> kNetworkTranslations = {
+  'Diagnostic réseau': Tr('تشخيص الشبكة', 'Network check', '网络诊断'),
+  'Teste chaque service de l’application sur ton réseau actuel. Fais le test en 4G puis en Wi-Fi, et envoie le résultat au support.':
+      Tr('يختبر كل خدمة من خدمات التطبيق على شبكتك الحالية. قم بالاختبار عبر 4G ثم عبر Wi-Fi وأرسل النتيجة إلى الدعم.',
+          'Tests each service the app uses on your current network. Run it on 4G and then on Wi-Fi, and send the result to support.',
+          '在当前网络上逐一测试应用使用的每项服务。请先用 4G 再用 Wi-Fi 测试，并将结果发送给客服。'),
+  'Tous les services répondent.':
+      Tr('جميع الخدمات تستجيب.', 'All services respond.', '所有服务均可访问。'),
+  '{n} service(s) ne répondent pas.': Tr('{n} خدمة (خدمات) لا تستجيب.',
+      '{n} service(s) do not respond.', '{n} 项服务无响应。'),
+  'Relancer': Tr('إعادة الاختبار', 'Run again', '重新测试'),
+  'Copier le résultat': Tr('نسخ النتيجة', 'Copy result', '复制结果'),
+  'Résultat copié.': Tr('تم نسخ النتيجة.', 'Result copied.', '结果已复制。'),
+  'Serveur CarAudit365': Tr('خادم CarAudit365', 'CarAudit365 server', 'CarAudit365 服务器'),
+  'Serveur CarAudit365 (secours)': Tr('خادم CarAudit365 (احتياطي)',
+      'CarAudit365 server (backup)', 'CarAudit365 服务器（备用）'),
+  'Session du compte': Tr('جلسة الحساب', 'Account session', '账户会话'),
+  'Enregistrement des données (Firestore)': Tr('حفظ البيانات (Firestore)',
+      'Saving data (Firestore)', '数据保存 (Firestore)'),
+  'Relais d\'appels (TURN)': Tr('مُرحّل المكالمات (TURN)', 'Call relay (TURN)', '通话中继 (TURN)'),
+  'Internet (Google)': Tr('الإنترنت (Google)', 'Internet (Google)', '互联网 (Google)'),
+  'Connexion au compte (Firebase)': Tr('تسجيل الدخول (Firebase)',
+      'Account sign-in (Firebase)', '账户登录 (Firebase)'),
+  'Base de données (Firestore)': Tr('قاعدة البيانات (Firestore)',
+      'Database (Firestore)', '数据库 (Firestore)'),
+  'Paiement (Chargily Pay)': Tr('الدفع (Chargily Pay)', 'Payment (Chargily Pay)', '支付 (Chargily Pay)'),
+  'Fiche véhicule (NHTSA)': Tr('بطاقة المركبة (NHTSA)', 'Vehicle data (NHTSA)', '车辆信息 (NHTSA)'),
+  'Historique véhicule (carapi.dev)': Tr('سجل المركبة (carapi.dev)',
+      'Vehicle history (carapi.dev)', '车辆历史 (carapi.dev)'),
+  'Historique véhicule (CarsXE)': Tr('سجل المركبة (CarsXE)',
+      'Vehicle history (CarsXE)', '车辆历史 (CarsXE)'),
+  'Historique véhicule (auto.dev)': Tr('سجل المركبة (auto.dev)',
+      'Vehicle history (auto.dev)', '车辆历史 (auto.dev)'),
+  'Voitures asiatiques (Cardog)': Tr('السيارات الآسيوية (Cardog)',
+      'Asian cars (Cardog)', '亚洲车型 (Cardog)'),
+  'Voitures coréennes (vehicleapi.dev)': Tr('السيارات الكورية (vehicleapi.dev)',
+      'Korean cars (vehicleapi.dev)', '韩国车型 (vehicleapi.dev)'),
+};

@@ -9,6 +9,7 @@ import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/ui/account/contact_screen.dart';
 import 'package:caraudit/ui/account/legal_screen.dart';
 import 'package:caraudit/ui/account/legal_texts.dart';
+import 'package:caraudit/ui/account/network_diagnostic_screen.dart';
 import 'package:caraudit/ui/guide/guide_screen.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
@@ -151,6 +152,9 @@ class AccountScreen extends ConsumerWidget {
                 onTap: () => push(const GuideScreen())),
             tile(null, 'Contacte-nous',
                 onTap: () => push(const ContactScreen())),
+            tile(Icons.network_check, 'Diagnostic réseau',
+                key: const Key('account-network'),
+                onTap: () => push(const NetworkDiagnosticScreen())),
           ]),
           group(label: 'Juridique', children: [
             tile(null, 'Politique de confidentialité',

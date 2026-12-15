@@ -823,3 +823,9 @@ test('plaques étrangères : VinAudit pour les États-Unis', async () => {
   globalThis.fetch = inner;
 });
 
+
+test('chargilyErrorCode garde le code Cloudflare 1xxx', async () => {
+  const { chargilyErrorCode } = await import('../src/lib.js');
+  assert.equal(chargilyErrorCode(530, 'error code: 1016'), 'chargily_530_1016');
+  assert.equal(chargilyErrorCode(422, '{"message":"x"}'), 'chargily_422');
+});

@@ -33,7 +33,7 @@ import {
   MEDIA_LIMITS, MEDIA_TYPES, buildMediaKey, mediaKind, parseMediaKey, sha256Hex, validEntryId,
   buildCatalogKey, parseCatalogKey, validSlug,
   SOS_TTL_MS, SOS_PHOTO_MAX, SOS_PER_HOUR, newSosId, newSosKey, validSosId, isJpeg, sosPage,
-  OFFERS, GARAGE_PRICE, extendGarageExpiry, chargilyBase, fieldsToObj, normalizeVin, objToFields,
+  OFFERS, GARAGE_PRICE, extendGarageExpiry, chargilyBase, chargilyErrorCode, fieldsToObj, normalizeVin, objToFields,
   signServiceJwt, verifyChargilySignature, verifyFirebaseIdToken,
   PRO_PRICE, PRO_DAYS, extendExpiry, PRO_DOC_KINDS, PRO_DOC_TYPES, PRO_DOC_LIMIT, proDocMatches,
   buildProDocKey, parseProDocKey, buildListingPhotoKey, parseListingPhotoKey, LISTING_PHOTO_LIMIT, LISTING_VIDEO_LIMIT, isMp4,
@@ -42,7 +42,7 @@ import {
   BOOST_TARGETS, boostPrice, proIsActive, validDocId,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-13.12';
+const WORKER_VERSION = '2026-12-15.1';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -693,18 +693,38 @@ async function orderCheckout(env, user, url, body) {
   });
 }
 
-async function chargily(env, method, path, body) {
-  const r = await fetch(`${chargilyBase(env.CHARGILY_SECRET_KEY)}${path}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${env.CHARGILY_SECRET_KEY}`,
-      'content-type': 'application/json',
-      accept: 'application/json',
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!r.ok) throw new HttpError(502, `chargily_${r.status}`);
-  return r.json();
+// Chargily est derrière Cloudflare : un 52x / 530 veut dire que Cloudflare
+// n'a pas pu joindre le serveur de Chargily (la demande ne lui est pas
+// parvenue), donc on peut réessayer sans risque de double paiement.
+const CHARGILY_RETRY = new Set([520, 521, 522, 523, 524, 525, 526, 530]);
+
+async function chargily(env, method, path, body, { tries = 3, wait = 700 } = {}) {
+  let last = 'chargily_network';
+  for (let i = 0; i < tries; i++) {
+    if (i) await new Promise((ok) => setTimeout(ok, wait * i));
+    let r;
+    try {
+      r = await fetch(`${chargilyBase(env.CHARGILY_SECRET_KEY)}${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${env.CHARGILY_SECRET_KEY}`,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      console.log(`chargily ${method} ${path} réseau: ${e}`);
+      last = 'chargily_network';
+      continue;
+    }
+    if (r.ok) return r.json();
+    const text = await r.text().catch(() => '');
+    last = chargilyErrorCode(r.status, text);
+    console.log(`chargily ${method} ${path} -> ${r.status} ${text.slice(0, 300)}`);
+    if (!CHARGILY_RETRY.has(r.status)) break;
+  }
+  throw new HttpError(502, last);
 }
 
 async function credits(env, uid) {
