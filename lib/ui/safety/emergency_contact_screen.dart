@@ -116,7 +116,7 @@ class _EmergencyContactScreenState
         await api.revokeKey().timeout(const Duration(seconds: 15));
       } catch (_) {}
     }
-    await widget.native.configure(c, key: key, apiUrl: kCarauditApiUrl);
+    await widget.native.configure(c, key: key, apiUrl: ApiEndpoint.candidates.join(','));
   }
 
   Future<void> _invite() async {

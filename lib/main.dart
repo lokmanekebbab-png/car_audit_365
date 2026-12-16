@@ -21,9 +21,10 @@ Future<void> main() async {
   // répondent pas, l'application démarre quand même (sans compte).
   final firebase = await CrashGuard.safe(initFirebase, false);
   await CrashGuard.safe(HiddenVins.load, null, max: const Duration(seconds: 3));
-  // Adresse de secours du serveur si la principale est bloquée.
+  // Adresse du serveur : notre domaine, sinon workers.dev (bloqué par
+  // certains opérateurs en 4G).
   await CrashGuard.safe(ApiEndpoint.pick, null,
-      max: const Duration(seconds: 9));
+      max: const Duration(seconds: 5));
   runApp(
     ProviderScope(
       overrides: [

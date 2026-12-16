@@ -2,6 +2,9 @@ name = "caraudit365-api"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 
+# Notre domaine : workers.dev est bloqué par certains opérateurs en 4G.
+routes = [{ pattern = "api.caraudit365.com", custom_domain = true }]
+
 [vars]
 FIREBASE_PROJECT_ID = "caraudit365"
 
