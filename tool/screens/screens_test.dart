@@ -1999,4 +1999,8 @@ void main() {
       (t) => shot(t, 'nav_arabe_1_accueil',
           const MainScreen(initialTab: MainTab.home),
           user: luka, lang: AppLang.ar, settle: false));
+  testWidgets('nav explorer pieces',
+      (t) => shot(t, 'nav_clair_2b_explorer_pieces',
+          const MainScreen(initialTab: MainTab.explore),
+          user: luka, tap: 'explore-parts', settle: false));
 }

@@ -2,12 +2,16 @@ import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/market_models.dart';
 import 'package:caraudit/marketplace/market_repository.dart';
+import 'package:caraudit/marketplace/pro_cloud.dart';
+import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:caraudit/marketplace/reels.dart';
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/ui/home/home_feed_screen.dart';
 import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/marketplace_screen.dart';
+import 'package:caraudit/ui/marketplace/parts_market_screens.dart';
+import 'package:caraudit/ui/marketplace/parts_screens.dart';
 import 'package:caraudit/ui/marketplace/reels_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 enum ExploreFilter {
   all('Tout'),
   cars('Véhicules'),
+  parts('Pièces et accessoires'),
   inspections('Inspections'),
   videos('Vidéos');
 
@@ -43,10 +48,31 @@ class _ExploreState extends ConsumerState<ExploreScreen> {
           ExploreFilter.inspections =>
             it is ListingFeedItem && it.listing.inspection != null,
           ExploreFilter.videos => it is ReelFeedItem,
+          ExploreFilter.parts => false,
         }).toList();
     final reels = [
       for (final it in items)
         if (it is ReelFeedItem) it.reel
+    ];
+    // Pièces et accessoires : annonces publiées + catalogue des boutiques.
+    final showParts =
+        _filter == ExploreFilter.all || _filter == ExploreFilter.parts;
+    final ads = showParts
+        ? sortPartsBoostedFirst(
+            ref.watch(allPartAdsProvider).where((a) => a.published).toList())
+        : const <PartAd>[];
+    final products = showParts
+        ? ref.watch(marketRepositoryProvider).products
+        : const <PartProduct>[];
+    final tiles = <Widget>[
+      for (final it in items)
+        switch (it) {
+          ListingFeedItem(:final listing) => _ListingTile(
+              listing: listing, verified: listing.verifiedAt(now)),
+          ReelFeedItem(:final reel) => _ReelTile(reel: reel, all: reels),
+        },
+      for (final a in ads) _PartAdTile(ad: a),
+      for (final p in products) _ProductTile(product: p),
     ];
     final cols = MediaQuery.sizeOf(context).width > 600 ? 4 : 3;
     return Scaffold(
@@ -107,7 +133,7 @@ class _ExploreState extends ConsumerState<ExploreScreen> {
               ),
             ]),
           ),
-          if (items.isEmpty)
+          if (tiles.isEmpty)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(32),
@@ -125,16 +151,10 @@ class _ExploreState extends ConsumerState<ExploreScreen> {
                     mainAxisSpacing: 3,
                     crossAxisSpacing: 3,
                     childAspectRatio: .8),
-                itemCount: items.length,
+                itemCount: tiles.length,
                 itemBuilder: (context, i) => ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: switch (items[i]) {
-                    ListingFeedItem(:final listing) => _ListingTile(
-                        listing: listing,
-                        verified: listing.verifiedAt(now)),
-                    ReelFeedItem(:final reel) =>
-                      _ReelTile(reel: reel, all: reels),
-                  },
+                  child: tiles[i],
                 ),
               ),
             ),
@@ -234,6 +254,69 @@ class _ReelTile extends StatelessWidget {
           _caption(
               reel.caption.isNotEmpty ? reel.caption : reel.ownerName,
               icon: Icons.play_circle_outline),
+        ]),
+      );
+}
+
+/// Fond d'une pièce sans photo : icône de sa catégorie.
+class _PartIconBox extends StatelessWidget {
+  final PartCategory category;
+  const _PartIconBox(this.category);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: context.surfaceAlt,
+        alignment: Alignment.center,
+        child: Icon(partIcon(category),
+            size: 40, color: context.isDark ? CaTheme.yellow : CaTheme.ink),
+      );
+}
+
+class _PartAdTile extends ConsumerWidget {
+  final PartAd ad;
+  const _PartAdTile({required this.ad});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fallback = _PartIconBox(ad.category);
+    return GestureDetector(
+      onTap: () => marketPush(context, PartAdScreen(ad: ad)),
+      child: Stack(fit: StackFit.expand, children: [
+        if (ad.photos.isEmpty)
+          fallback
+        else
+          ref.watch(listingPhotoProvider(ad.photos.first)).maybeWhen(
+              data: (b) =>
+                  Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true),
+              orElse: () => fallback),
+        _caption('${formatDa(ad.price)} · ${ad.title}',
+            icon: Icons.build_outlined),
+      ]),
+    );
+  }
+}
+
+class _ProductTile extends StatelessWidget {
+  final PartProduct product;
+  const _ProductTile({required this.product});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () =>
+            marketPush(context, ProductDetailScreen(id: product.id)),
+        child: Stack(fit: StackFit.expand, children: [
+          _PartIconBox(product.category),
+          PositionedDirectional(
+            start: 6,
+            top: 6,
+            end: 6,
+            child: Text(context.tr(product.title),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ),
+          _caption(formatDa(product.price), icon: Icons.build_outlined),
         ]),
       );
 }
