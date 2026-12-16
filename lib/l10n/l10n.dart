@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'care_translations.dart';
 import 'diag_translations.dart';
 import 'guide_translations.dart';
 import 'market_translations.dart';
@@ -42,6 +43,7 @@ String trIn(AppLang lang, String fr, [Map<String, Object>? args]) {
         kGuideTranslations[fr] ??
         kNetworkTranslations[fr] ??
         kNavTranslations[fr] ??
+        kCareTranslations[fr] ??
         kDiagTranslations[fr];
     if (t != null) {
       final v = switch (lang) {

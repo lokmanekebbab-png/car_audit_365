@@ -16,6 +16,7 @@ import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/report/car_report.dart' show formatDate;
 import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/ui/diagnostic/diag_result_view.dart';
+import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/maintenance/vehicle_form_screen.dart';
 import 'package:caraudit/ui/payment/chargily_payment.dart';
 import 'package:flutter/foundation.dart';
@@ -598,17 +599,17 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(context.tr(
-              'Active le carnet payant pour ce véhicule ({price} par an) : ton premier diagnostic IA est offert.',
-              {'price': formatDa(kGaragePriceDa)})),
+              'Abonne-toi au carnet ({price} par an pour {n} véhicules) : ton premier diagnostic IA est offert.',
+              {'price': formatDa(kGaragePriceDa), 'n': kGarageVehiclesPerSub})),
           const SizedBox(height: 10),
           FilledButton(
             key: const Key('diag-pay-carnet'),
             onPressed: () async {
-              final ok = await payGarageVehicle(context, ref, _vin!);
+              final ok = await askGarageUpgrade(context, ref, _vin!);
               ref.invalidate(garageQuotaProvider);
               if (ok) ref.invalidate(diagCreditsProvider);
             },
-            child: Text(context.tr('Activer le carnet payant')),
+            child: Text(context.tr('S’abonner au carnet')),
           ),
         ]),
       );

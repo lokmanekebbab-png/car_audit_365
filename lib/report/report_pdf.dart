@@ -528,10 +528,10 @@ class ReportPdf {
     );
   }
 
-  static (pw.Font, pw.Font)? _cjkCache;
-
-  /// Polices chinoises (téléchargées une fois), aussi pour d'autres PDF.
+  /// Police chinoise (téléchargée une fois), pour les autres PDF.
   static Future<(pw.Font, pw.Font)?> cjkFonts() => _cjkFonts();
+
+  static (pw.Font, pw.Font)? _cjkCache;
 
   /// Noto Sans SC (Google Fonts), téléchargée seulement pour un PDF en chinois.
   static Future<(pw.Font, pw.Font)?> _cjkFonts() async {

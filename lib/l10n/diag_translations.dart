@@ -75,12 +75,11 @@ const Map<String, Tr> kDiagTranslations = {
           'First add your car to the maintenance log: the AI uses the model, the engine and the history.',
           '请先把你的车加入保养手册：AI 会参考车型、发动机和保养记录。'),
   'Réservé au carnet payant': Tr('مخصص للدفتر المدفوع', 'Paid log only', '仅限付费保养手册'),
-  'Active le carnet payant pour ce véhicule ({price} par an) : ton premier diagnostic IA est offert.':
-      Tr('فعّل الدفتر المدفوع لهذه المركبة ({price} سنويًا): أول تشخيص بالذكاء الاصطناعي مجاني.',
-          'Activate the paid log for this vehicle ({price} per year): your first AI diagnosis is free.',
-          '为这辆车开通付费保养手册（每年 {price}）：首次 AI 诊断免费。'),
-  'Activer le carnet payant':
-      Tr('تفعيل الدفتر المدفوع', 'Activate the paid log', '开通付费保养手册'),
+  'Abonne-toi au carnet ({price} par an pour {n} véhicules) : ton premier diagnostic IA est offert.':
+      Tr('اشترك في الدفتر ({price} سنويًا لـ {n} مركبات): أول تشخيص بالذكاء الاصطناعي مجاني.',
+          'Subscribe to the log ({price} per year for {n} vehicles): your first AI diagnosis is free.',
+          '订阅保养手册（每年 {price}，可用于 {n} 辆车）：首次 AI 诊断免费。'),
+  'S’abonner au carnet': Tr('الاشتراك في الدفتر', 'Subscribe to the log', '订阅保养手册'),
   '{n} diagnostic(s) disponible(s)':
       Tr('{n} تشخيص متاح', '{n} diagnosis(es) available', '可用诊断 {n} 次'),
   '{n} diagnostic(s) IA': Tr('{n} تشخيص بالذكاء الاصطناعي', '{n} AI diagnosis(es)', '{n} 次 AI 诊断'),

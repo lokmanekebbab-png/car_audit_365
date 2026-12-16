@@ -569,31 +569,42 @@ class GarageStatusLine extends ConsumerWidget {
     final q = ref.watch(garageQuotaProvider).valueOrNull;
     if (q == null) return const SizedBox.shrink();
     final until = q.paidUntilFor(vin);
-    final (IconData icon, Color color, String text, bool pay) = q.isFree(vin)
+    final (IconData icon, Color color, String text, bool pay) = q.isPaid(vin)
         ? (
-            Icons.check_circle_outline,
+            Icons.verified_outlined,
             CaTheme.success,
-            context.tr('Véhicule gratuit'),
+            context.tr('Actif jusqu’au {date}', {'date': formatDate(until!)}),
             false
           )
-        : q.isPaid(vin)
+        : q.isFree(vin)
             ? (
-                Icons.verified_outlined,
-                CaTheme.success,
-                context
-                    .tr('Actif jusqu’au {date}', {'date': formatDate(until!)}),
-                false
+                Icons.hourglass_bottom,
+                q.trialDaysLeft() <= 7 ? CaTheme.warning : CaTheme.success,
+                context.tr('Essai gratuit : encore {n} jour(s)',
+                    {'n': q.trialDaysLeft()}),
+                q.trialDaysLeft() <= 7
               )
-            : (
-                Icons.lock_clock_outlined,
-                CaTheme.danger,
-                until == null
-                    ? context.tr('Non activé · {price}/an',
-                        {'price': formatDa(kGaragePriceDa)})
-                    : context.tr('Expiré le {date} · renouveler',
-                        {'date': formatDate(until)}),
-                true
-              );
+            : q.isPaid(vin)
+                ? (
+                    Icons.verified_outlined,
+                    CaTheme.success,
+                    context.tr(
+                        'Actif jusqu’au {date}', {'date': formatDate(until!)}),
+                    false
+                  )
+                : (
+                    Icons.lock_clock_outlined,
+                    CaTheme.danger,
+                    until == null
+                        ? context.tr(
+                            q.trialUsed
+                                ? 'Essai terminé · lecture seule · {price}/an'
+                                : 'Non activé · {price}/an',
+                            {'price': formatDa(kGaragePriceDa)})
+                        : context.tr('Expiré le {date} · renouveler',
+                            {'date': formatDate(until)}),
+                    true
+                  );
     final row = Row(children: [
       Icon(icon, size: 16, color: color),
       const SizedBox(width: 6),
@@ -604,6 +615,7 @@ class GarageStatusLine extends ConsumerWidget {
     ]);
     if (!pay) return row;
     return InkWell(
+        key: const Key('garage-status-pay'),
         onTap: () async {
           if (await askGarageUpgrade(context, ref, vin)) {
             ref.invalidate(garageQuotaProvider);

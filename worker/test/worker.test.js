@@ -444,6 +444,27 @@ test('carnet : 3e véhicule payé 500 DA, +1 an, échéance cumulée', async () 
   assert.equal(w.docs.get('users/g1/vehicleSubs/WVWZZZ1JZXW000001'), undefined);
 });
 
+test('carnet : un abonnement 500 DA couvre 2 véhicules', async () => {
+  const w = fakeWorld();
+  const tok = await idToken(goodClaims('g2'));
+  const a = 'VF1BB05CF26012345', b = 'WVWZZZ1JZXW000001';
+  assert.equal((await call('/garage/checkout', { body: { vins: [a, b, 'VF1BB05CF26012346'] }, token: tok })).status, 400);
+  assert.equal((await call('/garage/checkout', { body: { vins: [a, 'x'] }, token: tok })).status, 400);
+  const co = await call('/garage/checkout', { body: { vins: [a.toLowerCase(), b] }, token: tok });
+  assert.equal(co.status, 200);
+  assert.equal(co.data.amount, 500);
+  const sent = w.checkouts.get(co.data.id);
+  assert.deepEqual(sent.metadata, { uid: 'g2', kind: 'garage', vin: a, vin2: b });
+  sent.status = 'paid';
+  const v = await call('/verify', { body: { id: co.data.id }, token: tok });
+  assert.ok(v.data.expiresAt);
+  assert.ok(w.docs.get(`users/g2/vehicleSubs/${a}`).expiresAt);
+  assert.ok(w.docs.get(`users/g2/vehicleSubs/${b}`).expiresAt);
+  // Même VIN deux fois : un seul véhicule.
+  const co2 = await call('/garage/checkout', { body: { vins: [a, a] }, token: tok });
+  assert.deepEqual(w.checkouts.get(co2.data.id).metadata, { uid: 'g2', kind: 'garage', vin: a });
+});
+
 test('messagerie : médias chiffrés réservés aux participants', async () => {
   const w = fakeWorld();
   const bucket = fakeBucket();

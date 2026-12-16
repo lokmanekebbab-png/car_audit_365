@@ -12,7 +12,9 @@ const OFFERS = {
 
 /** Carnet : 2 véhicules gratuits, puis 500 DA par an et par véhicule. */
 const GARAGE_FREE = 2;
+/** Abonnement carnet : 500 DA par an, 2 véhicules au plus par abonnement. */
 const GARAGE_PRICE = 500;
+const GARAGE_VEHICLES = 2;
 const GARAGE_DAYS = 365;
 
 /** Nouvelle échéance d'un véhicule payé : +1 an à partir de l'échéance
@@ -716,7 +718,7 @@ function normalizeDiag(raw, { forceResult = false } = {}) {
 // Modèles (facultatif) : CLAUDE_MODEL, GEMINI_MODEL, OPENAI_MODEL, OPENAI_AUDIO_MODEL
 
 
-const WORKER_VERSION = '2026-12-16.1';
+const WORKER_VERSION = '2026-12-16.2';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -864,37 +866,50 @@ async function creditPayment(env, checkout) {
   });
 }
 
-/** Paiement d'un véhicule du carnet (3e et suivants) : +1 an, une seule fois. */
+/** Abonnement carnet (500 DA/an pour 2 véhicules au plus, après le mois
+ *  d'essai gratuit) : +1 an pour chaque véhicule, une seule fois. */
 async function creditGarage(env, checkout) {
   const md = checkout.metadata || {};
   const uid = md.uid;
-  const vin = normalizeVin(md.vin);
-  if (!uid || !vin || Number(checkout.amount) !== GARAGE_PRICE) {
+  const vins = garageVins(md);
+  if (!uid || !vins.length || Number(checkout.amount) !== GARAGE_PRICE) {
     return { credited: false, reason: 'bad_metadata' };
   }
   return txn(env, async (get, root) => {
     const pay = await get(`payments/${checkout.id}`);
     if (pay && pay.credited) return { writes: [], result: { credited: false, already: true } };
     const now = new Date();
-    const sub = await get(`users/${uid}/vehicleSubs/${vin}`);
-    const expiresAt = extendGarageExpiry(sub && sub.expiresAt, now);
-    return {
-      writes: [
-        upsert(root, `payments/${checkout.id}`, {
-          uid, kind: 'garage', vin, amount: Number(checkout.amount),
-          method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
-        }),
-        upsert(root, `users/${uid}/invoices/${checkout.id}`, {
-          kind: 'garage', vin, reports: 0, amount: Number(checkout.amount),
-          method: checkout.payment_method || null, date: now,
-        }),
-        upsert(root, `users/${uid}/vehicleSubs/${vin}`, { vin, expiresAt, paidAt: now }),
-        // 1er achat du carnet de ce véhicule : un diagnostic IA offert.
-        ...(sub ? [] : [increment(root, `users/${uid}`, 'diagCredits', DIAG_GIFT_ON_CARNET)]),
-      ],
-      result: { credited: true, expiresAt },
-    };
+    const writes = [
+      upsert(root, `payments/${checkout.id}`, {
+        uid, kind: 'garage', vin: vins[0], vin2: vins[1] || null, amount: Number(checkout.amount),
+        method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
+      }),
+      upsert(root, `users/${uid}/invoices/${checkout.id}`, {
+        kind: 'garage', vin: vins[0], vin2: vins[1] || null, reports: 0, amount: Number(checkout.amount),
+        method: checkout.payment_method || null, date: now,
+      }),
+    ];
+    let expiresAt = null;
+    for (const vin of vins) {
+      const sub = await get(`users/${uid}/vehicleSubs/${vin}`);
+      const e = extendGarageExpiry(sub && sub.expiresAt, now);
+      if (!expiresAt) expiresAt = e;
+      writes.push(upsert(root, `users/${uid}/vehicleSubs/${vin}`, { vin, expiresAt: e, paidAt: now }));
+      // 1er achat du carnet pour ce véhicule : un diagnostic IA offert.
+      if (!sub) writes.push(increment(root, `users/${uid}`, 'diagCredits', DIAG_GIFT_ON_CARNET));
+    }
+    return { writes, result: { credited: true, expiresAt } };
   });
+}
+
+/** VIN couverts par un paiement carnet (1 ou 2, distincts). */
+function garageVins(md) {
+  const out = [];
+  for (const v of [md.vin, md.vin2]) {
+    const n = normalizeVin(v);
+    if (n && !out.includes(n)) out.push(n);
+  }
+  return out.slice(0, GARAGE_VEHICLES);
 }
 
 /** Crédits diagnostic payés : ajoutés une seule fois par paiement. */
@@ -2157,8 +2172,16 @@ async function route(req, env) {
   }
 
   if (req.method === 'POST' && p === '/garage/checkout') {
-    const vin = normalizeVin(body.vin);
-    if (!vin) throw new HttpError(400, 'bad_vin');
+    // Ancienne appli : { vin } ; nouvelle : { vins: [vin1, vin2] }.
+    const raw = Array.isArray(body.vins) ? body.vins : [body.vin];
+    if (!raw.length || raw.length > GARAGE_VEHICLES) throw new HttpError(400, 'bad_vin');
+    const vins = [];
+    for (const r of raw) {
+      const n = normalizeVin(r);
+      if (!n) throw new HttpError(400, 'bad_vin');
+      if (!vins.includes(n)) vins.push(n);
+    }
+    const vin = vins[0];
     const method = body.method === 'cib' ? 'cib' : 'edahabia';
     const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
     const c = await chargily(env, 'POST', '/checkouts', {
@@ -2169,8 +2192,10 @@ async function route(req, env) {
       failure_url: FAILURE_URL,
       webhook_endpoint: `${url.origin}/webhook`,
       locale,
-      description: `CarAudit365 - carnet d'entretien, 1 véhicule, 1 an (${vin})`,
-      metadata: { uid: user.uid, kind: 'garage', vin },
+      description: `CarAudit365 - carnet d'entretien, ${vins.length} véhicule(s), 1 an (${vins.join(', ')})`,
+      metadata: vins[1]
+        ? { uid: user.uid, kind: 'garage', vin, vin2: vins[1] }
+        : { uid: user.uid, kind: 'garage', vin },
     });
     return json({
       id: c.id, checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'),

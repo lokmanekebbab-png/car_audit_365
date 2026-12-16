@@ -47,13 +47,19 @@ service cloud.firestore {
     }
 
     // Espace privé : fiches véhicules (avec plaque) et dépenses.
-    // Carnet : 2 véhicules gratuits (liste users/{uid}/meta/garage.free,
-    // 2 VIN au plus), les suivants payés 500 DA/an (vehicleSubs, écrit
-    // uniquement par le serveur après paiement Chargily).
+    // Carnet : essai gratuit de 30 jours pour 2 véhicules (liste
+    // users/{uid}/meta/garage.free + trialStart, heure du serveur, une seule
+    // fois par compte), puis abonnement 500 DA/an pour 2 véhicules
+    // (vehicleSubs, écrit uniquement par le serveur après paiement Chargily).
+    // Sans droit, la fiche reste lisible mais n'est plus modifiable. Les
+    // dépenses (pleins compris) restent libres.
     function garageSlot(uid, vin) {
       let meta = /databases/$(database)/documents/users/$(uid)/meta/garage;
       let sub = /databases/$(database)/documents/users/$(uid)/vehicleSubs/$(vin);
-      return (existsAfter(meta) && vin in getAfter(meta).data.get('free', []))
+      return (existsAfter(meta)
+          && vin in getAfter(meta).data.get('free', [])
+          && getAfter(meta).data.get('trialStart', null) is timestamp
+          && getAfter(meta).data.trialStart + duration.value(30, 'd') > request.time)
         || (exists(sub) && get(sub).data.expiresAt > request.time);
     }
     match /users/{uid}/garage/{vin} {
@@ -79,11 +85,18 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
     match /users/{uid}/meta/garage {
-      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && request.auth.uid == uid;
+      // Jamais supprimé : l'essai ne se relance pas.
+      allow delete: if false;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['free'])
+        && request.resource.data.keys().hasOnly(['free', 'trialStart'])
         && request.resource.data.free is list
-        && request.resource.data.free.size() <= 2;
+        && request.resource.data.free.size() <= 2
+        // trialStart : fixé une fois à l'heure du serveur, puis inchangé.
+        && ((resource != null && resource.data.get('trialStart', null) != null
+              && request.resource.data.get('trialStart', null) == resource.data.trialStart)
+            || ((resource == null || resource.data.get('trialStart', null) == null)
+              && request.resource.data.get('trialStart', null) == request.time));
     }
     match /users/{uid}/vehicleSubs/{vin} {
       allow read: if signedIn() && request.auth.uid == uid;

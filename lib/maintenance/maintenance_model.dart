@@ -554,7 +554,45 @@ enum ExpenseKind {
       values.firstWhere((k) => k.code == c, orElse: () => other);
 }
 
-/// Dépense hors atelier (privée).
+/// Énergie d'un plein (une voiture GPL roule aussi à l'essence).
+enum FuelEnergy {
+  essence('essence', 'Essence', 47),
+  diesel('diesel', 'Gasoil', 31),
+  gpl('gpl', 'GPL / Sirghaz', 12);
+
+  final String code;
+  final String label;
+
+  /// Prix Naftal au litre (DA) depuis le 1er janvier 2026, proposé par
+  /// défaut ; l'utilisateur peut le modifier.
+  final double defaultPrice;
+  const FuelEnergy(this.code, this.label, this.defaultPrice);
+  static FuelEnergy? of(String? c) {
+    for (final e in values) {
+      if (e.code == c) return e;
+    }
+    return null;
+  }
+
+  /// Énergie par défaut d'après le carburant de la fiche véhicule.
+  static FuelEnergy forCard(String? fuel) => switch (fuel) {
+        'Diesel' => diesel,
+        'GPL' => gpl,
+        _ => essence,
+      };
+
+  /// Énergies proposées pour ce véhicule.
+  static List<FuelEnergy> choicesFor(String? fuel) => switch (fuel) {
+        'Diesel' => const [diesel],
+        'GPL' => const [gpl, essence],
+        'Essence' || 'Hybride' => const [essence, gpl],
+        _ => values,
+      };
+}
+
+/// Dépense hors atelier (privée). Un plein de carburant porte en plus les
+/// litres, le kilométrage au compteur et « plein complet » pour calculer la
+/// consommation réelle.
 class Expense {
   final String id;
   final String vin;
@@ -562,6 +600,10 @@ class Expense {
   final DateTime date;
   final int amount; // DA
   final String? note;
+  final double? liters;
+  final int? mileage;
+  final bool fullTank;
+  final FuelEnergy? energy;
 
   const Expense(
       {required this.id,
@@ -569,24 +611,57 @@ class Expense {
       required this.kind,
       required this.date,
       required this.amount,
-      this.note});
+      this.note,
+      this.liters,
+      this.mileage,
+      this.fullTank = true,
+      this.energy});
+
+  bool get isFill => kind == ExpenseKind.fuel && liters != null && liters! > 0;
+
+  /// Prix au litre payé (DA).
+  double? get pricePerLiter => isFill ? amount / liters! : null;
+
+  Expense withId(String id) => Expense(
+      id: id,
+      vin: vin,
+      kind: kind,
+      date: date,
+      amount: amount,
+      note: note,
+      liters: liters,
+      mileage: mileage,
+      fullTank: fullTank,
+      energy: energy);
 
   Map<String, Object?> toMap() => {
         'vin': vin,
         'kind': kind.code,
         'date': date,
         'amount': amount,
-        'note': note
+        'note': note,
+        if (liters != null) 'liters': liters,
+        if (mileage != null) 'mileage': mileage,
+        if (kind == ExpenseKind.fuel) 'fullTank': fullTank,
+        if (energy != null) 'energy': energy!.code,
       };
 
-  factory Expense.fromMap(String id, Map<String, dynamic> m) => Expense(
-        id: id,
-        vin: m['vin'] as String? ?? '',
-        kind: ExpenseKind.of(m['kind'] as String?),
-        date: _date(m['date']) ?? DateTime.fromMillisecondsSinceEpoch(0),
-        amount: _int(m['amount']) ?? 0,
-        note: _str(m['note'], 120),
-      );
+  factory Expense.fromMap(String id, Map<String, dynamic> m) {
+    final l = (m['liters'] as num?)?.toDouble();
+    final km = _int(m['mileage']);
+    return Expense(
+      id: id,
+      vin: m['vin'] as String? ?? '',
+      kind: ExpenseKind.of(m['kind'] as String?),
+      date: _date(m['date']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+      amount: _int(m['amount']) ?? 0,
+      note: _str(m['note'], 120),
+      liters: l != null && l > 0 && l < 500 ? l : null,
+      mileage: km != null && km >= 0 && km <= 2000000 ? km : null,
+      fullTank: m['fullTank'] != false,
+      energy: FuelEnergy.of(m['energy'] as String?),
+    );
+  }
 }
 
 // --------------------------------------------------------- Tableau de bord
@@ -654,8 +729,11 @@ class CarnetStats {
 CarnetStats computeStats(List<MaintenanceEntry> entries, List<Expense> expenses,
     {int? currentKm, DateTime? today}) {
   final now = today ?? DateTime.now();
-  final lastKm = [currentKm ?? 0, ...entries.map((e) => e.mileage)]
-      .fold(0, (a, b) => a > b ? a : b);
+  final lastKm = [
+    currentKm ?? 0,
+    ...entries.map((e) => e.mileage),
+    ...expenses.map((x) => x.mileage ?? 0)
+  ].fold(0, (a, b) => a > b ? a : b);
   final byCategory = <String, int>{};
   final byYear = <int, int>{};
   var workshop = 0;

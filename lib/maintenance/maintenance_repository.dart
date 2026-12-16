@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/plate_index.dart';
+import 'package:caraudit/maintenance/vehicle_care.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -170,11 +171,15 @@ class MemoryMaintenanceRepository implements MaintenanceRepository {
 
 // ------------------------------------------------- Fiches et dépenses (privées)
 
-/// Carnet : 2 véhicules gratuits, puis 500 DA par an et par véhicule.
+/// Carnet : mois d'essai gratuit (2 véhicules), puis abonnement de 500 DA
+/// par an pour 2 véhicules au plus. Au-delà, un autre abonnement. Le suivi
+/// des pleins reste gratuit ; sans abonnement, rien n'est supprimé.
 const kGarageFreeVehicles = 2;
+const kGarageVehiclesPerSub = 2;
 const kGaragePriceDa = 500;
+const kGarageTrialDays = 30;
 
-/// Plus de place gratuite pour ce véhicule : il faut le payer.
+/// Plus de droit pour ce véhicule (essai fini ou 3e véhicule) : il faut payer.
 class GarageLimitReached implements Exception {
   final String vin;
   const GarageLimitReached(this.vin);
@@ -182,18 +187,50 @@ class GarageLimitReached implements Exception {
   String toString() => 'GarageLimitReached($vin)';
 }
 
-/// Droits du carnet : VIN gratuits + véhicules payés (échéance serveur).
+/// Droits du carnet : VIN de l'essai + véhicules payés (échéance serveur).
 class GarageQuota {
+  /// Véhicules inscrits pendant l'essai (2 au plus).
   final List<String> free;
   final Map<String, DateTime> paidUntil;
-  const GarageQuota({this.free = const [], this.paidUntil = const {}});
 
-  bool isFree(String vin) => free.contains(vin);
+  /// Début de l'essai (heure du serveur), null s'il n'a pas commencé.
+  final DateTime? trialStart;
+  const GarageQuota(
+      {this.free = const [], this.paidUntil = const {}, this.trialStart});
+
+  DateTime? get trialEnd =>
+      trialStart?.add(const Duration(days: kGarageTrialDays));
+  bool trialActive([DateTime? now]) =>
+      trialEnd != null && trialEnd!.isAfter(now ?? DateTime.now());
+
+  /// Jours d'essai restants (0 si fini ou pas commencé).
+  int trialDaysLeft([DateTime? now]) {
+    if (!trialActive(now)) return 0;
+    return (trialEnd!.difference(now ?? DateTime.now()).inHours / 24).ceil();
+  }
+
+  bool get trialUsed => trialStart != null;
+  bool isFree(String vin, [DateTime? now]) =>
+      free.contains(vin) && trialActive(now);
   DateTime? paidUntilFor(String vin) => paidUntil[vin];
   bool isPaid(String vin, [DateTime? now]) =>
       (paidUntil[vin]?.isAfter(now ?? DateTime.now())) ?? false;
-  bool allows(String vin, [DateTime? now]) => isFree(vin) || isPaid(vin, now);
-  bool get hasFreeSlot => free.length < kGarageFreeVehicles;
+  bool allows(String vin, [DateTime? now]) =>
+      isFree(vin, now) || isPaid(vin, now);
+
+  /// Une place d'essai est libre (essai pas commencé, ou en cours avec
+  /// moins de 2 véhicules).
+  bool hasFreeSlot([DateTime? now]) =>
+      !trialUsed || (trialActive(now) && free.length < kGarageFreeVehicles);
+
+  GarageQuota copyWith(
+          {List<String>? free,
+          Map<String, DateTime>? paidUntil,
+          DateTime? trialStart}) =>
+      GarageQuota(
+          free: free ?? this.free,
+          paidUntil: paidUntil ?? this.paidUntil,
+          trialStart: trialStart ?? this.trialStart);
 }
 
 /// Espace privé de l'utilisateur : fiches véhicules (avec plaque) et dépenses.
@@ -221,7 +258,15 @@ abstract class GarageRepository {
 
   /// Identifiant pour une nouvelle intervention (avant l'envoi des médias).
   String newEntryId(String vin);
+
+  /// Contrôles mensuels du propriétaire (users/{uid}/private/care_{vin}),
+  /// du plus récent au plus ancien.
+  Future<List<CareCheck>> careChecks(String uid, String vin);
+  Future<void> addCareCheck(String uid, String vin, CareCheck c);
 }
+
+/// Nombre de contrôles gardés par véhicule.
+const kCareChecksKept = 24;
 
 class FirestoreGarageRepository implements GarageRepository {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -275,6 +320,7 @@ class FirestoreGarageRepository implements GarageRepository {
             : null;
     return GarageQuota(
       free: [for (final x in (m.data()?['free'] as List? ?? const [])) '$x'],
+      trialStart: ts(m.data()?['trialStart']),
       paidUntil: {
         for (final d in subs.docs)
           if (ts(d.data()['expiresAt']) != null)
@@ -287,10 +333,13 @@ class FirestoreGarageRepository implements GarageRepository {
   Future<void> claimSlot(String uid, String vin) async {
     final q = await quota(uid);
     if (q.allows(vin)) return;
-    if (!q.hasFreeSlot) throw GarageLimitReached(vin);
+    if (!q.hasFreeSlot()) throw GarageLimitReached(vin);
+    // L'essai commence au 1er véhicule (heure du serveur, une seule fois).
+    // trialStart n'est écrit qu'une fois (règles) : fusion sinon.
     await _meta(uid).set({
-      'free': [...q.free, vin]
-    });
+      'free': {...q.free, vin}.take(kGarageFreeVehicles).toList(),
+      if (q.trialStart == null) 'trialStart': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   @override
@@ -304,12 +353,15 @@ class FirestoreGarageRepository implements GarageRepository {
     } catch (_) {}
     final exp = await _exp(uid).where('vin', isEqualTo: vin).get();
     final q = await quota(uid);
-    final batch = _db.batch()..delete(_garage(uid).doc(vin));
+    final batch = _db.batch()
+      ..delete(_garage(uid).doc(vin))
+      ..delete(_care(uid, vin));
     for (final d in exp.docs) {
       batch.delete(d.reference);
     }
-    if (q.isFree(vin)) {
-      batch.set(_meta(uid), {'free': q.free.where((v) => v != vin).toList()});
+    if (q.free.contains(vin)) {
+      batch.set(_meta(uid), {'free': q.free.where((v) => v != vin).toList()},
+          SetOptions(merge: true));
     }
     await batch.commit();
   }
@@ -333,6 +385,27 @@ class FirestoreGarageRepository implements GarageRepository {
   @override
   String newEntryId(String vin) =>
       _db.collection('vehicles').doc(vin).collection('maintenance').doc().id;
+
+  DocumentReference<Map<String, dynamic>> _care(String uid, String vin) =>
+      _db.collection('users').doc(uid).collection('private').doc('care_$vin');
+
+  @override
+  Future<List<CareCheck>> careChecks(String uid, String vin) async {
+    final d = await _care(uid, vin).get();
+    return [
+      for (final x in (d.data()?['checks'] as List? ?? const []))
+        if (x is Map) CareCheck.fromMap(Map<String, dynamic>.from(x))
+    ]..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  @override
+  Future<void> addCareCheck(String uid, String vin, CareCheck c) async {
+    final all = [c, ...await careChecks(uid, vin)].take(kCareChecksKept);
+    await _care(uid, vin).set({
+      'vin': vin,
+      'checks': [for (final x in all) x.toMap()]
+    });
+  }
 }
 
 class MemoryGarageRepository implements GarageRepository {
@@ -358,11 +431,11 @@ class MemoryGarageRepository implements GarageRepository {
 
   @override
   Future<GarageQuota> quota(String uid) async {
-    // Véhicules d'exemple déjà présents : comptés comme gratuits.
-    if (memQuota.free.isEmpty && _v.isNotEmpty) {
-      memQuota = GarageQuota(
+    // Véhicules d'exemple déjà présents : essai en cours.
+    if (memQuota.free.isEmpty && !memQuota.trialUsed && _v.isNotEmpty) {
+      memQuota = memQuota.copyWith(
           free: _v.keys.take(kGarageFreeVehicles).toList(),
-          paidUntil: memQuota.paidUntil);
+          trialStart: DateTime.now().subtract(const Duration(days: 18)));
     }
     return memQuota;
   }
@@ -371,17 +444,19 @@ class MemoryGarageRepository implements GarageRepository {
   Future<void> claimSlot(String uid, String vin) async {
     final q = await quota(uid);
     if (q.allows(vin)) return;
-    if (!q.hasFreeSlot) throw GarageLimitReached(vin);
-    memQuota = GarageQuota(free: [...q.free, vin], paidUntil: q.paidUntil);
+    if (!q.hasFreeSlot()) throw GarageLimitReached(vin);
+    memQuota = q.copyWith(
+        free: {...q.free, vin}.toList(),
+        trialStart: q.trialStart ?? DateTime.now());
   }
 
   @override
   Future<void> deleteVehicle(String uid, String vin) async {
     _v.remove(vin);
     _e.removeWhere((e) => e.vin == vin);
-    memQuota = GarageQuota(
-        free: memQuota.free.where((v) => v != vin).toList(),
-        paidUntil: memQuota.paidUntil);
+    care.remove(vin);
+    memQuota =
+        memQuota.copyWith(free: memQuota.free.where((v) => v != vin).toList());
   }
 
   @override
@@ -389,19 +464,22 @@ class MemoryGarageRepository implements GarageRepository {
       _e.where((e) => e.vin == vin).toList()
         ..sort((a, b) => b.date.compareTo(a.date));
   @override
-  Future<void> addExpense(String uid, Expense e) async => _e.add(Expense(
-      id: 'x${_n++}',
-      vin: e.vin,
-      kind: e.kind,
-      date: e.date,
-      amount: e.amount,
-      note: e.note));
+  Future<void> addExpense(String uid, Expense e) async =>
+      _e.add(e.withId('x${_n++}'));
   @override
   Future<void> deleteExpense(String uid, Expense e) async =>
       _e.removeWhere((x) => x.id == e.id);
   @override
   String newEntryId(String vin) =>
       'e${DateTime.now().microsecondsSinceEpoch}${_n++}';
+
+  final Map<String, List<CareCheck>> care = {};
+  @override
+  Future<List<CareCheck>> careChecks(String uid, String vin) async =>
+      [...?care[vin]]..sort((a, b) => b.date.compareTo(a.date));
+  @override
+  Future<void> addCareCheck(String uid, String vin, CareCheck c) async =>
+      (care[vin] ??= []).insert(0, c);
 }
 
 final garageRepositoryProvider =
@@ -437,4 +515,11 @@ final garageQuotaProvider =
   final uid = _uid(ref);
   if (uid == null) return const GarageQuota();
   return ref.watch(garageRepositoryProvider).quota(uid);
+});
+
+final vehicleCareChecksProvider = FutureProvider.autoDispose
+    .family<List<CareCheck>, String>((ref, vin) async {
+  final uid = _uid(ref);
+  if (uid == null) return const [];
+  return ref.watch(garageRepositoryProvider).careChecks(uid, vin);
 });

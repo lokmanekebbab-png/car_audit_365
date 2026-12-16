@@ -183,7 +183,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     final src = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (c) => SafeArea(
-        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
               title: Text(c.tr('Prendre une photo')),
@@ -379,6 +380,11 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       await ref.read(garageRepositoryProvider).saveVehicle(uid, card);
       await _syncPlateIndex(uid, card);
       if (mounted) await DeadlineReminders.sync(card, context.tr);
+      final q = await ref.read(garageRepositoryProvider).quota(uid);
+      if (mounted && q.trialActive()) {
+        await TrialReminders.sync(q.trialEnd, context.tr);
+      }
+      ref.invalidate(garageQuotaProvider);
       await _shareToCatalog(uid);
       ref.invalidate(myVehiclesProvider);
       ref.invalidate(vehicleCardProvider(vin));
@@ -557,7 +563,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
             gap,
             pair(
               DropdownButtonFormField<String>(
-                isExpanded: true, value: _fuel,
+                isExpanded: true,
+                value: _fuel,
                 decoration: InputDecoration(labelText: context.tr('Carburant')),
                 items: [
                   for (final f in _fuels)
@@ -566,7 +573,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                 onChanged: (v) => setState(() => _fuel = v),
               ),
               DropdownButtonFormField<String>(
-                isExpanded: true, value: _gearbox,
+                isExpanded: true,
+                value: _gearbox,
                 decoration:
                     InputDecoration(labelText: context.tr('Boîte de vitesses')),
                 items: [

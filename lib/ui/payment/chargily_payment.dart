@@ -132,15 +132,16 @@ Future<ChargilyPaymentMethod?> pickChargilyMethod(BuildContext context,
   );
 }
 
-/// Carnet : paie 1 an pour un véhicule supplémentaire (500 DA), via le
+/// Carnet : abonnement d'un an pour 1 ou 2 véhicules (500 DA), via le
 /// serveur. Renvoie true si Chargily confirme le paiement.
 Future<bool> payGarageVehicle(
-    BuildContext context, WidgetRef ref, String vin) async {
+    BuildContext context, WidgetRef ref, List<String> vins) async {
   final api = ref.read(creditsApiProvider);
   if (api == null) return false;
   final method = await pickChargilyMethod(context,
-      summary:
-          '${context.tr("Carnet d'entretien : 1 véhicule, 1 an")} · ${formatDa(500)}');
+      summary: '${context.tr("Carnet d'entretien : {n} véhicule(s), 1 an", {
+            'n': vins.length
+          })} · ${formatDa(500)}');
   if (method == null || !context.mounted) return false;
   final nav = Navigator.of(context);
   void wait() => showDialog<void>(
@@ -150,7 +151,7 @@ Future<bool> payGarageVehicle(
   wait();
   try {
     final co = await api.garageCheckout(
-        vin: vin, method: method.apiValue, locale: _locale(context));
+        vins: vins, method: method.apiValue, locale: _locale(context));
     nav.pop();
     await nav.push(MaterialPageRoute(
         builder: (_) => ChargilyCheckoutScreen(checkoutUrl: co.url)));
@@ -173,13 +174,12 @@ Future<bool> payGarageVehicle(
       await _result(
           context,
           true,
-          context.tr(
-              'Paiement réussi ! Ce véhicule est actif dans ton carnet jusqu’au {date}.',
-              {
-                'date': e == null
-                    ? '—'
-                    : '${e.day.toString().padLeft(2, '0')}/${e.month.toString().padLeft(2, '0')}/${e.year}'
-              }));
+          context
+              .tr('Paiement réussi ! Ton carnet est actif jusqu’au {date}.', {
+            'date': e == null
+                ? '—'
+                : '${e.day.toString().padLeft(2, '0')}/${e.month.toString().padLeft(2, '0')}/${e.year}'
+          }));
       return true;
     }
     await _result(

@@ -323,8 +323,7 @@ void main() {
     expect(DzPlateField.isComplete('1234567-115-25'), isFalse);
   });
 
-  test(
-      'carnet : 2 véhicules gratuits, le 3e doit être payé, suppression libère',
+  test('carnet : essai 2 véhicules, le 3e doit être payé, suppression libère',
       () async {
     final g = MemoryGarageRepository();
     VehicleCard car(String vin) =>
@@ -336,13 +335,13 @@ void main() {
     await expectLater(() => g.saveVehicle('u', car('VF1AAAAAAAA000003')),
         throwsA(isA<GarageLimitReached>()));
     // Payé (échéance serveur) → autorisé.
-    g.memQuota = GarageQuota(free: g.memQuota.free, paidUntil: {
+    g.memQuota = g.memQuota.copyWith(paidUntil: {
       'VF1AAAAAAAA000003': DateTime.now().add(const Duration(days: 365))
     });
     await g.saveVehicle('u', car('VF1AAAAAAAA000003'));
     expect((await g.vehicles('u')).length, 3);
     // Échéance passée → bloqué.
-    g.memQuota = GarageQuota(free: g.memQuota.free, paidUntil: {
+    g.memQuota = g.memQuota.copyWith(paidUntil: {
       'VF1AAAAAAAA000003': DateTime.now().subtract(const Duration(days: 1))
     });
     await expectLater(() => g.claimSlot('u', 'VF1AAAAAAAA000003'),
@@ -352,5 +351,33 @@ void main() {
     await g.claimSlot('u', 'VF1AAAAAAAA000003');
     expect(
         (await g.quota('u')).free, ['VF1AAAAAAAA000002', 'VF1AAAAAAAA000003']);
+  });
+
+  test('carnet : essai de 30 jours, puis lecture seule sans abonnement',
+      () async {
+    final g = MemoryGarageRepository();
+    VehicleCard car(String vin) =>
+        VehicleCard(vin: vin, createdAt: DateTime(2026));
+    expect((await g.quota('u')).hasFreeSlot(), isTrue);
+    await g.saveVehicle('u', car('VF1AAAAAAAA000001'));
+    final q = await g.quota('u');
+    expect(q.trialActive(), isTrue);
+    expect(q.trialDaysLeft(), 30);
+    // Essai fini : plus d'écriture, le véhicule reste dans le carnet.
+    g.memQuota = q.copyWith(
+        trialStart: DateTime.now().subtract(const Duration(days: 31)));
+    await expectLater(() => g.claimSlot('u', 'VF1AAAAAAAA000001'),
+        throwsA(isA<GarageLimitReached>()));
+    await expectLater(() => g.saveVehicle('u', car('VF1AAAAAAAA000002')),
+        throwsA(isA<GarageLimitReached>()));
+    expect((await g.vehicles('u')).length, 1);
+    expect((await g.quota('u')).hasFreeSlot(), isFalse);
+    // Un abonnement (2 véhicules) rouvre le carnet.
+    g.memQuota = g.memQuota.copyWith(paidUntil: {
+      'VF1AAAAAAAA000001': DateTime.now().add(const Duration(days: 365)),
+      'VF1AAAAAAAA000002': DateTime.now().add(const Duration(days: 365)),
+    });
+    await g.saveVehicle('u', car('VF1AAAAAAAA000002'));
+    expect((await g.vehicles('u')).length, 2);
   });
 }
