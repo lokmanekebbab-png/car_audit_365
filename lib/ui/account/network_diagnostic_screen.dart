@@ -86,18 +86,24 @@ class NetworkDiagnostic {
   /// Lance tous les tests ; [onUpdate] est appelé après chacun.
   Future<void> run(List<NetCheck> checks, void Function() onUpdate) async {
     final servers = ApiEndpoint.candidates;
-    final jobs = <Future<void>>[];
-    for (final (i, u) in servers.indexed) {
-      jobs.add(_server(checks[i], u).whenComplete(onUpdate));
-    }
-    final base = ApiEndpoint.current;
     final n = servers.length;
-    jobs.add(_session(checks[n], base).whenComplete(onUpdate));
-    jobs.add(_write(checks[n + 1]).whenComplete(onUpdate));
-    jobs.add(_turn(checks[n + 2], base).whenComplete(onUpdate));
+    final jobs = <Future<void>>[];
     for (final (i, (_, u)) in hosts.indexed) {
       jobs.add(_reach(checks[n + 3 + i], u).whenComplete(onUpdate));
     }
+    jobs.add(_write(checks[n + 1]).whenComplete(onUpdate));
+    // Session et relais : via la 1re adresse du serveur qui répond.
+    await Future.wait([
+      for (final (i, u) in servers.indexed)
+        _server(checks[i], u).whenComplete(onUpdate),
+    ]);
+    final ok = [
+      for (final (i, u) in servers.indexed)
+        if (checks[i].state == NetState.ok) u
+    ];
+    final base = ok.isEmpty ? ApiEndpoint.current : ok.first;
+    jobs.add(_session(checks[n], base).whenComplete(onUpdate));
+    jobs.add(_turn(checks[n + 2], base).whenComplete(onUpdate));
     await Future.wait(jobs);
   }
 
