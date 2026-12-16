@@ -11,6 +11,7 @@ import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/maintenance/vehicle_care.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
+import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -432,6 +433,15 @@ class _CareCheckScreenState extends ConsumerState<CareCheckScreen> {
       batteryVolts: _parseNum(_volts.text),
     );
     try {
+      try {
+        await ref.read(garageRepositoryProvider).claimSlot(uid, widget.vin);
+      } on GarageLimitReached {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        if (!await askGarageUpgrade(context, ref, widget.vin)) return;
+        if (!mounted) return;
+        setState(() => _saving = true);
+      }
       await ref.read(garageRepositoryProvider).addCareCheck(uid, widget.vin, c);
       await CareReminders.schedule(
           widget.vin, widget.card?.title ?? 'VIN', c.date, tr);

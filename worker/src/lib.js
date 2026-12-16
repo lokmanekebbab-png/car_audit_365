@@ -9,7 +9,9 @@ export const OFFERS = {
 
 /** Carnet : 2 véhicules gratuits, puis 500 DA par an et par véhicule. */
 export const GARAGE_FREE = 2;
+/** Abonnement carnet : 500 DA par an, 2 véhicules au plus par abonnement. */
 export const GARAGE_PRICE = 500;
+export const GARAGE_VEHICLES = 2;
 export const GARAGE_DAYS = 365;
 
 /** Nouvelle échéance d'un véhicule payé : +1 an à partir de l'échéance

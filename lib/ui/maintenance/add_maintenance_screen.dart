@@ -130,7 +130,8 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
         context: context,
         showDragHandle: true,
         builder: (c) => SafeArea(
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
                 leading: const Icon(Icons.photo_camera),
                 title: Text(c.tr('Prendre une photo')),

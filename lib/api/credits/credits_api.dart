@@ -167,12 +167,17 @@ class CreditsApi {
   }
 
   /// Carnet : paiement d'un véhicule supplémentaire (500 DA, 1 an).
+  /// Abonnement carnet : 500 DA/an pour 1 ou 2 véhicules.
   Future<ServerCheckout> garageCheckout(
-      {required String vin,
+      {required List<String> vins,
       required String method,
       required String locale}) async {
-    final d = await _call('/garage/checkout',
-        body: {'vin': vin, 'method': method, 'locale': locale});
+    final d = await _call('/garage/checkout', body: {
+      'vin': vins.first,
+      'vins': vins.take(2).toList(),
+      'method': method,
+      'locale': locale
+    });
     return ServerCheckout(d['id'] as String, d['checkout_url'] as String,
         (d['amount'] as num).toInt());
   }

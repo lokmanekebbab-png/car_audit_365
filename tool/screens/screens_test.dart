@@ -1447,6 +1447,20 @@ void main() {
       (t) => shot(
           t, '149_carnet_sante_arabe', const VehicleCarnetScreen(vin: _va),
           user: luka, lang: AppLang.ar, before: (t) => tab(t, 'tab-health')));
+  testWidgets('151 essai termine', (t) async {
+    await shot(t, '151_essai_termine_abonnement', const MaintenanceScreen(),
+        user: luka, before: (t) async {
+      final c = t.element(find.byType(MaintenanceScreen));
+      final ref = ProviderScope.containerOf(c);
+      final g = ref.read(garageRepositoryProvider) as MemoryGarageRepository;
+      g.memQuota = (await g.quota('u1')).copyWith(
+          trialStart: DateTime.now().subtract(const Duration(days: 31)));
+      ref.invalidate(garageQuotaProvider);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('garage-status-pay')).first);
+      await t.pumpAndSettle();
+    });
+  });
   testWidgets(
       '150 consommation anglais',
       (t) => shot(t, '150_carnet_consommation_anglais',

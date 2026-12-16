@@ -4,6 +4,7 @@ import 'package:caraudit/maintenance/fuel_stats.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/maintenance/vehicle_care.dart';
+import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const vin = 'VF1EXEMPLE0000000';
@@ -240,6 +241,23 @@ void main() {
       expect(await repo.careChecks('u1', vin), isEmpty);
     });
 
+    test('fin d\'essai : rappels J-7, J-3 et dernier jour à 9 h', () {
+      final p = TrialReminders.plan(DateTime(2027, 1, 15, 14),
+          tr: (s, [a]) => s, now: DateTime(2027, 1, 10, 12));
+      expect(p.map((r) => r.at).toList(),
+          [DateTime(2027, 1, 12, 9), DateTime(2027, 1, 15, 9)]);
+    });
+
+    test('abonnement : le véhicule + un autre sans abonnement', () {
+      final q = GarageQuota(paidUntil: {
+        'B': DateTime.now().add(const Duration(days: 100))
+      });
+      VehicleCard c(String v) => VehicleCard(vin: v, createdAt: now);
+      expect(subscriptionVins('A', [c('A'), c('B'), c('C'), c('D')], q),
+          ['A', 'C']);
+      expect(subscriptionVins('A', [c('A')], q), ['A']);
+    });
+
     test('rappel mensuel 30 jours après le contrôle à 9 h', () {
       expect(CareReminders.nextAt(DateTime(2026, 12, 16, 18)),
           DateTime(2027, 1, 15, 9));
@@ -257,6 +275,14 @@ void main() {
       'Bon état',
       'À surveiller',
       'Entretien nécessaire',
+      'Essai gratuit terminé',
+      'Véhicules inclus :',
+      'Essai gratuit : encore {n} jour(s)',
+      'Essai terminé · lecture seule · {price}/an',
+      "Dernier jour d'essai du carnet",
+      'Essai du carnet : encore {n} jours',
+      "Carnet d'entretien : {n} véhicule(s), 1 an",
+      'Paiement réussi ! Ton carnet est actif jusqu’au {date}.',
     };
     // Conseils générés.
     final now = DateTime(2026, 12, 16);

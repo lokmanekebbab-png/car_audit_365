@@ -627,4 +627,24 @@ const Map<String, Tr> kCareTranslations = {
       'لا توجد صيانة مسجلة حاليًا.', 'No maintenance recorded yet.', '暂无保养记录。'),
   'Carnet indisponible pour le moment.': Tr(
       'الدفتر غير متاح حاليًا.', 'Logbook unavailable for now.', '保养手册暂不可用。'),
+  'Essai gratuit terminé':
+      Tr('انتهت الفترة التجريبية المجانية', 'Free trial ended', '免费试用已结束'),
+  'Abonnement carnet : {price} par an pour {n} véhicules. Ton historique reste visible ; l\'abonnement permet de continuer à ajouter interventions, contrôles et rappels. Le suivi des pleins reste gratuit.':
+      Tr('اشتراك الدفتر: {price} سنويًا لـ {n} مركبات. يبقى سجلك ظاهرًا؛ والاشتراك يتيح مواصلة إضافة التدخلات والفحوص والتذكيرات. تبقى متابعة التعبئات مجانية.', 'Logbook subscription: {price} per year for {n} vehicles. Your history stays visible; the subscription lets you keep adding services, checks and reminders. Fill-up tracking stays free.', '保养手册订阅：每年 {price}，最多 {n} 辆车。你的记录依然可见；订阅后可继续添加保养、检查和提醒。加油记录始终免费。'),
+  'Véhicules inclus :':
+      Tr('المركبات المشمولة:', 'Vehicles included:', '包含的车辆：'),
+  'Essai gratuit : encore {n} jour(s)':
+      Tr('تجربة مجانية: بقي {n} يوم', 'Free trial: {n} day(s) left', '免费试用：还剩 {n} 天'),
+  'Essai terminé · lecture seule · {price}/an':
+      Tr('انتهت التجربة · قراءة فقط · {price}/سنة', 'Trial ended · read-only · {price}/year', '试用结束 · 只读 · {price}/年'),
+  'Dernier jour d\'essai du carnet':
+      Tr('آخر يوم في تجربة الدفتر', 'Last day of your logbook trial', '保养手册试用最后一天'),
+  'Essai du carnet : encore {n} jours':
+      Tr('تجربة الدفتر: بقي {n} أيام', 'Logbook trial: {n} days left', '保养手册试用：还剩 {n} 天'),
+  'Abonnement carnet : 500 DA par an pour 2 véhicules. Ton historique est conservé, et le suivi des pleins reste gratuit.':
+      Tr('اشتراك الدفتر: 500 دج سنويًا لمركبتين. يُحفظ سجلك، وتبقى متابعة التعبئات مجانية.', 'Logbook subscription: 500 DA per year for 2 vehicles. Your history is kept, and fill-up tracking stays free.', '保养手册订阅：每年 500 第纳尔，含 2 辆车。你的记录会保留，加油记录始终免费。'),
+  'Carnet d\'entretien : {n} véhicule(s), 1 an':
+      Tr('دفتر الصيانة: {n} مركبة، سنة واحدة', 'Maintenance logbook: {n} vehicle(s), 1 year', '保养手册：{n} 辆车，1 年'),
+  'Paiement réussi ! Ton carnet est actif jusqu’au {date}.':
+      Tr('تم الدفع بنجاح! دفترك نشط حتى {date}.', 'Payment successful! Your logbook is active until {date}.', '支付成功！你的保养手册有效期至 {date}。'),
 };

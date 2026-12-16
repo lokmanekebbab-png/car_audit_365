@@ -136,3 +136,50 @@ class CareReminders {
     }
   }
 }
+
+/// Rappels de fin d'essai du carnet : J-7, J-3 et dernier jour, à 9 h.
+class TrialReminders {
+  static const _ch = MethodChannel('caraudit/safety');
+  static const offsets = [7, 3, 0];
+
+  static List<PlannedReminder> plan(DateTime trialEnd,
+      {required String Function(String fr, [Map<String, Object>? a]) tr,
+      DateTime? now}) {
+    final n = now ?? DateTime.now();
+    return [
+      for (final off in offsets)
+        if (DateTime(trialEnd.year, trialEnd.month, trialEnd.day - off, 9)
+            .isAfter(n))
+          PlannedReminder(
+            'carnet_trial_$off',
+            DateTime(trialEnd.year, trialEnd.month, trialEnd.day - off, 9),
+            off == 0
+                ? tr("Dernier jour d'essai du carnet")
+                : tr("Essai du carnet : encore {n} jours", {'n': off}),
+            tr('Abonnement carnet : 500 DA par an pour 2 véhicules. Ton historique est conservé, et le suivi des pleins reste gratuit.'),
+          ),
+    ];
+  }
+
+  static Future<void> sync(DateTime? trialEnd,
+      String Function(String fr, [Map<String, Object>? a]) tr) async {
+    try {
+      for (final off in offsets) {
+        await _ch.invokeMethod('cancelReminder', {'id': 'carnet_trial_$off'});
+      }
+      if (trialEnd == null) return;
+      for (final r in plan(trialEnd, tr: tr)) {
+        await _ch.invokeMethod('scheduleReminder', {
+          'id': r.id,
+          'at': r.at.millisecondsSinceEpoch,
+          'title': r.title,
+          'body': r.body,
+        });
+      }
+    } on MissingPluginException {
+      // Tests / plateformes sans le canal natif.
+    } catch (e) {
+      debugPrint('trial reminders: $e');
+    }
+  }
+}
