@@ -10,7 +10,6 @@ import 'package:caraudit/ui/marketplace/parts_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
 import 'package:caraudit/ui/marketplace/reels_screens.dart';
-import 'package:caraudit/ui/marketplace/stories_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
@@ -71,7 +70,6 @@ class MarketplaceScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const StoriesBar(),
               MarketSection('Reels et vidéos',
                   subtitle: 'Les vidéos de la communauté',
                   trailing: TextButton(

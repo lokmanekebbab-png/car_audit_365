@@ -23,18 +23,9 @@ class ReportsScreen extends ConsumerStatefulWidget {
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   bool _hideBanner = false;
 
-  Future<void> _open(CarReport r) async {
-    final report =
-        await ref.read(accountProvider.notifier).withLatestBaseData(r);
-    if (!mounted) return;
-    await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => ReportScreen(report: report)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(accountProvider);
-    final sample = sampleReport();
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Rapports'))),
       body: ListView(
@@ -74,12 +65,42 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     icon: const Icon(Icons.close)),
               ]),
             ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: MyReportsSection(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Liste « Mes rapports » + rapport d'exemple (aussi sous la recherche de
+/// l'onglet Vérifier).
+class MyReportsSection extends ConsumerWidget {
+  /// Dans l'onglet Vérifier : pas de bouton « Obtenir le rapport ».
+  final bool embedded;
+  final String title;
+  const MyReportsSection(
+      {super.key, this.embedded = false, this.title = 'Rapports générés'});
+
+  static Future<void> _open(
+      BuildContext context, WidgetRef ref, CarReport r) async {
+    final report =
+        await ref.read(accountProvider.notifier).withLatestBaseData(r);
+    if (!context.mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => ReportScreen(report: report)));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(accountProvider);
+    final sample = sampleReport();
+    return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(context.tr('Rapports générés'),
+                  Text(context.tr(title),
                       style: const TextStyle(
                           fontSize: 18, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 12),
@@ -101,10 +122,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                             textAlign: TextAlign.center,
                             style: TextStyle(color: context.muted)),
                         const SizedBox(height: 16),
-                        ElevatedButton(
+                        if (!embedded) ElevatedButton(
                           onPressed: () => context
                               .findAncestorStateOfType<MainScreenState>()
-                              ?.goTo(1),
+                              ?.goTo(MainTab.verify),
                           child: Text(context.tr('Obtenir le rapport')),
                         ),
                       ]),
@@ -112,7 +133,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   else
                     for (final r in account.reports) ...[
                       CaCard(
-                        onTap: () => _open(r),
+                        onTap: () => _open(context, ref, r),
                         child: Row(children: [
                           BrandLogo(r.decode.make, size: 54),
                           const SizedBox(width: 12),
@@ -166,15 +187,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                           ),
                           const SizedBox(height: 14),
                           OutlinedButton(
-                            onPressed: () => _open(sample),
+                            onPressed: () => _open(context, ref, sample),
                             child: Text(context.tr('Voir un rapport type')),
                           ),
                         ]),
                   ),
-                ]),
-          ),
-        ],
-      ),
-    );
+                ]);
   }
 }

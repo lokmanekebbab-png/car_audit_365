@@ -12,15 +12,13 @@ import 'package:caraudit/report/sample_report.dart';
 import 'package:caraudit/ui/check/vehicle_preview_screen.dart';
 import 'package:caraudit/ui/payment/offers_screen.dart';
 import 'package:caraudit/ui/report/report_screen.dart';
-import 'package:caraudit/ui/safety/incident_screen.dart';
+import 'package:caraudit/ui/reports/reports_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/foreign_plate_field.dart';
 import 'package:caraudit/ui/widgets/dz_plate_field.dart';
 import 'package:caraudit/maintenance/plate_index.dart';
 import 'package:caraudit/report/local_vehicle_db.dart';
 import 'package:caraudit/ui/widgets/radar_scope.dart';
-import 'package:caraudit/ui/main/main_screen.dart';
-import 'package:caraudit/ui/insurance/insurance_screen.dart';
 import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -256,15 +254,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   Widget build(BuildContext context) {
     final account = ref.watch(accountProvider);
     return Scaffold(
-      appBar: AppBar(title: const CaLogoTitle(), actions: [
-        IconButton(
-          key: const Key('sos-button'),
-          tooltip: context.tr('Signaler un incident'),
-          icon: const Icon(Icons.sos, color: CaTheme.danger),
-          onPressed: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const IncidentScreen())),
-        ),
-      ]),
+      appBar: AppBar(title: const CaLogoTitle()),
       body: RadarBackdrop(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -450,28 +440,8 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                   icon: const Icon(Icons.photo_camera_outlined),
                   label: Text(context.tr('Scanner le code VIN')),
                 ),
-                const SizedBox(height: 18),
-                Row(children: [
-                  _Quick(
-                      icon: Icons.menu_book_outlined,
-                      label: 'Carnet',
-                      onTap: () => context
-                          .findAncestorStateOfType<MainScreenState>()
-                          ?.goTo(3)),
-                  const SizedBox(width: 10),
-                  _Quick(
-                      icon: Icons.shield_outlined,
-                      label: 'Assurance',
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const InsuranceScreen()))),
-                  const SizedBox(width: 10),
-                  _Quick(
-                      icon: Icons.sos,
-                      label: 'Signaler',
-                      color: CaTheme.danger,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const IncidentScreen()))),
-                ]),
+                const SizedBox(height: 26),
+                const MyReportsSection(embedded: true, title: 'Mes rapports'),
               ]),
             ),
           ],
@@ -479,44 +449,4 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
       ),
     );
   }
-}
-
-/// Raccourci carré (Carnet, Assurance, Signaler).
-class _Quick extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color? color;
-  final VoidCallback onTap;
-  const _Quick(
-      {required this.icon,
-      required this.label,
-      required this.onTap,
-      this.color});
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Material(
-          color: context.cs.surface,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                  color: color?.withOpacity(.4) ?? context.cs.outline)),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Column(children: [
-                Icon(icon,
-                    color: color ??
-                        (context.isDark ? CaTheme.yellow : CaTheme.ink)),
-                const SizedBox(height: 6),
-                Text(context.tr(label),
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-          ),
-        ),
-      );
 }

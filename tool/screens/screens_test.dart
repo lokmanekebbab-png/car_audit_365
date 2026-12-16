@@ -1070,7 +1070,7 @@ void main() {
       AccountState(loaded: true, credits: 1, reports: [sampleReport()]);
 
   testWidgets(
-      '01 verifie', (t) => shot(t, '01_verifie_une_auto', const MainScreen()));
+      '01 verifie', (t) => shot(t, '01_verifie_une_auto', const MainScreen(initialTab: MainTab.verify)));
   testWidgets('02 offres', (t) => shot(t, '02_offres', const OffersScreen()));
   testWidgets(
       '03 apercu',
@@ -1107,7 +1107,7 @@ void main() {
       (t) => shot(t, '11_sombre_verifie', const CheckScreen(),
           mode: ThemeMode.dark));
   testWidgets('13 arabe',
-      (t) => shot(t, '13_arabe_verifie', const MainScreen(), lang: AppLang.ar));
+      (t) => shot(t, '13_arabe_verifie', const MainScreen(initialTab: MainTab.verify), lang: AppLang.ar));
   testWidgets(
       '14 arabe offres',
       (t) =>
@@ -1424,7 +1424,7 @@ void main() {
   ]) {
     testWidgets(
         'radar accueil $tag',
-        (t) => shot(t, 'radar_${tag}_1_accueil', const MainScreen(),
+        (t) => shot(t, 'radar_${tag}_1_accueil', const MainScreen(initialTab: MainTab.verify),
             mode: m, account: withReports));
     testWidgets(
         'radar rapport $tag',
@@ -1508,12 +1508,12 @@ void main() {
   // ---- Marketplace automobile
   testWidgets(
       'market 80 accueil',
-      (t) => shot(t, '80_marketplace_accueil', const MainScreen(initialTab: 2),
+      (t) => shot(t, '80_marketplace_accueil', const MainScreen(initialTab: MainTab.market),
           account: withReports));
   testWidgets(
       'market 81 accueil suite',
       (t) => shot(
-          t, '81_marketplace_accueil_suite', const MainScreen(initialTab: 2),
+          t, '81_marketplace_accueil_suite', const MainScreen(initialTab: MainTab.market),
           account: withReports, scroll: 700));
   testWidgets('market 82 pieces',
       (t) => shot(t, '82_pieces_accueil', const PartsHomeScreen(), user: luka));
@@ -1574,7 +1574,7 @@ void main() {
           scroll: 300));
   testWidgets(
       'market 96 arabe',
-      (t) => shot(t, '96_marketplace_arabe', const MainScreen(initialTab: 2),
+      (t) => shot(t, '96_marketplace_arabe', const MainScreen(initialTab: MainTab.market),
           account: withReports, lang: AppLang.ar));
   testWidgets(
       'market 97 sombre',
@@ -1824,7 +1824,7 @@ void main() {
           user: luka, settle: false));
   testWidgets(
       'market 144 reels accueil',
-      (t) => shot(t, '144_marketplace_reels', const MainScreen(initialTab: 2),
+      (t) => shot(t, '144_marketplace_reels', const MainScreen(initialTab: MainTab.market),
           user: luka));
   testWidgets(
       'market 145 reels commentaires',
@@ -1970,4 +1970,33 @@ void main() {
     await shot(t, 'guide_7_compte', const AccountScreen(),
         user: luka, scroll: 1300);
   });
+
+  // Navigation façon réseau social (5 onglets).
+  for (final (tag, mode) in [
+    ('clair', ThemeMode.light),
+    ('sombre', ThemeMode.dark)
+  ]) {
+    for (final (i, name) in [
+      (MainTab.home, '1_accueil'),
+      (MainTab.explore, '2_explorer'),
+      (MainTab.verify, '3_verifier'),
+      (MainTab.market, '4_marketplace'),
+      (MainTab.profile, '5_profil'),
+    ]) {
+      testWidgets('nav $tag $name',
+          (t) => shot(t, 'nav_${tag}_$name', MainScreen(initialTab: i),
+              user: luka, mode: mode, settle: false));
+    }
+    testWidgets('nav $tag 3_verifier_rapports',
+        (t) => shot(t, 'nav_${tag}_3b_verifier_rapports',
+            const MainScreen(initialTab: MainTab.verify),
+            user: luka, mode: mode, scroll: 900, settle: false));
+    testWidgets('nav $tag 6_menu',
+        (t) => shot(t, 'nav_${tag}_6_menu', const AccountScreen(),
+            user: luka, mode: mode));
+  }
+  testWidgets('nav arabe accueil',
+      (t) => shot(t, 'nav_arabe_1_accueil',
+          const MainScreen(initialTab: MainTab.home),
+          user: luka, lang: AppLang.ar, settle: false));
 }

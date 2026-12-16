@@ -24,8 +24,14 @@ import 'package:flutter/services.dart';
 import 'package:caraudit/marketplace/social.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:caraudit/maintenance/maintenance_repository.dart';
+import 'package:caraudit/ui/maintenance/maintenance_screen.dart';
+import 'package:caraudit/ui/marketplace/market_widgets.dart';
+import 'package:caraudit/ui/marketplace/reels_screens.dart';
+import 'package:caraudit/ui/marketplace/spaces_screens.dart';
 
-/// Onglet « Compte ».
+/// Menu ☰ du profil : sécurité (SOS), facturation, apparence, langue, aide,
+/// mentions légales et déconnexion.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -76,28 +82,11 @@ class AccountScreen extends ConsumerWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('Compte'))),
+      appBar: AppBar(title: Text(context.tr('Menu'))),
       body: RadarBackdrop(
           child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _ProfileCard(user: user),
-          const SizedBox(height: 14),
-          _BalanceCard(
-              credits: account.credits,
-              onBuy: () => push(const OffersScreen())),
-          const SizedBox(height: 16),
-          const CommunityGroup(),
-          group(label: 'Rapports', children: [
-            tile(Icons.receipt_long_outlined, 'Facturation',
-                onTap: () => push(const _InvoicesScreen())),
-            tile(Icons.bar_chart, "Historique d'utilisation",
-                onTap: () => push(const _UsageScreen())),
-          ]),
-          group(label: 'Assurance', children: [
-            tile(Icons.shield_outlined, 'Assurance auto',
-                onTap: () => push(const InsuranceScreen())),
-          ]),
           group(label: 'Sécurité', children: [
             tile(Icons.sos, 'Signaler un incident',
                 color: CaTheme.danger,
@@ -117,6 +106,12 @@ class AccountScreen extends ConsumerWidget {
               value: account.fallDetection,
               onChanged: notifier.setFallDetection,
             ),
+          ]),
+          group(label: 'Rapports', children: [
+            tile(Icons.receipt_long_outlined, 'Facturation',
+                onTap: () => push(const _InvoicesScreen())),
+            tile(Icons.bar_chart, "Historique d'utilisation",
+                onTap: () => push(const _UsageScreen())),
           ]),
           group(label: 'Apparence', children: [
             Padding(
@@ -580,4 +575,183 @@ class _OneLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FittedBox(
       fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, softWrap: false));
+}
+
+/// Onglet « Profil » : compte, crédits, carnet d'entretien, communauté,
+/// favoris et annonces. Les paramètres et la sécurité sont dans le menu ☰.
+class ProfileScreen extends ConsumerWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(accountProvider);
+    final user = ref.watch(authUserProvider).valueOrNull ??
+        ref.read(authServiceProvider).currentUser;
+    void push(Widget w) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    final name = user?.displayName ?? '';
+    Widget tile(IconData icon, String title, VoidCallback onTap, {Key? key}) =>
+        ListTile(
+          key: key,
+          leading: Icon(icon, color: context.muted, size: 22),
+          title: Text(context.tr(title),
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onTap,
+        );
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: false,
+        title: Text(
+            name.isEmpty
+                ? context.tr('Profil')
+                : (name.contains('@') ? name.split('@').first : name),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        actions: [
+          IconButton(
+            key: const Key('profile-menu'),
+            tooltip: context.tr('Menu'),
+            onPressed: () => push(const AccountScreen()),
+            icon: const Icon(Icons.menu),
+          ),
+        ],
+      ),
+      body: RadarBackdrop(
+        child: ListView(
+          key: const Key('profile-scroll'),
+          padding: const EdgeInsets.all(16),
+          children: [
+            _ProfileCard(user: user),
+            const SizedBox(height: 14),
+            _BalanceCard(
+                credits: account.credits,
+                onBuy: () => push(const OffersScreen())),
+            const SizedBox(height: 16),
+            _LogbookCard(onOpen: () => push(const MaintenanceScreen())),
+            const SizedBox(height: 16),
+            const CommunityGroup(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: RadarLabel(context.tr('Mon activité')),
+            ),
+            CaCard(
+              padding: EdgeInsets.zero,
+              child: Column(children: [
+                tile(Icons.favorite_border, 'Mes favoris',
+                    () => marketPush(context, const FavoritesScreen()),
+                    key: const Key('profile-favorites')),
+                tile(Icons.sell_outlined, 'Mes annonces',
+                    () => marketPush(context, const MyListingsScreen())),
+                tile(Icons.video_library_outlined, 'Mes Reels',
+                    () => marketPush(context, const MyReelsScreen())),
+                tile(Icons.person_outline, 'Mon espace',
+                    () => marketPush(context, const MySpaceScreen())),
+                tile(Icons.shield_outlined, 'Assurance auto',
+                    () => push(const InsuranceScreen())),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            // Raccourci sécurité (aussi dans le menu ☰).
+            CaCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                key: const Key('profile-sos'),
+                leading: const Icon(Icons.sos, color: CaTheme.danger),
+                title: Text(context.tr('Signaler un incident'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, color: CaTheme.danger)),
+                subtitle: Text(context.tr('Vol, accident, contact d\'urgence')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => push(const IncidentScreen()),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grande carte « Carnet d'entretien » avec les véhicules du garage.
+class _LogbookCard extends ConsumerWidget {
+  final VoidCallback onOpen;
+  const _LogbookCard({required this.onOpen});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cars = ref.watch(myVehiclesProvider).valueOrNull ?? const [];
+    const ink = Color(0xFF141414);
+    return Material(
+      color: ink,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+              color: CaTheme.yellow.withValues(alpha: context.isDark ? .45 : 0))),
+      child: InkWell(
+        key: const Key('profile-logbook'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          child: Column(children: [
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                    color: CaTheme.yellow,
+                    borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.build_outlined,
+                    size: 20, color: CaTheme.ink),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(context.tr("Carnet d'entretien"),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700)),
+                      Text(
+                          cars.isEmpty
+                              ? context.tr('Ajoute ta voiture pour suivre son entretien.')
+                              : context.tr('{n} véhicule(s) suivi(s)',
+                                  {'n': cars.length}),
+                          style: const TextStyle(
+                              color: Color(0xFFAAAAAA), fontSize: 12.5)),
+                    ]),
+              ),
+              const Icon(Icons.chevron_right, color: CaTheme.yellow),
+            ]),
+            const SizedBox(height: 6),
+            for (final c in cars.take(3))
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: Color(0x26FFFFFF)))),
+                child: Row(children: [
+                  BrandLogo(c.make, size: 34),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                        [c.make, c.model, if (c.year != null) '${c.year}']
+                            .whereType<String>()
+                            .where((x) => x.isNotEmpty)
+                            .join(' '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
