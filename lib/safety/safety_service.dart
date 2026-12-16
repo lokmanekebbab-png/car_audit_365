@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import 'package:caraudit/helpers/web/web_bridge.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
 /// Position obtenue par le GPS du téléphone.
@@ -49,18 +51,29 @@ class SafetyService {
   const SafetyService();
 
   /// Ouvre le composeur avec le numéro (l'utilisateur appuie sur Appeler).
-  Future<bool> dial(String number) => _bool('dial', {'number': number});
+  Future<bool> dial(String number) async => kIsWeb
+      ? WebBridge.open('tel:$number', newTab: false)
+      : await _bool('dial', {'number': number});
 
   /// Ouvre l'application SMS avec le message pré-rempli.
-  Future<bool> sms(String body, {String? number}) =>
-      _bool('sms', {'body': body, 'number': number});
+  Future<bool> sms(String body, {String? number}) async => kIsWeb
+      ? WebBridge.open('sms:${number ?? ''}?body=${Uri.encodeComponent(body)}',
+          newTab: false)
+      : await _bool('sms', {'body': body, 'number': number});
 
   /// Ouvre une page web (https) dans le navigateur, ou le composeur (tel:).
-  Future<bool> openUrl(String url) => _bool('openUrl', {'url': url});
+  Future<bool> openUrl(String url) async => kIsWeb
+      ? WebBridge.open(url, newTab: !url.startsWith('tel:'))
+      : await _bool('openUrl', {'url': url});
 
   /// Choisit un document (PDF par défaut) ; null si annulé.
   Future<({String name, Uint8List? bytes, bool tooLarge})?> pickFile(
       {String mime = 'application/pdf'}) async {
+    if (kIsWeb) {
+      final f = await WebBridge.pickFile(mime);
+      if (f == null) return null;
+      return (name: f.name, bytes: f.bytes, tooLarge: f.bytes.length > 5000000);
+    }
     try {
       final m = await _ch
           .invokeMapMethod<String, dynamic>('pickFile', {'mime': mime});
@@ -95,19 +108,26 @@ class SafetyService {
     }
   }
 
-  Future<bool> openMedia(List<int> bytes, String name, String mime) => _bool(
-      'openMedia',
-      {'bytes': Uint8List.fromList(bytes), 'name': name, 'mime': mime});
+  Future<bool> openMedia(List<int> bytes, String name, String mime) async =>
+      kIsWeb
+          ? WebBridge.download(bytes, name, mime)
+          : await _bool('openMedia',
+              {'bytes': Uint8List.fromList(bytes), 'name': name, 'mime': mime});
 
   /// Ouvre WhatsApp avec le message pré-rempli (choix du contact dans WhatsApp).
-  Future<bool> whatsapp(String text, {List<String> files = const []}) =>
-      _bool('whatsapp', {'text': text, 'files': files});
+  Future<bool> whatsapp(String text, {List<String> files = const []}) async =>
+      kIsWeb
+          ? WebBridge.open('https://wa.me/?text=${Uri.encodeComponent(text)}')
+          : await _bool('whatsapp', {'text': text, 'files': files});
 
   /// Ouvre la feuille de partage Android (WhatsApp, Messenger, mail…).
-  Future<bool> share(String text, {List<String> files = const []}) =>
-      _bool('share', {'text': text, 'files': files});
+  Future<bool> share(String text, {List<String> files = const []}) async =>
+      kIsWeb
+          ? await WebBridge.share(text)
+          : await _bool('share', {'text': text, 'files': files});
 
   Future<GeoResult> location() async {
+    if (kIsWeb) return parseLocation(await WebBridge.location());
     try {
       final m = await _ch.invokeMapMethod<String, dynamic>('location');
       return parseLocation(m);
@@ -119,8 +139,9 @@ class SafetyService {
   }
 
   /// Norme de l'accélération (m/s²), environ 50 mesures par seconde.
-  Stream<double> accelerometer() =>
-      _accel.receiveBroadcastStream().map((e) => (e as num).toDouble());
+  Stream<double> accelerometer() => kIsWeb
+      ? const Stream<double>.empty()
+      : _accel.receiveBroadcastStream().map((e) => (e as num).toDouble());
 
   Future<bool> _bool(String method, Map<String, Object?> args) async {
     try {

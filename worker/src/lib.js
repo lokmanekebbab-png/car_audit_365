@@ -677,3 +677,71 @@ export function normalizeDiag(raw, { forceResult = false } = {}) {
   if (kind === 'result' && !result.causes.length && !result.summary) return null;
   return kind === 'questions' ? { kind, questions } : { kind, result };
 }
+
+// ---------------------------------------------------------- Site web (CORS)
+
+/// Origines autorisées à appeler le serveur depuis un navigateur : le site
+/// www.caraudit365.com, ses aperçus Cloudflare Pages et le poste du développeur.
+export function corsOrigin(origin) {
+  if (!origin) return null;
+  let u;
+  try { u = new URL(origin); } catch { return null; }
+  const h = u.hostname;
+  if (u.protocol === 'https:' && (h === 'caraudit365.com' || h.endsWith('.caraudit365.com'))) return origin;
+  if (u.protocol === 'https:' && (h === 'caraudit365.pages.dev' || h.endsWith('.caraudit365.pages.dev'))) return origin;
+  if (u.protocol === 'http:' && (h === 'localhost' || h === '127.0.0.1')) return origin;
+  return null;
+}
+
+export function corsHeaders(origin) {
+  return {
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'access-control-allow-headers': 'authorization, content-type, x-sos-key, x-api-key, cardog-version, accept',
+    'access-control-max-age': '86400',
+    vary: 'Origin',
+  };
+}
+
+// ------------------------------------------- Sources véhicules (site web)
+
+/// Le site web ne contient aucune clé : il appelle GET /vp?u=<adresse> et le
+/// serveur remplace la valeur « __srv__ » par la clé gardée en secret.
+export const VP_PLACEHOLDER = '__srv__';
+export const VP_SOURCES = {
+  'vpic.nhtsa.dot.gov': {},
+  'api.nhtsa.gov': {},
+  'commons.wikimedia.org': {},
+  'api.api-ninjas.com': { secret: 'API_NINJAS_KEY' },
+  'api.carapi.dev': { secret: 'CARAPI_DEV_KEY' },
+  'api.auto.dev': { secret: 'AUTO_DEV_KEY' },
+  'api.carsxe.com': { secret: 'CARSXE_KEY' },
+  'api.sinoauto360.com': { secret: 'SINOAUTO_KEY' },
+  'vehicleapi.dev': { secret: 'VEHICLEAPI_KEY' },
+  'api.cardog.app': { secret: 'CARDOG_KEY' },
+};
+const VP_FORWARD = ['accept', 'authorization', 'x-api-key', 'cardog-version'];
+
+/// Prépare l'appel vers la source : null si l'adresse n'est pas autorisée,
+/// { missing } si la clé de cette source n'est pas configurée.
+export function vpRequest(target, headers, env) {
+  let u;
+  try { u = new URL(target); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  const src = VP_SOURCES[u.hostname];
+  if (!src) return null;
+  const key = src.secret ? env[src.secret] || '' : '';
+  const out = {};
+  let needsKey = false;
+  for (const [k, v] of u.searchParams) {
+    if (v === VP_PLACEHOLDER) { needsKey = true; u.searchParams.set(k, key); }
+  }
+  for (const name of VP_FORWARD) {
+    const v = headers.get(name);
+    if (v == null) continue;
+    if (v.includes(VP_PLACEHOLDER)) needsKey = true;
+    out[name] = v.split(VP_PLACEHOLDER).join(key);
+  }
+  if (needsKey && !key) return { missing: src.secret };
+  return { url: u.toString(), headers: out };
+}

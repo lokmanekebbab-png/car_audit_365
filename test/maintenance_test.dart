@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:caraudit/maintenance/media_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 MaintenanceEntry e(String id, DateTime d, int km,
         {String uid = 'u1',
@@ -242,7 +243,7 @@ void main() {
     final svc = MemoryMediaService();
     final m = await svc.upload(
         PendingMedia(
-            file: f,
+            file: XFile(f.path),
             video: false,
             live: false,
             phase: MediaPhase.after,

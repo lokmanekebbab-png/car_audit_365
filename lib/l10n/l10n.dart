@@ -8,6 +8,7 @@ import 'nav_translations.dart';
 import 'network_translations.dart';
 import 'pro_translations.dart';
 import 'translations.dart';
+import 'web_translations.dart';
 
 /// Langues de l'application. Le français est la langue de référence : chaque
 /// texte est écrit en français dans le code et traduit via [kTranslations].
@@ -44,7 +45,8 @@ String trIn(AppLang lang, String fr, [Map<String, Object>? args]) {
         kNetworkTranslations[fr] ??
         kNavTranslations[fr] ??
         kCareTranslations[fr] ??
-        kDiagTranslations[fr];
+        kDiagTranslations[fr] ??
+        kWebTranslations[fr];
     if (t != null) {
       final v = switch (lang) {
         AppLang.ar => t.ar,

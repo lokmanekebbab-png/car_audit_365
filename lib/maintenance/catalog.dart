@@ -6,11 +6,12 @@
 // VIN n'est stockée dans la base partagée (loi n° 18-07). Chaque photo est
 // relue par un administrateur avant d'être visible.
 
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
@@ -205,18 +206,21 @@ class BlurResult {
 }
 
 abstract class PlateBlurrer {
-  Future<BlurResult> blur(File photo);
+  Future<BlurResult> blur(XFile photo);
 }
 
 /// Floute les zones de texte qui ressemblent à une plaque, et réduit la photo
 /// (1280 px max). Les métadonnées (GPS, appareil) sont retirées.
 class MlKitPlateBlurrer implements PlateBlurrer {
   @override
-  Future<BlurResult> blur(File photo) async {
+  Future<BlurResult> blur(XFile photo) async {
+    // Site web : pas de lecture de plaque dans le navigateur, donc pas de
+    // partage dans la base commune (la photo resterait non floutée).
+    if (kIsWeb) throw UnsupportedError('plate blur on web');
     final rec = TextRecognizer(script: TextRecognitionScript.latin);
     final List<Rect> boxes;
     try {
-      final r = await rec.processImage(InputImage.fromFile(photo));
+      final r = await rec.processImage(InputImage.fromFilePath(photo.path));
       boxes = [
         for (final b in r.blocks)
           for (final l in b.lines)

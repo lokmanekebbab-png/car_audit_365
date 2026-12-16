@@ -1,9 +1,9 @@
-import 'dart:io';
 
 import 'package:caraudit/components/container_with_border.dart';
 import 'package:caraudit/components/custom_button.dart';
 import 'package:caraudit/constants/colors.dart';
 import 'package:caraudit/constants/dimens.dart';
+import 'package:caraudit/ui/widgets/path_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
@@ -72,8 +72,8 @@ class ImagesPickerWidget extends StatelessWidget {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.file(
-                              File(images[index].path),
+                            child: PathImage(
+                              images[index].path,
                               fit: BoxFit.cover,
                               height: 60,
                               width: 60,

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:caraudit/api/credits/api_endpoint.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import 'vehicle_api_config.dart';
@@ -22,6 +24,10 @@ class VehicleApiClient {
     Map<String, String> headers = const {},
     Duration? timeout,
   }) async {
+    // Site web : le navigateur ne peut pas appeler ces sources directement
+    // (CORS) et le site ne contient aucune clé : on passe par le serveur
+    // CarAudit365, qui ajoute la clé (GET /vp?u=…).
+    if (kIsWeb) uri = webProxyUri(uri);
     final http.Response response;
     try {
       response = await _http.get(uri, headers: {
@@ -44,6 +50,10 @@ class VehicleApiClient {
       throw ApiException(ApiErrorType.parsing, e.message);
     }
   }
+
+  /// Adresse de l'appel via le serveur CarAudit365 (site web).
+  static Uri webProxyUri(Uri uri) => Uri.parse('${ApiEndpoint.current}/vp')
+      .replace(queryParameters: {'u': uri.toString()});
 
   void _throwOnHttpError(http.Response r) {
     final code = r.statusCode;

@@ -2,6 +2,7 @@ import 'l10n.dart';
 
 /// Traductions de la navigation façon réseau social (ar, en, zh).
 const Map<String, Tr> kNavTranslations = {
+  'Vue de profil': Tr('الجانب', 'Side', '侧面'),
   'Accueil': Tr('الرئيسية', 'Home', '首页'),
   'Explorer': Tr('استكشاف', 'Explore', '探索'),
   'Menu': Tr('القائمة', 'Menu', '菜单'),

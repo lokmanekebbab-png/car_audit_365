@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:caraudit/helpers/rear_camera.dart';
 import 'package:caraudit/auth/auth_service.dart';
@@ -15,6 +14,7 @@ import 'package:caraudit/ui/check/vin_scanner.dart';
 import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
 import 'package:caraudit/ui/widgets/responsive.dart';
+import 'package:caraudit/ui/widgets/path_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,7 +96,7 @@ class _AddMaintenanceState extends ConsumerState<AddMaintenanceScreen> {
     final XFile? x = await RearCamera.pick(
         source: source, video: video, maxWidth: 2000, imageQuality: 80);
     if (x == null) return;
-    final file = File(x.path);
+    final file = x;
     final size = await file.length();
     if (size > (video ? MediaService.maxVideo : MediaService.maxPhoto)) {
       setState(() => _error = video
@@ -615,7 +615,7 @@ class _PendingTile extends StatelessWidget {
                           color: const Color(0xFF1F2937),
                           child: const Icon(Icons.play_circle_fill,
                               color: Colors.white))
-                      : Image.file(m.file,
+                      : PathImage(m.file.path,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) =>
                               Container(color: context.surfaceAlt)),

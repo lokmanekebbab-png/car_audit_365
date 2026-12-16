@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -10,6 +11,7 @@ import 'package:caraudit/diagnostic/diag_history.dart';
 import 'package:caraudit/diagnostic/diag_models.dart';
 import 'package:caraudit/diagnostic/engine_recorder.dart';
 import 'package:caraudit/helpers/rear_camera.dart';
+import 'package:caraudit/helpers/web/web_bridge.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
@@ -19,6 +21,8 @@ import 'package:caraudit/ui/diagnostic/diag_result_view.dart';
 import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/maintenance/vehicle_form_screen.dart';
 import 'package:caraudit/ui/payment/chargily_payment.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:caraudit/ui/widgets/path_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,8 +34,7 @@ typedef DiagStatus = ({int credits, bool welcome, bool free});
 
 /// Diagnostic IA côté serveur : crédits, diagnostic offert, mode gratuit.
 /// En cas d'erreur, on laisse essayer : le serveur décide.
-final diagStatusProvider =
-    FutureProvider.autoDispose<DiagStatus?>((ref) async {
+final diagStatusProvider = FutureProvider.autoDispose<DiagStatus?>((ref) async {
   final api = ref.watch(creditsApiProvider);
   final user = ref.watch(authUserProvider).valueOrNull;
   if (api == null || user == null) return null;
@@ -71,6 +74,7 @@ enum _Step { form, loading, questions, result }
 
 class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
   static const _maxSeconds = 30;
+
   /// VIN d'un véhicule du carnet, ou '' : véhicule non précisé.
   String? _vin;
   final _make = TextEditingController();
@@ -123,14 +127,20 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
 
   Future<void> _addPhoto(ImageSource source) async {
     if (_photos.length >= 3) return;
-    final f = await RearCamera.pick(
-        source: source, maxWidth: 1600, imageQuality: 85);
+    final f =
+        await RearCamera.pick(source: source, maxWidth: 1600, imageQuality: 85);
     if (f == null) return;
     final jpg = await compute(_toJpeg, await f.readAsBytes());
     if (jpg == null || !mounted) return;
+    if (kIsWeb) {
+      // Site web : pas de dossier temporaire, la photo reste en mémoire.
+      setState(
+          () => _photos.add('data:image/jpeg;base64,${base64Encode(jpg)}'));
+      return;
+    }
     final dir = Directory.systemTemp;
-    final out = File(
-        '${dir.path}/diag_${DateTime.now().millisecondsSinceEpoch}.jpg');
+    final out =
+        File('${dir.path}/diag_${DateTime.now().millisecondsSinceEpoch}.jpg');
     await out.writeAsBytes(jpg);
     setState(() => _photos.add(out.path));
   }
@@ -154,8 +164,9 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
     if (!mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.tr(
-              'Micro indisponible : autorise le micro dans les réglages du téléphone.'))));
+          content: Text(context.tr(kIsWeb
+              ? 'Micro indisponible : autorise le micro dans le navigateur.'
+              : 'Micro indisponible : autorise le micro dans les réglages du téléphone.'))));
       return;
     }
     setState(() {
@@ -178,6 +189,7 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
   Future<void> _playAudio() async {
     final p = _audioPath;
     if (p == null) return;
+    if (kIsWeb) return WebBridge.playAudio(p);
     try {
       await const MethodChannel('caraudit/safety').invokeMethod<bool>(
           'playAudio', {'bytes': await File(p).readAsBytes()});
@@ -234,9 +246,9 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
       _error = null;
     });
     try {
-      final photos = [for (final p in _photos) await File(p).readAsBytes()];
+      final photos = [for (final p in _photos) await XFile(p).readAsBytes()];
       final audio = _session == null && _audioPath != null
-          ? await File(_audioPath!).readAsBytes()
+          ? await XFile(_audioPath!).readAsBytes()
           : null;
       final reply = await ref.read(diagApiProvider).ask(
             lang: lang,
@@ -254,7 +266,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
           );
       if (!mounted) return;
       _session = reply.session ?? _session;
-      _audioNotes = reply.audioNotes.isNotEmpty ? reply.audioNotes : _audioNotes;
+      _audioNotes =
+          reply.audioNotes.isNotEmpty ? reply.audioNotes : _audioNotes;
       if (_round == 0) ref.invalidate(diagStatusProvider);
       if (reply.result != null) {
         final r = DiagRecord(
@@ -307,21 +320,30 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
   }
 
   static const _knownCodes = {
-    'login_required', 'carnet_required', 'no_diag_credits', 'too_many',
-    'session_expired', 'diag_not_configured', 'too_large', 'network',
+    'login_required',
+    'carnet_required',
+    'no_diag_credits',
+    'too_many',
+    'session_expired',
+    'diag_not_configured',
+    'too_large',
+    'network',
   };
 
   String _errorText(String code) => context.tr(switch (code) {
         'login_required' => 'Connecte-toi pour utiliser le diagnostic.',
         'carnet_required' =>
           'Le diagnostic IA est réservé aux véhicules avec le carnet payant.',
-        'no_diag_credits' => 'Tu n’as plus de diagnostic. Achètes-en pour continuer.',
+        'no_diag_credits' =>
+          'Tu n’as plus de diagnostic. Achètes-en pour continuer.',
         'too_many' => 'Limite atteinte pour aujourd’hui. Réessaie demain.',
         'session_expired' => 'Ce diagnostic a expiré. Recommence-le.',
         'diag_not_configured' =>
           'Le diagnostic IA n’est pas encore activé sur le serveur.',
-        'too_large' => 'Photos ou son trop lourds. Retire une photo et réessaie.',
-        'network' => 'Pas de connexion au serveur. Vérifie Internet et réessaie.',
+        'too_large' =>
+          'Photos ou son trop lourds. Retire une photo et réessaie.',
+        'network' =>
+          'Pas de connexion au serveur. Vérifie Internet et réessaie.',
         _ => 'Le diagnostic n’a pas pu aboutir. Réessaie dans un instant.',
       });
 
@@ -329,7 +351,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
     for (var i = 0; i < _questions.length; i++) {
       final other = _other[i]?.text.trim() ?? '';
       final a = other.isNotEmpty ? other : _picked[i];
-      if (a != null && a.isNotEmpty) _answers.add(DiagAnswer(_questions[i].q, a));
+      if (a != null && a.isNotEmpty)
+        _answers.add(DiagAnswer(_questions[i].q, a));
     }
     _send();
   }
@@ -349,14 +372,15 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
               key: const Key('diag-history'),
               tooltip: context.tr('Mes diagnostics'),
               icon: const Icon(Icons.history),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const DiagHistoryScreen())),
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const DiagHistoryScreen())),
             ),
           ],
         ),
         body: SafeArea(
           child: user == null
-              ? _centered(context.tr('Connecte-toi pour utiliser le diagnostic.'))
+              ? _centered(
+                  context.tr('Connecte-toi pour utiliser le diagnostic.'))
               : switch (_step) {
                   _Step.form => _form(context),
                   _Step.loading => _loading(context),
@@ -382,8 +406,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
                                             year: _record!.car.year,
                                             currentKm: _record!.car.km)))),
                             icon: const Icon(Icons.garage_outlined),
-                            label: Text(context.tr(
-                                'Ajouter mon véhicule au carnet')),
+                            label: Text(
+                                context.tr('Ajouter mon véhicule au carnet')),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -395,8 +419,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
                         ],
                         const SizedBox(height: 16),
                         OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).pushReplacement(
-                              MaterialPageRoute(
+                          onPressed: () => Navigator.of(context)
+                              .pushReplacement(MaterialPageRoute(
                                   builder: (_) => DiagnosticScreen(vin: _vin))),
                           icon: const Icon(Icons.refresh),
                           label: Text(context.tr('Nouveau diagnostic')),
@@ -561,7 +585,9 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
         ),
         const SizedBox(height: 8),
         _label(context.tr('Photos (facultatif, 3 au plus)')),
-        Text(context.tr('Voyant du tableau de bord, fuite, fumée, pièce abîmée…'),
+        Text(
+            context
+                .tr('Voyant du tableau de bord, fuite, fumée, pièce abîmée…'),
             style: TextStyle(color: context.muted, fontSize: 13)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -569,7 +595,7 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
             Stack(children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.file(File(_photos[i]),
+                child: PathImage(_photos[i],
                     width: 92, height: 92, fit: BoxFit.cover),
               ),
               Positioned(
@@ -586,8 +612,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
           if (_photos.length < 3) ...[
             _square(context, Icons.photo_camera_outlined, context.tr('Photo'),
                 () => _addPhoto(ImageSource.camera)),
-            _square(context, Icons.photo_library_outlined, context.tr('Galerie'),
-                () => _addPhoto(ImageSource.gallery)),
+            _square(context, Icons.photo_library_outlined,
+                context.tr('Galerie'), () => _addPhoto(ImageSource.gallery)),
           ],
         ]),
         const SizedBox(height: 16),
@@ -629,8 +655,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
       );
 
-  Widget _square(
-          BuildContext context, IconData icon, String label, VoidCallback onTap) =>
+  Widget _square(BuildContext context, IconData icon, String label,
+          VoidCallback onTap) =>
       InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
@@ -726,15 +752,15 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
                     'Ajoute d’abord ta voiture dans le carnet d’entretien : l’IA s’appuie sur le modèle, le moteur et l’historique.'),
                 style: TextStyle(color: context.muted, fontSize: 13))
           else
-          FilledButton(
-            key: const Key('diag-pay-carnet'),
-            onPressed: () async {
-              final ok = await askGarageUpgrade(context, ref, _vin!);
-              ref.invalidate(garageQuotaProvider);
-              if (ok) ref.invalidate(diagStatusProvider);
-            },
-            child: Text(context.tr('S’abonner au carnet')),
-          ),
+            FilledButton(
+              key: const Key('diag-pay-carnet'),
+              onPressed: () async {
+                final ok = await askGarageUpgrade(context, ref, _vin!);
+                ref.invalidate(garageQuotaProvider);
+                if (ok) ref.invalidate(diagStatusProvider);
+              },
+              child: Text(context.tr('S’abonner au carnet')),
+            ),
         ]),
       );
 
@@ -759,7 +785,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(c.tr('Crédits diagnostic IA'),
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           ),
           for (final e in kDiagOffers.entries)
             ListTile(
@@ -784,7 +811,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Text(context.tr('Quelques questions pour affiner'),
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+              style:
+                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
           const SizedBox(height: 4),
           Text(context.tr('Touche la réponse qui correspond, ou écris-la.'),
               style: TextStyle(color: context.muted)),
@@ -798,7 +826,8 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
                 ChoiceChip(
                   label: Text(o),
                   selected: _picked[i] == o,
-                  onSelected: (v) => setState(() => v ? _picked[i] = o : _picked.remove(i)),
+                  onSelected: (v) =>
+                      setState(() => v ? _picked[i] = o : _picked.remove(i)),
                 ),
             ]),
             TextField(
@@ -842,7 +871,8 @@ class DiagHistoryScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => const SizedBox(),
         data: (items) => items.isEmpty
-            ? Center(child: Text(context.tr('Aucun diagnostic pour le moment.')))
+            ? Center(
+                child: Text(context.tr('Aucun diagnostic pour le moment.')))
             : ListView.separated(
                 itemCount: items.length,
                 separatorBuilder: (_, __) => const Divider(height: 1),
@@ -851,9 +881,10 @@ class DiagHistoryScreen extends ConsumerWidget {
                   return ListTile(
                     leading: Icon(Icons.circle,
                         size: 14, color: diagUrgencyColor(r.result.urgency)),
-                    title: Text(r.result.causes.isNotEmpty
-                        ? r.result.causes.first.title
-                        : r.result.summary,
+                    title: Text(
+                        r.result.causes.isNotEmpty
+                            ? r.result.causes.first.title
+                            : r.result.summary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                     subtitle: Text('${r.car.title} · ${formatDate(r.at)}'),
@@ -868,12 +899,14 @@ class DiagHistoryScreen extends ConsumerWidget {
                                       onPressed: () async {
                                         await DiagHistory.remove(r.id);
                                         ref.invalidate(diagHistoryProvider);
-                                        if (context.mounted) Navigator.pop(context);
+                                        if (context.mounted)
+                                          Navigator.pop(context);
                                       },
                                     ),
                                   ]),
                               body: ListView(
-                                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 8, 16, 32),
                                   children: [DiagResultView(record: r)]),
                             ))),
                   );

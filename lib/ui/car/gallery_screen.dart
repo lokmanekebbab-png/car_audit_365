@@ -112,6 +112,7 @@ class _PhotoStrip extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: Image.network(
+                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                 photos[i],
                 headers: const {
                   'User-Agent': 'CarAudit365/1.0 (application mobile)'

@@ -498,7 +498,8 @@ class _ProfileCard extends StatelessWidget {
               radius: 26,
               backgroundColor: CaTheme.yellow,
               foregroundImage:
-                  u.photoUrl == null ? null : NetworkImage(u.photoUrl!),
+                  u.photoUrl == null ? null : NetworkImage(u.photoUrl!,
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback),
               child: Text(initials,
                   style: const TextStyle(
                       color: CaTheme.ink,

@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/report/car_report.dart' show formatDate;
 import 'package:caraudit/report/report_pdf.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -69,7 +71,8 @@ String diagGarageText(DiagRecord r, AppLang lang) {
     b.writeln('${t('Causes probables')} :');
     for (var i = 0; i < res.causes.length; i++) {
       final c = res.causes[i];
-      b.writeln('${i + 1}. ${c.title} (${diagLikelihoodLabel(lang, c.likelihood)})');
+      b.writeln(
+          '${i + 1}. ${c.title} (${diagLikelihoodLabel(lang, c.likelihood)})');
     }
   }
   if (res.mechanicNotes.isNotEmpty) {
@@ -115,10 +118,12 @@ class DiagPdf {
         DiagUrgency.red => const PdfColor.fromInt(0xFFDC2626),
       };
 
-  static Future<Uint8List> build(DiagRecord r, {AppLang lang = AppLang.fr}) async {
+  static Future<Uint8List> build(DiagRecord r,
+      {AppLang lang = AppLang.fr}) async {
     final regular =
         pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf'));
-    final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf'));
+    final bold =
+        pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf'));
     final fallback = <pw.Font>[];
     if (lang == AppLang.ar) {
       fallback
@@ -143,6 +148,10 @@ class DiagPdf {
     final photos = <pw.MemoryImage>[];
     for (final p in r.photos.take(3)) {
       try {
+        if (kIsWeb) {
+          photos.add(pw.MemoryImage(await XFile(p).readAsBytes()));
+          continue;
+        }
         final f = File(p);
         if (await f.exists()) photos.add(pw.MemoryImage(await f.readAsBytes()));
       } catch (_) {}
@@ -166,9 +175,11 @@ class DiagPdf {
             style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)));
     pw.Widget bullet(String s) => pw.Padding(
         padding: const pw.EdgeInsets.only(bottom: 3),
-        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        child:
+            pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Text('•  '),
-          pw.Expanded(child: _para(s, style: const pw.TextStyle(fontSize: 10.5))),
+          pw.Expanded(
+              child: _para(s, style: const pw.TextStyle(fontSize: 10.5))),
         ]));
     final car = [
       r.car.title,
@@ -188,7 +199,8 @@ class DiagPdf {
             children: [
               pw.Image(logo, height: 36),
               pw.Container(
-                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 color: _yellow,
                 child: pw.Text(t('Fiche diagnostic'),
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
@@ -202,26 +214,32 @@ class DiagPdf {
         pw.Container(
           padding: const pw.EdgeInsets.all(10),
           color: _grey,
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(car.isEmpty ? t('Véhicule non précisé') : car,
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
-            pw.SizedBox(height: 3),
-            pw.Text('${t('Date')} : ${formatDate(r.at)}',
-                style: const pw.TextStyle(fontSize: 10)),
-          ]),
+          child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(car.isEmpty ? t('Véhicule non précisé') : car,
+                    style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold, fontSize: 12)),
+                pw.SizedBox(height: 3),
+                pw.Text('${t('Date')} : ${formatDate(r.at)}',
+                    style: const pw.TextStyle(fontSize: 10)),
+              ]),
         ),
         pw.SizedBox(height: 10),
         pw.Container(
           padding: const pw.EdgeInsets.all(10),
           decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: _urgencyColor(res.urgency), width: 2)),
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(diagUrgencyLabel(lang, res.urgency),
-                style: pw.TextStyle(
-                    fontWeight: pw.FontWeight.bold,
-                    color: _urgencyColor(res.urgency))),
-            if (res.urgencyText.isNotEmpty) _para(res.urgencyText),
-          ]),
+              border:
+                  pw.Border.all(color: _urgencyColor(res.urgency), width: 2)),
+          child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(diagUrgencyLabel(lang, res.urgency),
+                    style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold,
+                        color: _urgencyColor(res.urgency))),
+                if (res.urgencyText.isNotEmpty) _para(res.urgencyText),
+              ]),
         ),
         h(t('Ce que signale le conducteur')),
         if (r.symptoms.isNotEmpty)
@@ -234,16 +252,19 @@ class DiagPdf {
           for (var i = 0; i < res.causes.length; i++)
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 6),
-              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                pw.Text(
-                    '${i + 1}. ${res.causes[i].title} — ${diagLikelihoodLabel(lang, res.causes[i].likelihood)}',
-                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                if (res.causes[i].why.isNotEmpty)
-                  _para(res.causes[i].why, style: const pw.TextStyle(fontSize: 10.5)),
-                if (res.causes[i].check.isNotEmpty)
-                  _para('${t('À contrôler')} : ${res.causes[i].check}',
-                      style: const pw.TextStyle(fontSize: 10.5)),
-              ]),
+              child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                        '${i + 1}. ${res.causes[i].title} — ${diagLikelihoodLabel(lang, res.causes[i].likelihood)}',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    if (res.causes[i].why.isNotEmpty)
+                      _para(res.causes[i].why,
+                          style: const pw.TextStyle(fontSize: 10.5)),
+                    if (res.causes[i].check.isNotEmpty)
+                      _para('${t('À contrôler')} : ${res.causes[i].check}',
+                          style: const pw.TextStyle(fontSize: 10.5)),
+                  ]),
             ),
         ],
         if (res.mechanicNotes.isNotEmpty) ...[
@@ -254,7 +275,10 @@ class DiagPdf {
           h(t('Son du moteur (analyse indicative)')),
           _para(r.audioNotes),
         ],
-        if (res.photoNotes.isNotEmpty) ...[h(t('Photos')), _para(res.photoNotes)],
+        if (res.photoNotes.isNotEmpty) ...[
+          h(t('Photos')),
+          _para(res.photoNotes)
+        ],
         if (photos.isNotEmpty)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 8),
@@ -267,9 +291,12 @@ class DiagPdf {
           h(t('Pièces possibles (prix indicatifs)')),
           pw.TableHelper.fromTextArray(
             headers: [t('Pièce'), t('Prix indicatif')],
-            data: [for (final p in res.parts) [p.name, diagPriceRange(p)]],
+            data: [
+              for (final p in res.parts) [p.name, diagPriceRange(p)]
+            ],
             cellStyle: const pw.TextStyle(fontSize: 10),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
+            headerStyle:
+                pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
             headerDecoration: const pw.BoxDecoration(color: _grey),
           ),
         ],

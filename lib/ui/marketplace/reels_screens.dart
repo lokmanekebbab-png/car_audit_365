@@ -1,7 +1,6 @@
 // Reels et vidéos : fil vertical plein écran, publication, j'aime,
 // commentaires, partage, signalement et boost.
 
-import 'dart:io';
 
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/l10n/l10n.dart';
@@ -18,6 +17,7 @@ import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/review_screens.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -882,7 +882,7 @@ class _ComposerState extends ConsumerState<ReelComposerScreen> {
       return;
     }
     try {
-      _size = await File(widget.path).length();
+      _size = await XFile(widget.path).length();
     } catch (_) {}
     final info = await const SafetyService().videoInfo(widget.path);
     if (!mounted) return;
@@ -909,7 +909,7 @@ class _ComposerState extends ConsumerState<ReelComposerScreen> {
     if (me == null) return goLogin(context);
     setState(() => _busy = true);
     try {
-      final bytes = await File(widget.path).readAsBytes();
+      final bytes = await XFile(widget.path).readAsBytes();
       final profile = ref.read(myProfileProvider).valueOrNull;
       final r = await ref.read(reelsCloudProvider).publish(
             uid: me.uid,

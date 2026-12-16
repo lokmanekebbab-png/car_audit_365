@@ -758,7 +758,7 @@ const Map<String, Tr> kTranslations = {
   "Automatique": Tr("أوتوماتيكية", "Automatic", "自动"),
   "Face avant": Tr("الواجهة الأمامية", "Front", "正面"),
   "Arrière": Tr("الخلف", "Rear", "后部"),
-  "Profil": Tr("الجانب", "Side", "侧面"),
+  "Profil": Tr("الملف الشخصي", "Profile", "个人资料"),
   "Décodage du VIN impossible pour le moment.": Tr("تعذر فك رمز VIN حاليًا.",
       "Could not decode the VIN for now.", "暂时无法解析VIN码。"),
   "Fiche du véhicule": Tr("بطاقة السيارة", "Vehicle card", "车辆档案"),

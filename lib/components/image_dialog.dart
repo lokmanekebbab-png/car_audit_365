@@ -80,6 +80,7 @@ class _ImageDialogState extends State<ImageDialog> {
                                       fit: BoxFit.fitWidth,
                                     )
                                   : Image.network(
+                                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                                       widget.images[index],
                                       fit: BoxFit.fitWidth,
                                     )),

@@ -71,12 +71,41 @@ abstract class AuthService {
 /// n'est pas encore relié à l'application.
 Future<bool> initFirebase() async {
   try {
+    if (kIsWeb) {
+      // Site web : Firebase a besoin de la configuration de l'« application
+      // Web » du projet (Console Firebase > Paramètres > Vos applications),
+      // passée au build : --dart-define=FIREBASE_WEB_API_KEY=… etc.
+      final web = firebaseWebOptions();
+      if (web == null) return false;
+      await Firebase.initializeApp(options: web);
+      return true;
+    }
     await Firebase.initializeApp();
     return true;
   } catch (e) {
     debugPrint('Firebase indisponible : $e');
     return false;
   }
+}
+
+/// Configuration Firebase du site web (valeurs publiques, non secrètes).
+FirebaseOptions? firebaseWebOptions() {
+  const apiKey = String.fromEnvironment('FIREBASE_WEB_API_KEY');
+  const appId = String.fromEnvironment('FIREBASE_WEB_APP_ID');
+  const sender = String.fromEnvironment('FIREBASE_WEB_SENDER_ID');
+  const project = String.fromEnvironment('FIREBASE_PROJECT_ID',
+      defaultValue: 'caraudit365');
+  if (apiKey.isEmpty || appId.isEmpty) return null;
+  return const FirebaseOptions(
+    apiKey: apiKey,
+    appId: appId,
+    messagingSenderId: sender,
+    projectId: project,
+    authDomain: String.fromEnvironment('FIREBASE_WEB_AUTH_DOMAIN',
+        defaultValue: '$project.firebaseapp.com'),
+    storageBucket: '$project.firebasestorage.app',
+    measurementId: String.fromEnvironment('FIREBASE_WEB_MEASUREMENT_ID'),
+  );
 }
 
 class FirebaseAuthService implements AuthService {
@@ -108,6 +137,15 @@ class FirebaseAuthService implements AuthService {
   Future<AppUser> signInWithGoogle() async {
     if (!available) throw const AuthException(AuthFailure.notConfigured);
     try {
+      if (kIsWeb) {
+        // Site web : fenêtre Google ouverte par Firebase (pas de clé client).
+        final res = await FirebaseAuth.instance
+            .signInWithPopup(GoogleAuthProvider()..addScope('email'));
+        final user = _map(res.user)!;
+        await UserProfileStore.save(user,
+            isNew: res.additionalUserInfo?.isNewUser ?? false);
+        return user;
+      }
       final account = await _google.signIn();
       if (account == null) throw const AuthException(AuthFailure.cancelled);
       final tokens = await account.authentication;
@@ -122,9 +160,13 @@ class FirebaseAuthService implements AuthService {
       rethrow;
     } on FirebaseAuthException catch (e) {
       throw AuthException(
-          e.code == 'network-request-failed'
-              ? AuthFailure.network
-              : AuthFailure.unknown,
+          switch (e.code) {
+            'network-request-failed' => AuthFailure.network,
+            'popup-closed-by-user' ||
+            'cancelled-popup-request' =>
+              AuthFailure.cancelled,
+            _ => AuthFailure.unknown,
+          },
           e.code);
     } catch (e) {
       final s = '$e';
@@ -151,7 +193,9 @@ class FirebaseAuthService implements AuthService {
       final provider = AppleAuthProvider()
         ..addScope('email')
         ..addScope('name');
-      final res = await FirebaseAuth.instance.signInWithProvider(provider);
+      final res = kIsWeb
+          ? await FirebaseAuth.instance.signInWithPopup(provider)
+          : await FirebaseAuth.instance.signInWithProvider(provider);
       final user = _map(res.user)!;
       await UserProfileStore.save(user,
           isNew: res.additionalUserInfo?.isNewUser ?? false, provider: 'apple');
@@ -164,7 +208,9 @@ class FirebaseAuthService implements AuthService {
             'cancelled' ||
             'web-context-canceled' ||
             'web-context-cancelled' ||
-            'user-cancelled' =>
+            'user-cancelled' ||
+            'popup-closed-by-user' ||
+            'cancelled-popup-request' =>
               AuthFailure.cancelled,
             'operation-not-allowed' ||
             'invalid-credential' ||

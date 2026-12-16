@@ -5,8 +5,8 @@ import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/safety/sos.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
-import 'dart:io';
 
+import 'package:caraudit/ui/widgets/path_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -543,7 +543,7 @@ class _MediaStrip extends StatelessWidget {
                 child: m.video
                     ? const Icon(Icons.play_circle_fill,
                         color: Colors.white, size: 36)
-                    : Image.file(File(m.path),
+                    : PathImage(m.path,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) =>
                             const Icon(Icons.image, color: Colors.white54)),

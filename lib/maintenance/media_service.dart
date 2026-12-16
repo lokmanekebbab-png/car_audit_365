@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,6 +7,7 @@ import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart' show XFile;
 
 class MediaException implements Exception {
   final String code;
@@ -18,7 +18,7 @@ class MediaException implements Exception {
 
 /// Fichier choisi dans l'application, avant envoi.
 class PendingMedia {
-  final File file;
+  final XFile file;
   final bool video;
   final bool live;
   final MediaPhase phase;
@@ -41,7 +41,9 @@ class PendingMedia {
   });
 
   String get ext {
-    final p = file.path.toLowerCase();
+    // Site web : le chemin est une adresse « blob: », l'extension est
+    // dans le nom du fichier.
+    final p = (file.name.contains('.') ? file.name : file.path).toLowerCase();
     final i = p.lastIndexOf('.');
     final e = i < 0 ? '' : p.substring(i + 1);
     return e.isEmpty ? (video ? 'mp4' : 'jpg') : e;

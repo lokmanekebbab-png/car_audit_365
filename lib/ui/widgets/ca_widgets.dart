@@ -227,7 +227,10 @@ class SmartImage extends StatelessWidget {
         child: Icon(Icons.directions_car, color: context.muted, size: 40));
     return src.startsWith('assets/')
         ? Image.asset(src, fit: fit, errorBuilder: fallback)
-        : Image.network(src, fit: fit, errorBuilder: fallback);
+        : Image.network(src,
+            fit: fit,
+            errorBuilder: fallback,
+            webHtmlElementStrategy: WebHtmlElementStrategy.fallback);
   }
 }
 
@@ -288,7 +291,8 @@ class BrandLogo extends StatelessWidget {
           ? fallback
           : Image(
               image:
-                  debugProvider?.call(slug) ?? NetworkImage('$_base$slug.png'),
+                  debugProvider?.call(slug) ?? NetworkImage('$_base$slug.png',
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback),
               fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => Icon(Icons.directions_car,
                   size: size * .55, color: CaTheme.ink),

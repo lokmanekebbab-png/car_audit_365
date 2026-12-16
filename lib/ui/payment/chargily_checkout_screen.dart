@@ -1,5 +1,8 @@
 import 'package:caraudit/api/payment/chargily_config.dart';
 import 'package:caraudit/constants/colors.dart';
+import 'package:caraudit/helpers/web/web_bridge.dart';
+import 'package:caraudit/l10n/l10n.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -34,6 +37,12 @@ class _ChargilyCheckoutScreenState extends State<ChargilyCheckoutScreen> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb) {
+      // Site web : la page Chargily s'ouvre dans un nouvel onglet. Au retour,
+      // « J'ai terminé » ferme cet écran et l'état réel est relu chez Chargily.
+      WebBridge.open(secureCheckoutUrl(widget.checkoutUrl));
+      return;
+    }
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
@@ -84,6 +93,7 @@ class _ChargilyCheckoutScreenState extends State<ChargilyCheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) return _webWaiting(context);
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.primary,
@@ -99,4 +109,32 @@ class _ChargilyCheckoutScreenState extends State<ChargilyCheckoutScreen> {
       body: WebViewWidget(controller: _controller),
     );
   }
+
+  Widget _webWaiting(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(context.tr('Paiement sécurisé'))),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.lock_outline, size: 48),
+              const SizedBox(height: 16),
+              Text(
+                context.tr(
+                    'La page de paiement Chargily s\'est ouverte dans un nouvel onglet. Revenez ici une fois le paiement terminé.'),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(context.tr('J\'ai terminé')),
+              ),
+              TextButton(
+                onPressed: () =>
+                    WebBridge.open(secureCheckoutUrl(widget.checkoutUrl)),
+                child: Text(context.tr('Rouvrir la page de paiement')),
+              ),
+            ]),
+          ),
+        ),
+      );
 }

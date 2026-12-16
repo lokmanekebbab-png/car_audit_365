@@ -3,11 +3,27 @@ import 'dart:io';
 import 'package:caraudit/helpers/carte_grise_ocr.dart';
 import 'package:caraudit/helpers/rear_camera.dart';
 import 'package:caraudit/helpers/vin_ocr.dart';
+import 'package:caraudit/helpers/web/web_bridge.dart';
 import 'package:caraudit/l10n/l10n.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_tesseract_ocr/flutter_tesseract_ocr.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
+
+/// Texte latin de la photo : ML Kit sur le téléphone (hors ligne),
+/// Tesseract.js dans le navigateur (site web).
+Future<String> _latinText(XFile photo) async {
+  if (kIsWeb) return WebBridge.ocr(photo.path, 'eng');
+  final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+  try {
+    final text =
+        await recognizer.processImage(InputImage.fromFilePath(photo.path));
+    return text.text;
+  } finally {
+    recognizer.close();
+  }
+}
 
 /// Prend une photo (carte grise, pare-brise, portière) et lit le VIN avec
 /// la reconnaissance de texte ML Kit, sur le téléphone, sans Internet.
@@ -17,16 +33,11 @@ Future<String?> scanVinWithCamera(BuildContext context) async {
       source: ImageSource.camera, maxWidth: 2400, imageQuality: 92);
   if (photo == null || !context.mounted) return null;
 
-  final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
   List<String> candidates;
   try {
-    final text =
-        await recognizer.processImage(InputImage.fromFilePath(photo.path));
-    candidates = findVinCandidates(text.text);
+    candidates = findVinCandidates(await _latinText(photo));
   } catch (_) {
     candidates = const [];
-  } finally {
-    recognizer.close();
   }
   if (!context.mounted) return null;
 
@@ -51,7 +62,8 @@ Future<String?> scanVinWithCamera(BuildContext context) async {
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(c.tr('Quel numéro est le VIN ?'),
@@ -80,7 +92,8 @@ Future<CarteGriseData?> scanCarteGrise(BuildContext context) async {
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
             leading: const Icon(Icons.photo_camera_outlined),
             title: Text(c.tr('Prendre la carte grise en photo')),
@@ -97,26 +110,27 @@ Future<CarteGriseData?> scanCarteGrise(BuildContext context) async {
       await RearCamera.pick(source: source, maxWidth: 2400, imageQuality: 92);
   if (photo == null || !context.mounted) return null;
 
-  final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
   var data = const CarteGriseData();
   try {
-    final text =
-        await recognizer.processImage(InputImage.fromFilePath(photo.path));
+    final text = await _latinText(photo);
     var arabic = '';
     try {
       // Marque et énergie ne sont écrites qu'en arabe (ex. نيسان, بنزين).
-      arabic = await FlutterTesseractOcr.extractText(photo.path,
-          language: 'ara', args: {'psm': '11'});
+      arabic = kIsWeb
+          ? await WebBridge.ocr(photo.path, 'ara')
+          : await FlutterTesseractOcr.extractText(photo.path,
+              language: 'ara', args: {'psm': '11'});
     } catch (_) {}
-    data = parseCarteGrise(text.text, arabic: arabic);
+    data = parseCarteGrise(text, arabic: arabic);
     arabic = '';
   } catch (_) {
   } finally {
-    recognizer.close();
     // Copie temporaire (cache de l'app) : jamais gardée.
-    try {
-      await File(photo.path).delete();
-    } catch (_) {}
+    if (!kIsWeb) {
+      try {
+        await File(photo.path).delete();
+      } catch (_) {}
+    }
   }
   if (!context.mounted) return null;
 

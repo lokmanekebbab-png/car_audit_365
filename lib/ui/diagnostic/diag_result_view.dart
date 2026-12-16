@@ -5,6 +5,7 @@ import 'package:caraudit/diagnostic/diag_models.dart';
 import 'package:caraudit/diagnostic/diag_pdf.dart';
 import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/safety/safety_service.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -28,7 +29,8 @@ class DiagResultView extends StatelessWidget {
     Widget title(String s) => Padding(
           padding: const EdgeInsets.only(top: 20, bottom: 8),
           child: Text(s,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              style:
+                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
         );
     Widget bullet(String s, {IconData icon = Icons.check, Color? color}) =>
         Padding(
@@ -77,7 +79,10 @@ class DiagResultView extends StatelessWidget {
           ],
         ]),
       ),
-      if (r.summary.isNotEmpty) ...[title(context.tr('Résumé')), Text(r.summary)],
+      if (r.summary.isNotEmpty) ...[
+        title(context.tr('Résumé')),
+        Text(r.summary)
+      ],
       if (r.causes.isNotEmpty) ...[
         title(context.tr('Causes probables')),
         for (var i = 0; i < r.causes.length; i++)
@@ -85,30 +90,35 @@ class DiagResultView extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 8),
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  CircleAvatar(
-                      radius: 12,
-                      backgroundColor: CaTheme.yellow,
-                      foregroundColor: CaTheme.ink,
-                      child: Text('${i + 1}', style: const TextStyle(fontSize: 12))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: Text(r.causes[i].title,
-                          style: const TextStyle(fontWeight: FontWeight.w700))),
-                  Text(diagLikelihoodLabel(lang, r.causes[i].likelihood),
-                      style: TextStyle(color: context.muted, fontSize: 12)),
-                ]),
-                if (r.causes[i].why.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(r.causes[i].why),
-                ],
-                if (r.causes[i].check.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text('${context.tr('À contrôler')} : ${r.causes[i].check}',
-                      style: TextStyle(color: context.muted)),
-                ],
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      CircleAvatar(
+                          radius: 12,
+                          backgroundColor: CaTheme.yellow,
+                          foregroundColor: CaTheme.ink,
+                          child: Text('${i + 1}',
+                              style: const TextStyle(fontSize: 12))),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: Text(r.causes[i].title,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700))),
+                      Text(diagLikelihoodLabel(lang, r.causes[i].likelihood),
+                          style: TextStyle(color: context.muted, fontSize: 12)),
+                    ]),
+                    if (r.causes[i].why.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(r.causes[i].why),
+                    ],
+                    if (r.causes[i].check.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                          '${context.tr('À contrôler')} : ${r.causes[i].check}',
+                          style: TextStyle(color: context.muted)),
+                    ],
+                  ]),
             ),
           ),
       ],
@@ -153,9 +163,12 @@ class DiagResultView extends StatelessWidget {
             backgroundColor: const Color(0xFF25D366),
             foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(48)),
-        onPressed: () => const SafetyService().whatsapp(
-            diagGarageText(record, lang),
-            files: [for (final p in record.photos) if (File(p).existsSync()) p]),
+        onPressed: () => const SafetyService()
+            .whatsapp(diagGarageText(record, lang), files: [
+          if (!kIsWeb)
+            for (final p in record.photos)
+              if (File(p).existsSync()) p
+        ]),
         icon: const Icon(Icons.send),
         label: Text(context.tr('Envoyer au garagiste (WhatsApp)')),
       ),
@@ -166,7 +179,8 @@ class DiagResultView extends StatelessWidget {
         onPressed: () async {
           final bytes = await DiagPdf.build(record, lang: lang);
           await Printing.sharePdf(
-              bytes: bytes, filename: 'diagnostic-caraudit365-${record.id}.pdf');
+              bytes: bytes,
+              filename: 'diagnostic-caraudit365-${record.id}.pdf');
         },
         icon: const Icon(Icons.picture_as_pdf_outlined),
         label: Text(context.tr('Fiche PDF pour le garagiste')),

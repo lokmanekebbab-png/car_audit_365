@@ -1,0 +1,58 @@
+# Compile le site web www.caraudit365.com (même application Flutter, version
+# navigateur) et le publie sur la branche « site-web ».
+# Cloudflare Pages (projet caraudit365) est relié à cette branche : chaque
+# mise à jour de « site-web » met le site en ligne automatiquement.
+#
+# Le site ne contient AUCUNE clé d'API : les sources véhicules passent par le
+# serveur CarAudit365 (Worker, GET /vp), qui garde les clés en secret.
+
+name: Build Site Web
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-y86mid]
+    paths: ['lib/**', 'web/**', 'assets/**', 'pubspec.*', '.github/workflows/build-web.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-web
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build web
+        run: >
+          flutter build web --release
+          --no-web-resources-cdn
+          --pwa-strategy=none
+          --dart-define=CARAPI_DEV_KEY=__srv__
+          --dart-define=AUTO_DEV_KEY=__srv__
+          --dart-define=CARSXE_KEY=__srv__
+          --dart-define=VEHICLEAPI_KEY=__srv__
+          --dart-define=CARDOG_KEY=__srv__
+
+      - name: Publier sur la branche site-web
+        run: |
+          cd build/web
+          git init -q -b site-web
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Site web ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" site-web

@@ -27,6 +27,13 @@
 // - POST /diag       : diagnostic de panne par IA (texte, photos, son du moteur)
 // - POST /diag/checkout : crédits diagnostic (1 = 150 DA, 5 = 600 DA)
 //
+// - GET  /vp?u=…     : site web www.caraudit365.com : appelle une source
+//   véhicule (NHTSA, carapi.dev, CarsXE…) avec la clé gardée ici en secret
+//   (API_NINJAS_KEY, CARAPI_DEV_KEY, AUTO_DEV_KEY, CARSXE_KEY, SINOAUTO_KEY,
+//   VEHICLEAPI_KEY, CARDOG_KEY ; une source sans clé est ignorée).
+//   Toutes les réponses autorisent le site (CORS) : caraudit365.com,
+//   *.caraudit365.com, *.caraudit365.pages.dev.
+//
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
 // Diagnostic IA (facultatifs) : ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY
@@ -48,9 +55,10 @@ import {
   BOOST_TARGETS, boostPrice, proIsActive, validDocId,
   DIAG_PER_DAY, DIAG_BODY_MAX, DIAG_OFFERS, DIAG_GIFT_ON_CARNET, DIAG_SESSION_MS, DIAG_SESSION_CALLS, newDiagSession, DIAG_SCHEMA, DIAG_SYSTEM, cleanDiagRequest, audioPrompt, diagPrompt,
   parseJsonLoose, normalizeDiag,
+  corsOrigin, corsHeaders, vpRequest,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-16.5';
+const WORKER_VERSION = '2026-12-16.6';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -1755,13 +1763,40 @@ async function route(req, env) {
   return json({ error: 'not_found' }, 404);
 }
 
+async function vehicleProxy(req, env) {
+  const url = new URL(req.url);
+  const r = vpRequest(url.searchParams.get('u') || '', req.headers, env);
+  if (!r) throw new HttpError(400, 'vp_forbidden');
+  if (r.missing) throw new HttpError(401, 'vp_no_key', r.missing);
+  const res = await fetch(r.url, {
+    headers: { 'user-agent': 'CarAudit365/1.0 (https://www.caraudit365.com)', ...r.headers },
+  });
+  return new Response(res.body, {
+    status: res.status,
+    headers: { 'content-type': res.headers.get('content-type') || 'application/json' },
+  });
+}
+
+async function handle(req, env) {
+  try {
+    if (req.method === 'GET' && new URL(req.url).pathname === '/vp') return await vehicleProxy(req, env);
+    return await route(req, env);
+  } catch (e) {
+    if (e instanceof HttpError) return json(e.detail ? { error: e.code, detail: e.detail } : { error: e.code }, e.status);
+    return json({ error: 'server_error' }, 500);
+  }
+}
+
 export default {
   async fetch(req, env) {
-    try {
-      return await route(req, env);
-    } catch (e) {
-      if (e instanceof HttpError) return json(e.detail ? { error: e.code, detail: e.detail } : { error: e.code }, e.status);
-      return json({ error: 'server_error' }, 500);
+    const origin = corsOrigin(req.headers.get('origin'));
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: origin ? corsHeaders(origin) : {} });
     }
+    const res = await handle(req, env);
+    if (!origin) return res;
+    const out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(corsHeaders(origin))) out.headers.set(k, v);
+    return out;
   },
 };

@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:caraudit/helpers/rear_camera.dart';
 import 'package:caraudit/auth/auth_service.dart';
@@ -18,6 +17,7 @@ import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/dz_plate_field.dart';
 import 'package:caraudit/maintenance/plate_index.dart';
+import 'package:caraudit/ui/widgets/path_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -206,7 +206,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
         await RearCamera.pick(source: src, maxWidth: 2000, imageQuality: 80);
     if (x == null) return;
     setState(() => _pending[view] = PendingMedia(
-        file: File(x.path),
+        file: x,
         video: false,
         live: src == ImageSource.camera,
         phase: MediaPhase.after,
@@ -640,7 +640,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: _pending[v] != null
-                              ? Image.file(_pending[v]!.file, fit: BoxFit.cover)
+                              ? PathImage(_pending[v]!.file.path, fit: BoxFit.cover)
                               : _photos.where((m) => m.note == v).isNotEmpty
                                   ? MediaThumb(
                                       _photos.firstWhere((m) => m.note == v),
@@ -653,7 +653,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(context.tr(v),
+                    Text(context.tr(v == 'Profil' ? 'Vue de profil' : v),
                         style: TextStyle(color: context.muted, fontSize: 12)),
                   ]),
                 ),

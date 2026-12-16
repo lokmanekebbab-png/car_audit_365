@@ -1,7 +1,6 @@
 // Stories 24 h : barre de bulles, lecteur plein écran, publication.
 
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:caraudit/constants/app_theme.dart';
@@ -15,6 +14,7 @@ import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart' show goLogin;
 import 'package:caraudit/ui/marketplace/social_screens.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -735,7 +735,7 @@ class _StoryComposerState extends ConsumerState<StoryComposerScreen> {
     }
     final p = widget.path;
     if (p == null) return;
-    final size = await File(p).length();
+    final size = await XFile(p).length();
     final info = await const SafetyService().videoInfo(p);
     if (!mounted) return;
     setState(() {
@@ -766,7 +766,7 @@ class _StoryComposerState extends ConsumerState<StoryComposerScreen> {
         media = await compute(storyJpeg, widget.photo!);
         if (media == null) throw StateError('bad_image');
       } else if (widget.type == 'video') {
-        media = await File(widget.path!).readAsBytes();
+        media = await XFile(widget.path!).readAsBytes();
       }
       final profile = ref.read(myProfileProvider).valueOrNull;
       await ref.read(storiesCloudProvider).publish(

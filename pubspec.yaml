@@ -53,6 +53,7 @@ dependencies:
   flutter_webrtc: 1.1.0
   # Lecteur des Reels. video_player_android >= 2.5.2 exige AGP 8.5.
   video_player: 2.9.5
+  web: ^1.1.0
 
 dependency_overrides:
   # google_sign_in_android >= 6.1.27 exige AGP 8.5.
