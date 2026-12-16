@@ -164,4 +164,27 @@ const Map<String, Tr> kDiagTranslations = {
   'Symptômes': Tr('الأعراض', 'Symptoms', '症状'),
   'Urgence': Tr('درجة الاستعجال', 'Urgency', '紧急程度'),
   'Véhicule non précisé': Tr('مركبة غير محددة', 'Vehicle not specified', '未指定车辆'),
+  'Lancer le diagnostic': Tr('ابدأ التشخيص', 'Start diagnosis', '开始诊断'),
+  'Autre véhicule / ne pas préciser': Tr('مركبة أخرى / بدون تحديد',
+      'Other vehicle / not specified', '其他车辆 / 不指定'),
+  'Facultatif : la marque, le modèle et le kilométrage aident l’IA.': Tr(
+      'اختياري: العلامة والطراز وعدد الكيلومترات تساعد الذكاء الاصطناعي.',
+      'Optional: make, model and mileage help the AI.',
+      '可选：品牌、车型和里程有助于 AI 判断。'),
+  'Marque': Tr('العلامة', 'Make', '品牌'),
+  'Modèle': Tr('الطراز', 'Model', '车型'),
+  'Année': Tr('السنة', 'Year', '年份'),
+  'Kilométrage': Tr('عدد الكيلومترات', 'Mileage', '里程'),
+  'Diagnostic gratuit pendant la version d’essai.': Tr(
+      'التشخيص مجاني خلال النسخة التجريبية.',
+      'Diagnosis is free during the trial version.',
+      '试用版期间诊断免费。'),
+  'Ton premier diagnostic est offert.': Tr('تشخيصك الأول مجاني.',
+      'Your first diagnosis is free.', '你的首次诊断免费。'),
+  'Ajouter mon véhicule au carnet': Tr('إضافة مركبتي إلى الدفتر',
+      'Add my vehicle to the log', '把我的车加入保养手册'),
+  'Avec ta voiture dans le carnet, les prochains diagnostics tiennent compte du modèle, du moteur et de l’entretien.':
+      Tr('عند إضافة سيارتك إلى الدفتر، تأخذ التشخيصات القادمة في الحسبان الطراز والمحرك والصيانة.',
+          'With your car in the log, the next diagnoses take the model, engine and maintenance into account.',
+          '把车加入保养手册后，之后的诊断会参考车型、发动机和保养记录。'),
 };

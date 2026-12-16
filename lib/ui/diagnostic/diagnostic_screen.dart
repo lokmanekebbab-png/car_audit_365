@@ -26,12 +26,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
-/// Crédits diagnostic IA restants (serveur).
-final diagCreditsProvider = FutureProvider.autoDispose<int>((ref) async {
+typedef DiagStatus = ({int credits, bool welcome, bool free});
+
+/// Diagnostic IA côté serveur : crédits, diagnostic offert, mode gratuit.
+/// En cas d'erreur, on laisse essayer : le serveur décide.
+final diagStatusProvider =
+    FutureProvider.autoDispose<DiagStatus?>((ref) async {
   final api = ref.watch(creditsApiProvider);
   final user = ref.watch(authUserProvider).valueOrNull;
-  if (api == null || user == null) return 0;
-  return api.diagCredits();
+  if (api == null || user == null) return null;
+  try {
+    return await api.diagStatus();
+  } catch (_) {
+    return null;
+  }
 });
 
 /// Photo redimensionnée et convertie en JPEG (format attendu par le serveur).
@@ -63,7 +71,12 @@ enum _Step { form, loading, questions, result }
 
 class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
   static const _maxSeconds = 30;
+  /// VIN d'un véhicule du carnet, ou '' : véhicule non précisé.
   String? _vin;
+  final _make = TextEditingController();
+  final _model = TextEditingController();
+  final _year = TextEditingController();
+  final _km = TextEditingController();
   final _symptoms = <String>{};
   final _text = TextEditingController();
   final _photos = <String>[]; // chemins JPEG
@@ -96,6 +109,10 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
     _recTimer?.cancel();
     if (_recording) const EngineRecorder().stop(cancel: true);
     _text.dispose();
+    _make.dispose();
+    _model.dispose();
+    _year.dispose();
+    _km.dispose();
     for (final c in _other.values) {
       c.dispose();
     }
@@ -169,8 +186,21 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
 
   // --------------------------------------------------------- serveur
 
-  DiagCar _car(VehicleCard? c) => DiagCar(
-        vin: c?.vin ?? _vin,
+  DiagCar _car(VehicleCard? c) {
+    if (c == null) {
+      String? t(TextEditingController x) =>
+          x.text.trim().isEmpty ? null : x.text.trim();
+      return DiagCar(
+          make: t(_make),
+          model: t(_model),
+          year: int.tryParse(_year.text.trim()),
+          km: int.tryParse(_km.text.replaceAll(RegExp(r'\D'), '')));
+    }
+    return _carOf(c);
+  }
+
+  DiagCar _carOf(VehicleCard? c) => DiagCar(
+        vin: c?.vin,
         make: c?.make,
         model: c?.model,
         year: c?.year ?? c?.firstRegistration?.year,
@@ -194,7 +224,9 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
 
   Future<void> _send({bool finalAnswer = false}) async {
     final cards = ref.read(myVehiclesProvider).valueOrNull ?? const [];
-    final card = cards.where((c) => c.vin == _vin).firstOrNull;
+    final card = (_vin ?? '').isEmpty
+        ? null
+        : cards.where((c) => c.vin == _vin).firstOrNull;
     final car = _car(card);
     final lang = context.lang.locale.languageCode;
     setState(() {
@@ -223,7 +255,7 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
       if (!mounted) return;
       _session = reply.session ?? _session;
       _audioNotes = reply.audioNotes.isNotEmpty ? reply.audioNotes : _audioNotes;
-      if (reply.diagCredits != null) ref.invalidate(diagCreditsProvider);
+      if (_round == 0) ref.invalidate(diagStatusProvider);
       if (reply.result != null) {
         final r = DiagRecord(
           id: '${DateTime.now().millisecondsSinceEpoch}',
@@ -263,7 +295,7 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
         }
       });
       if (e.code == 'no_diag_credits' || e.code == 'carnet_required') {
-        ref.invalidate(diagCreditsProvider);
+        ref.invalidate(diagStatusProvider);
         ref.invalidate(garageQuotaProvider);
       }
     }
@@ -323,6 +355,34 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                       children: [
                         DiagResultView(record: _record!),
+                        if ((_record!.car.vin ?? '').isEmpty) ...[
+                          const SizedBox(height: 16),
+                          FilledButton.tonalIcon(
+                            key: const Key('diag-add-car'),
+                            style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48)),
+                            onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                    builder: (_) => VehicleFormScreen(
+                                        prefill: VehicleCard(
+                                            vin: '',
+                                            createdAt: DateTime.now(),
+                                            make: _record!.car.make,
+                                            model: _record!.car.model,
+                                            year: _record!.car.year,
+                                            currentKm: _record!.car.km)))),
+                            icon: const Icon(Icons.garage_outlined),
+                            label: Text(context.tr(
+                                'Ajouter mon véhicule au carnet')),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                              context.tr(
+                                  'Avec ta voiture dans le carnet, les prochains diagnostics tiennent compte du modèle, du moteur et de l’entretien.'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: context.muted, fontSize: 12)),
+                        ],
                         const SizedBox(height: 16),
                         OutlinedButton.icon(
                           onPressed: () => Navigator.of(context).pushReplacement(
@@ -379,33 +439,47 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
   Widget _form(BuildContext context) {
     final cards = ref.watch(myVehiclesProvider);
     final quota = ref.watch(garageQuotaProvider).valueOrNull;
-    final credits = ref.watch(diagCreditsProvider);
+    final status = ref.watch(diagStatusProvider).valueOrNull;
     final list = cards.valueOrNull ?? const <VehicleCard>[];
-    if (cards.isLoading) return const Center(child: CircularProgressIndicator());
-    if (list.isEmpty) {
-      return ListView(padding: const EdgeInsets.all(20), children: [
-        const Icon(Icons.car_repair, size: 56),
-        const SizedBox(height: 12),
-        Text(
-            context.tr(
-                'Ajoute d’abord ta voiture dans le carnet d’entretien : l’IA s’appuie sur le modèle, le moteur et l’historique.'),
-            textAlign: TextAlign.center),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const VehicleFormScreen())),
-          icon: const Icon(Icons.add),
-          label: Text(context.tr('Ajouter un véhicule')),
-        ),
-      ]);
+    if (cards.isLoading && !cards.hasValue) {
+      return const Center(child: CircularProgressIndicator());
     }
-    if (_vin == null || !list.any((c) => c.vin == _vin)) _vin = list.first.vin;
-    final paid = quota?.isPaid(_vin!) ?? false;
-    final n = credits.valueOrNull ?? 0;
+    if (_vin == null || (_vin!.isNotEmpty && !list.any((c) => c.vin == _vin))) {
+      _vin = list.isNotEmpty ? list.first.vin : '';
+    }
+    final fromCarnet = _vin!.isNotEmpty;
     final hasInput = _symptoms.isNotEmpty ||
         _text.text.trim().isNotEmpty ||
         _photos.isNotEmpty ||
         _audioPath != null;
+
+    Widget access() {
+      if (status == null) return const SizedBox.shrink();
+      if (status.free) {
+        return _note(Icons.card_giftcard,
+            context.tr('Diagnostic gratuit pendant la version d’essai.'));
+      }
+      if (status.welcome) {
+        return _note(Icons.card_giftcard,
+            context.tr('Ton premier diagnostic est offert.'));
+      }
+      if (!fromCarnet || !(quota?.isPaid(_vin!) ?? false)) {
+        return _paywallCarnet(context, fromCarnet);
+      }
+      return _creditsLine(context, status.credits);
+    }
+
+    Widget opt(TextEditingController c, String label, {bool number = false}) =>
+        Expanded(
+          child: TextField(
+            controller: c,
+            keyboardType: number ? TextInputType.number : TextInputType.text,
+            decoration: InputDecoration(
+                isDense: true,
+                border: const OutlineInputBorder(),
+                labelText: label),
+          ),
+        );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -423,14 +497,34 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
                   value: c.vin,
                   child: Text(c.title.isEmpty ? c.vin : c.title,
                       overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(
+                value: '',
+                child: Text(context.tr('Autre véhicule / ne pas préciser'),
+                    overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) => setState(() => _vin = v),
         ),
+        if (!fromCarnet) ...[
+          const SizedBox(height: 8),
+          Text(
+              context.tr(
+                  'Facultatif : la marque, le modèle et le kilométrage aident l’IA.'),
+              style: TextStyle(color: context.muted, fontSize: 13)),
+          const SizedBox(height: 8),
+          Row(children: [
+            opt(_make, context.tr('Marque')),
+            const SizedBox(width: 8),
+            opt(_model, context.tr('Modèle')),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            opt(_year, context.tr('Année'), number: true),
+            const SizedBox(width: 8),
+            opt(_km, context.tr('Kilométrage'), number: true),
+          ]),
+        ],
         const SizedBox(height: 12),
-        if (quota != null && !paid)
-          _paywallCarnet(context)
-        else if (quota != null)
-          _creditsLine(context, n),
+        access(),
         const SizedBox(height: 16),
         _label(context.tr('Que se passe-t-il ?')),
         Wrap(spacing: 8, runSpacing: 4, children: [
@@ -505,9 +599,9 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
               backgroundColor: CaTheme.yellow,
               foregroundColor: CaTheme.ink,
               minimumSize: const Size.fromHeight(52)),
-          onPressed: hasInput && paid && n > 0 && !_recording ? _send : null,
+          onPressed: hasInput && !_recording ? _send : null,
           icon: const Icon(Icons.auto_awesome),
-          label: Text(context.tr('Lancer le diagnostic (1 crédit)')),
+          label: Text(context.tr('Lancer le diagnostic')),
         ),
         const SizedBox(height: 10),
         Text(
@@ -589,7 +683,21 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
     );
   }
 
-  Widget _paywallCarnet(BuildContext context) => Container(
+  Widget _note(IconData icon, String text) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: CaTheme.success.withOpacity(.12),
+            borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          Icon(icon, color: CaTheme.success),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(text,
+                  style: const TextStyle(fontWeight: FontWeight.w600))),
+        ]),
+      );
+
+  Widget _paywallCarnet(BuildContext context, bool fromCarnet) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
             color: CaTheme.yellow.withOpacity(.18),
@@ -602,12 +710,18 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
               'Abonne-toi au carnet ({price} par an pour {n} véhicules) : ton premier diagnostic IA est offert.',
               {'price': formatDa(kGaragePriceDa), 'n': kGarageVehiclesPerSub})),
           const SizedBox(height: 10),
+          if (!fromCarnet)
+            Text(
+                context.tr(
+                    'Ajoute d’abord ta voiture dans le carnet d’entretien : l’IA s’appuie sur le modèle, le moteur et l’historique.'),
+                style: TextStyle(color: context.muted, fontSize: 13))
+          else
           FilledButton(
             key: const Key('diag-pay-carnet'),
             onPressed: () async {
               final ok = await askGarageUpgrade(context, ref, _vin!);
               ref.invalidate(garageQuotaProvider);
-              if (ok) ref.invalidate(diagCreditsProvider);
+              if (ok) ref.invalidate(diagStatusProvider);
             },
             child: Text(context.tr('S’abonner au carnet')),
           ),
@@ -653,7 +767,7 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
     );
     if (n == null || !context.mounted) return;
     await payDiagCredits(context, ref, n);
-    ref.invalidate(diagCreditsProvider);
+    ref.invalidate(diagStatusProvider);
   }
 
   Widget _questionsView(BuildContext context) => ListView(

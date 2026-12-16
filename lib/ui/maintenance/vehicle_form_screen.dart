@@ -29,14 +29,19 @@ import 'package:caraudit/maintenance/catalog.dart';
 class VehicleFormScreen extends ConsumerStatefulWidget {
   final VehicleCard? initial;
   final String? vin;
-  const VehicleFormScreen({super.key, this.initial, this.vin});
+
+  /// Pré-remplissage d'un nouveau véhicule (ex. après un diagnostic IA) :
+  /// marque, modèle, année, km… ; le VIN reste à saisir.
+  final VehicleCard? prefill;
+  const VehicleFormScreen({super.key, this.initial, this.vin, this.prefill});
 
   @override
   ConsumerState<VehicleFormScreen> createState() => _VehicleFormState();
 }
 
 class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
-  late final VehicleCard? i = widget.initial;
+  late final VehicleCard? i = widget.initial ?? widget.prefill;
+  bool get _isNew => widget.initial == null;
   late final _vin = TextEditingController(text: i?.vin ?? widget.vin ?? '');
   late final _make = TextEditingController(text: i?.make);
   late final _model = TextEditingController(text: i?.model);
@@ -77,7 +82,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
     final d = await scanCarteGrise(context);
     if (d == null || !mounted) return;
     setState(() {
-      final vinEditable = i == null && widget.vin == null;
+      final vinEditable = _isNew && widget.vin == null;
       if (d.vin != null && vinEditable) {
         _vin.text = d.vin!;
         _vinError = false;
@@ -95,7 +100,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       }
     });
     if (d.vin != null &&
-        !(i == null && widget.vin == null) &&
+        !(_isNew && widget.vin == null) &&
         VinUtils.normalize(d.vin!) != VinUtils.normalize(_vin.text)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(context.tr(
@@ -355,7 +360,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
       }
       final card = VehicleCard(
         vin: vin,
-        createdAt: i?.createdAt ?? DateTime.now(),
+        createdAt: widget.initial?.createdAt ?? DateTime.now(),
         make: _t(_make),
         model: _t(_model),
         version: _t(_version),
@@ -458,7 +463,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
             TextField(
               key: const Key('veh-vin'),
               controller: _vin,
-              enabled: i == null && widget.vin == null,
+              enabled: _isNew && widget.vin == null,
               textCapitalization: TextCapitalization.characters,
               inputFormatters: [VinInputFormatter()],
               maxLength: 17,
@@ -474,7 +479,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                         'Numéro VIN invalide : exactement 17 caractères (lettres et chiffres, sans I, O ni Q).')
                     : null,
                 errorMaxLines: 2,
-                suffixIcon: i == null && widget.vin == null
+                suffixIcon: _isNew && widget.vin == null
                     ? IconButton(
                         tooltip: context.tr('Scanner le code VIN'),
                         icon: const Icon(Icons.document_scanner_outlined),
@@ -684,7 +689,7 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2.5))
                   : Text(context.tr('Enregistrer')),
             ),
-            if (i != null) ...[
+            if (!_isNew) ...[
               const SizedBox(height: 12),
               TextButton.icon(
                 key: const Key('veh-delete'),

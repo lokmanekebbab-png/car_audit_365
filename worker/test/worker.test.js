@@ -914,7 +914,15 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
 
   assert.equal((await post(ask, { ...env, MEDIA: fakeBucket() })).status, 503); // aucune clé
   const denv = { ...env, MEDIA: fakeBucket(), ANTHROPIC_API_KEY: 'sk-ant', GEMINI_API_KEY: 'gk' };
-  assert.equal((await post(ask, denv)).status, 402); // pas de carnet payé
+  const me = async () => (await worker.fetch(new Request('https://api.test/me', { headers: { authorization: `Bearer ${tok}` } }), denv)).json();
+  assert.equal((await me()).diagWelcome, true);
+  // 1er diagnostic offert à chaque compte : sans véhicule ni carnet.
+  const w1 = await post({ lang: 'fr', text: 'Le moteur coupe' }, denv);
+  assert.equal(w1.status, 200);
+  assert.equal(w.docs.get('users/u1').diagWelcomeUsed, true);
+  assert.equal((await me()).diagWelcome, false);
+  assert.equal((await me()).diagFree, false);
+  assert.equal((await post(ask, denv)).status, 402); // ensuite : carnet payé nécessaire
 
   // Achat du carnet : 1 diagnostic offert (une seule fois par véhicule).
   const co = await post({ vin }, denv, '/garage/checkout');
@@ -923,6 +931,7 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
   await post({ id: ch.id }, denv, '/verify');
   assert.equal(w.docs.get('users/u1').diagCredits, 1);
 
+  seen.length = 0;
   const r1 = await post(ask, denv);
   assert.equal(r1.status, 200);
   const d1 = await r1.json();

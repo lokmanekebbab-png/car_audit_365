@@ -718,7 +718,7 @@ function normalizeDiag(raw, { forceResult = false } = {}) {
 // Modèles (facultatif) : CLAUDE_MODEL, GEMINI_MODEL, OPENAI_MODEL, OPENAI_AUDIO_MODEL
 
 
-const WORKER_VERSION = '2026-12-16.2';
+const WORKER_VERSION = '2026-12-16.3';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -1453,10 +1453,17 @@ async function credits(env, uid) {
   return d ? Number(fieldsToObj(d.fields).credits || 0) : 0;
 }
 
-async function diagCredits(env, uid) {
+async function diagAccount(env, uid) {
   const d = await fs(env, 'GET', `${fsRoot(env)}/users/${uid}`);
-  return Number((d ? fieldsToObj(d.fields) : {}).diagCredits || 0);
+  const u = d ? fieldsToObj(d.fields) : {};
+  return { credits: Number(u.diagCredits || 0), welcome: u.diagWelcomeUsed !== true };
 }
+
+async function diagCredits(env, uid) {
+  return (await diagAccount(env, uid)).credits;
+}
+
+const diagFreeMode = (env) => env.DIAG_FREE === '1' || env.DIAG_FREE === 'true';
 
 // --------------------------------------------------------------- Routes
 
@@ -1991,7 +1998,10 @@ async function diagRoute(req, env, user) {
   if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
   // Le VIN sert seulement à vérifier le carnet payé : il n'est jamais envoyé aux IA.
   // DIAG_FREE = "1" : essais (gratuit, sans carnet ni crédit).
-  const free = env.DIAG_FREE === '1' || env.DIAG_FREE === 'true';
+  // Sinon : 1er diagnostic offert à chaque compte (sans véhicule ni carnet),
+  // puis carnet payé + 1 crédit par diagnostic.
+  const free = diagFreeMode(env);
+  let welcome = false;
   const day = new Date().toISOString().slice(0, 10);
   // Un diagnostic = une session : le crédit est pris au premier appel, les
   // questions suivantes (même session) sont comprises.
@@ -2004,8 +2014,14 @@ async function diagRoute(req, env, user) {
     if (session.calls >= DIAG_SESSION_CALLS) body.final = true;
     if (session.calls > DIAG_SESSION_CALLS) throw new HttpError(429, 'session_done');
   } else {
-    if (!free && !(await hasPaidCarnet(env, user.uid, body.vin))) throw new HttpError(402, 'carnet_required');
-    if (!free && (await diagCredits(env, user.uid)) < 1) throw new HttpError(402, 'no_diag_credits');
+    if (!free) {
+      const acc = await diagAccount(env, user.uid);
+      welcome = acc.welcome;
+      if (!welcome) {
+        if (!(await hasPaidCarnet(env, user.uid, body.vin))) throw new HttpError(402, 'carnet_required');
+        if (acc.credits < 1) throw new HttpError(402, 'no_diag_credits');
+      }
+    }
     if ((await diagCount(env, user.uid, day)) >= DIAG_PER_DAY) throw new HttpError(429, 'too_many');
     body.round = 0;
     body.answers = [];
@@ -2048,6 +2064,10 @@ async function diagRoute(req, env, user) {
     if (!free) {
       const paid = await txn(env, async (get, root) => {
         const u = (await get(`users/${user.uid}`)) || {};
+        if (welcome) {
+          if (u.diagWelcomeUsed === true) return { writes: [], result: false };
+          return { writes: [upsert(root, `users/${user.uid}`, { diagWelcomeUsed: true })], result: true };
+        }
         if (Number(u.diagCredits || 0) < 1) return { writes: [], result: false };
         return { writes: [increment(root, `users/${user.uid}`, 'diagCredits', -1)], result: true };
       });
@@ -2127,7 +2147,11 @@ async function route(req, env) {
   if (req.method === 'GET' && p === '/me') {
     const d = await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/unlocked?pageSize=300`);
     const vins = (d?.documents || []).map((x) => x.name.split('/').pop());
-    return json({ credits: await credits(env, user.uid), diagCredits: await diagCredits(env, user.uid), unlocked: vins });
+    const da = await diagAccount(env, user.uid);
+    return json({
+      credits: await credits(env, user.uid), unlocked: vins,
+      diagCredits: da.credits, diagWelcome: da.welcome, diagFree: diagFreeMode(env),
+    });
   }
 
   if (req.method === 'POST' && p === '/diag') return diagRoute(req, env, user);

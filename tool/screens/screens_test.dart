@@ -193,6 +193,7 @@ class _FakeDiagApi extends DiagApi {
 }
 
 int _diagCredits = 3;
+bool _diagWelcome = false;
 GarageQuota? _diagQuota;
 
 Future<void> _loadFonts() async {
@@ -264,7 +265,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       cloudBackupStoreProvider.overrideWithValue(null),
       authUserProvider.overrideWith((ref) => Stream.value(user)),
       diagApiProvider.overrideWithValue(_FakeDiagApi()),
-      diagCreditsProvider.overrideWith((ref) async => _diagCredits),
+      diagStatusProvider.overrideWith((ref) async =>
+          (credits: _diagCredits, welcome: _diagWelcome, free: false)),
       if (_diagQuota != null)
         garageQuotaProvider.overrideWith((ref) async => _diagQuota!),
       maintenanceRepositoryProvider.overrideWithValue(_sampleCarnet()),
@@ -2248,6 +2250,9 @@ void main() {
     const lukaD = AppUser(uid: 'u1', name: 'Luka', email: 'luka@caraudit365.com');
     final paid = GarageQuota(free: const [], paidUntil: {_va: DateTime(2027, 12, 1)});
     Future<void> fill(WidgetTester t) async {
+      await t.scrollUntilVisible(find.byKey(const Key('diag-text')), 300,
+          scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
       await t.tap(find.text('Le moteur coupe').first);
       await t.enterText(find.byKey(const Key('diag-text')),
           'Le moteur coupe d’un coup après 20 minutes de route quand il fait chaud, puis redémarre après 10 minutes.');
@@ -2275,6 +2280,7 @@ void main() {
     setUp(() {
       _diagQuota = paid;
       _diagCredits = 3;
+      _diagWelcome = false;
     });
     tearDown(() => _diagQuota = null);
 
@@ -2302,6 +2308,8 @@ void main() {
     testWidgets('148 diag arabe resultat',
         (t) => shot(t, '148_diag_arabe_resultat', DiagnosticScreen(vin: _va),
             user: lukaD, lang: AppLang.ar, before: (t) async {
+          await t.scrollUntilVisible(find.byType(FilterChip).first, 300,
+              scrollable: find.byType(Scrollable).first);
           await t.tap(find.byType(FilterChip).first);
           await t.pumpAndSettle();
           await t.scrollUntilVisible(find.byKey(const Key('diag-start')), 400, scrollable: find.byType(Scrollable).first);
@@ -2311,6 +2319,16 @@ void main() {
           await t.tap(find.byKey(const Key('diag-continue')));
           await t.pumpAndSettle();
         }));
+    testWidgets('150 diag offert sans vehicule', (t) {
+      _diagWelcome = true;
+      return shot(t, '150_diag_offert_sans_vehicule', const DiagnosticScreen(vin: ''),
+          user: lukaD, before: fill);
+    });
+    testWidgets('151 diag resultat ajouter au carnet', (t) {
+      _diagWelcome = true;
+      return shot(t, '151_diag_ajouter_au_carnet', const DiagnosticScreen(vin: ''),
+          user: lukaD, before: toResult, scroll: 2600);
+    });
     testWidgets('149 diag sombre resultat',
         (t) => shot(t, '149_diag_sombre_resultat', DiagnosticScreen(vin: _va),
             user: lukaD, mode: ThemeMode.dark, before: toResult));

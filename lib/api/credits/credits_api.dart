@@ -194,9 +194,17 @@ class CreditsApi {
   }
 
   /// Crédits diagnostic restants.
-  Future<int> diagCredits() async {
+  Future<int> diagCredits() async => (await diagStatus()).credits;
+
+  /// Diagnostic IA : crédits, diagnostic offert encore disponible, mode
+  /// gratuit (essais) activé sur le serveur.
+  Future<({int credits, bool welcome, bool free})> diagStatus() async {
     final d = await _call('/me');
-    return (d['diagCredits'] as num?)?.toInt() ?? 0;
+    return (
+      credits: (d['diagCredits'] as num?)?.toInt() ?? 0,
+      welcome: d['diagWelcome'] == true,
+      free: d['diagFree'] == true,
+    );
   }
 
   Future<ServerUnlock> unlock(String vin) async {
