@@ -21,7 +21,7 @@ Secrets facultatifs (une IA sans clé est sautée) :
 - `OPENAI_API_KEY` : ChatGPT (secours pour le son et le texte)
 
 Variables facultatives : `CLAUDE_MODEL` (défaut claude-sonnet-5-5),
-`GEMINI_MODEL` (gemini-2.5-flash), `OPENAI_MODEL` (gpt-5-mini),
+`GEMINI_MODEL` (gemini-2.5-flash), `OPENAI_MODEL` (gpt-6.1-terra),
 `OPENAI_AUDIO_MODEL` (gpt-audio-1.5), `DIAG_FREE` = `1` pour des essais
 gratuits (sinon : carnet payé + 1 crédit diagnostic par diagnostic).
 

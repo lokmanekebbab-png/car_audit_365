@@ -1180,7 +1180,7 @@ async function sosPublic(req, env, p) {
 const DIAG_MODELS = {
   claude: 'claude-sonnet-5-5',
   gemini: 'gemini-2.5-flash',
-  openai: 'gpt-5-mini',
+  openai: 'gpt-6.1-terra',
   openaiAudio: 'gpt-audio-1.5',
 };
 
