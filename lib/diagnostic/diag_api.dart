@@ -11,7 +11,10 @@ import 'diag_models.dart';
 /// too_many, session_expired, diag_not_configured, diag_failed, network…
 class DiagException implements Exception {
   final String code;
-  const DiagException(this.code);
+
+  /// Raison détaillée par IA (ex. {gemini: http_429…}), affichée pour diag_failed.
+  final String detail;
+  const DiagException(this.code, [this.detail = '']);
   @override
   String toString() => 'DiagException($code)';
 }
@@ -77,7 +80,12 @@ class DiagApi {
       throw DiagException('http_${res.statusCode}');
     }
     if (res.statusCode != 200) {
-      throw DiagException('${data['error'] ?? 'http_${res.statusCode}'}');
+      final d = data['detail'];
+      final detail = d is Map
+          ? d.entries.map((e) => '${e.key} : ${e.value}').join('\n')
+          : '';
+      throw DiagException(
+          '${data['error'] ?? 'http_${res.statusCode}'}', detail);
     }
     return DiagReply.fromJson(data);
   }

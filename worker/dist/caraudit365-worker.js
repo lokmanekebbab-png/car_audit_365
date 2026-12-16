@@ -718,7 +718,7 @@ function normalizeDiag(raw, { forceResult = false } = {}) {
 // Modèles (facultatif) : CLAUDE_MODEL, GEMINI_MODEL, OPENAI_MODEL, OPENAI_AUDIO_MODEL
 
 
-const WORKER_VERSION = '2026-12-16.3';
+const WORKER_VERSION = '2026-12-16.4';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -731,10 +731,11 @@ const json = (data, status = 200) =>
   });
 
 class HttpError extends Error {
-  constructor(status, code) {
+  constructor(status, code, detail) {
     super(code);
     this.status = status;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -1854,10 +1855,36 @@ async function sosPublic(req, env, p) {
 
 const DIAG_MODELS = {
   claude: 'claude-sonnet-5-5',
-  gemini: 'gemini-2.5-flash',
+  // gemini-2.5-* est réservé aux anciens comptes : les nouveaux reçoivent 404.
+  gemini: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
   openai: 'gpt-6.1-terra',
   openaiAudio: 'gpt-audio-1.5',
 };
+
+/** Raison courte d'un échec d'IA (code HTTP + message), pour l'afficher dans l'appli. */
+function aiError(res) {
+  if (!res) return 'none';
+  if (res.status === 0) return 'timeout_or_network';
+  const e = res.data?.error;
+  const m = (typeof e === 'string' ? e : (e?.message || e?.type || e?.status || '')) || '';
+  return `http_${res.status}${m ? `: ${String(m).replace(/\s+/g, ' ').slice(0, 120)}` : ''}`;
+}
+
+const geminiModels = (env) => (env.GEMINI_MODEL ? [env.GEMINI_MODEL] : DIAG_MODELS.gemini);
+
+/** Gemini : essaie les modèles dans l'ordre ; passe au suivant si le modèle n'existe pas (404). */
+async function geminiCall(env, body, errs, tag, timeoutMs) {
+  let res = null;
+  for (const model of geminiModels(env)) {
+    res = await aiFetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      { 'x-goog-api-key': env.GEMINI_API_KEY }, body, timeoutMs);
+    if (res.ok) return res;
+    errs[tag] = `${model} ${aiError(res)}`;
+    if (res.status !== 404 && res.status !== 400) return res;
+  }
+  return res;
+}
 
 /** Appel HTTP JSON vers une IA ; renvoie null en cas d'échec (on passe à la suivante). */
 async function aiFetch(url, headers, body, timeoutMs = 60_000) {
@@ -1881,20 +1908,17 @@ async function aiFetch(url, headers, body, timeoutMs = 60_000) {
 const geminiText = (d) => ((d?.candidates?.[0]?.content?.parts) || []).map((x) => x.text || '').join('').trim();
 const openaiText = (d) => String(d?.choices?.[0]?.message?.content || '').trim();
 
-/** Écoute le son du moteur : Gemini d'abord, ChatGPT audio en secours. */
-async function diagListen(env, r) {
+/** Écoute le son du moteur : Gemini d'abord (gratuit), ChatGPT audio en secours. */
+async function diagListen(env, r, errs = {}) {
   const prompt = audioPrompt(r);
   if (env.GEMINI_API_KEY) {
-    const model = env.GEMINI_MODEL || DIAG_MODELS.gemini;
-    const res = await aiFetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      { 'x-goog-api-key': env.GEMINI_API_KEY },
-      {
-        contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: r.audio } }] }],
-        generationConfig: { maxOutputTokens: 2048 },
-      });
-    const t = res.ok && geminiText(res.data);
+    const res = await geminiCall(env, {
+      contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: r.audio } }] }],
+      generationConfig: { maxOutputTokens: 2048 },
+    }, errs, 'gemini_audio', 60_000);
+    const t = res?.ok && geminiText(res.data);
     if (t) return { notes: t.slice(0, 2000), by: 'gemini' };
+    if (res?.ok) errs.gemini_audio = 'empty';
   }
   if (env.OPENAI_API_KEY) {
     const res = await aiFetch('https://api.openai.com/v1/chat/completions',
@@ -1909,11 +1933,12 @@ async function diagListen(env, r) {
       });
     const t = res.ok && openaiText(res.data);
     if (t) return { notes: t.slice(0, 2000), by: 'openai' };
+    errs.openai_audio = res.ok ? 'empty' : aiError(res);
   }
   return null;
 }
 
-async function diagClaude(env, r, prompt) {
+async function diagClaude(env, r, prompt, errs = {}) {
   const content = [
     ...r.photos.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
     { type: 'text', text: prompt },
@@ -1930,27 +1955,30 @@ async function diagClaude(env, r, prompt) {
   let res = await aiFetch('https://api.anthropic.com/v1/messages',
     { ...headers, 'anthropic-beta': 'server-side-fallback-2026-07-01' }, { ...body, fallbacks: 'default' }, 90_000);
   if (res.status === 400) res = await aiFetch('https://api.anthropic.com/v1/messages', headers, body, 90_000);
-  if (!res.ok || res.data?.stop_reason === 'refusal') return null;
+  if (!res.ok || res.data?.stop_reason === 'refusal') {
+    errs.claude = res.ok ? 'refusal' : aiError(res);
+    return null;
+  }
   const text = (res.data?.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
   return parseJsonLoose(text);
 }
 
-async function diagGemini(env, r, prompt) {
-  const res = await aiFetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL || DIAG_MODELS.gemini)}:generateContent`,
-    { 'x-goog-api-key': env.GEMINI_API_KEY },
-    {
-      systemInstruction: { parts: [{ text: `${DIAG_SYSTEM}\n\nSchéma JSON de la réponse :\n${JSON.stringify(DIAG_SCHEMA)}` }] },
-      contents: [{ role: 'user', parts: [
-        ...r.photos.map((data) => ({ inline_data: { mime_type: 'image/jpeg', data } })),
-        { text: prompt },
-      ] }],
-      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 },
-    }, 90_000);
-  return res.ok ? parseJsonLoose(geminiText(res.data)) : null;
+async function diagGemini(env, r, prompt, errs = {}) {
+  const res = await geminiCall(env, {
+    systemInstruction: { parts: [{ text: `${DIAG_SYSTEM}\n\nSchéma JSON de la réponse :\n${JSON.stringify(DIAG_SCHEMA)}` }] },
+    contents: [{ role: 'user', parts: [
+      ...r.photos.map((data) => ({ inline_data: { mime_type: 'image/jpeg', data } })),
+      { text: prompt },
+    ] }],
+    generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 },
+  }, errs, 'gemini', 90_000);
+  if (!res?.ok) return null;
+  const out = parseJsonLoose(geminiText(res.data));
+  if (!out) errs.gemini = 'bad_json';
+  return out;
 }
 
-async function diagOpenai(env, r, prompt) {
+async function diagOpenai(env, r, prompt, errs = {}) {
   const res = await aiFetch('https://api.openai.com/v1/chat/completions',
     { authorization: `Bearer ${env.OPENAI_API_KEY}` },
     {
@@ -1964,7 +1992,47 @@ async function diagOpenai(env, r, prompt) {
         ] },
       ],
     }, 90_000);
-  return res.ok ? parseJsonLoose(openaiText(res.data)) : null;
+  if (!res.ok) {
+    errs.openai = aiError(res);
+    return null;
+  }
+  const out = parseJsonLoose(openaiText(res.data));
+  if (!out) errs.openai = 'bad_json';
+  return out;
+}
+
+/**
+ * GET /diag/check : teste chaque IA avec une toute petite question (ouvrable
+ * dans un navigateur). Résultat gardé 2 min pour éviter les abus.
+ */
+async function diagCheck(env) {
+  const key = 'diagcheck/last';
+  if (env.MEDIA) {
+    const o = await env.MEDIA.get(key);
+    if (o) {
+      const c = JSON.parse(await o.text());
+      if (Date.now() - c.at < 120_000) return json({ ...c.res, cached: true });
+    }
+  }
+  const ping = 'Réponds seulement {"ok":true}';
+  const res = { version: WORKER_VERSION };
+  const errs = {};
+  if (env.GEMINI_API_KEY) {
+    const r = await geminiCall(env, { contents: [{ role: 'user', parts: [{ text: ping }] }], generationConfig: { maxOutputTokens: 50 } }, errs, 'gemini', 30_000);
+    res.gemini = r?.ok ? 'ok' : errs.gemini;
+  } else res.gemini = 'no_key';
+  if (env.OPENAI_API_KEY) {
+    const r = await aiFetch('https://api.openai.com/v1/chat/completions', { authorization: `Bearer ${env.OPENAI_API_KEY}` },
+      { model: env.OPENAI_MODEL || DIAG_MODELS.openai, store: false, messages: [{ role: 'user', content: ping }] }, 30_000);
+    res.openai = r.ok ? 'ok' : aiError(r);
+  } else res.openai = 'no_key';
+  if (env.ANTHROPIC_API_KEY) {
+    const r = await aiFetch('https://api.anthropic.com/v1/messages', { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      { model: env.CLAUDE_MODEL || DIAG_MODELS.claude, max_tokens: 50, messages: [{ role: 'user', content: ping }] }, 30_000);
+    res.claude = r.ok ? 'ok' : aiError(r);
+  } else res.claude = 'no_key';
+  if (env.MEDIA) await env.MEDIA.put(key, JSON.stringify({ at: Date.now(), res }));
+  return json(res);
 }
 
 /** Nombre de diagnostics commencés aujourd'hui (marqueurs R2 diagu/{uid}/{jour}/…). */
@@ -2029,8 +2097,9 @@ async function diagRoute(req, env, user) {
 
   let audioNotes = body.audioNotes;
   let heardBy = null;
+  const errs = {};
   if (body.audio) {
-    const heard = await diagListen(env, body);
+    const heard = await diagListen(env, body, errs);
     if (heard) {
       audioNotes = heard.notes;
       heardBy = heard.by;
@@ -2041,19 +2110,24 @@ async function diagRoute(req, env, user) {
   const prompt = diagPrompt(body, audioNotes);
   let out = null;
   let by = null;
+  // Gemini d'abord (offre gratuite), puis ChatGPT, puis Claude.
   for (const [name, key, fn] of [
-    ['claude', env.ANTHROPIC_API_KEY, diagClaude],
     ['gemini', env.GEMINI_API_KEY, diagGemini],
     ['openai', env.OPENAI_API_KEY, diagOpenai],
+    ['claude', env.ANTHROPIC_API_KEY, diagClaude],
   ]) {
     if (!key) continue;
-    out = normalizeDiag(await fn(env, body, prompt), { forceResult });
+    out = normalizeDiag(await fn(env, body, prompt, errs), { forceResult });
+    if (!out && !errs[name]) errs[name] = 'bad_answer';
     if (out) {
       by = name;
       break;
     }
   }
-  if (!out) throw new HttpError(502, 'diag_failed');
+  if (!out) {
+    console.log('diag_failed', JSON.stringify(errs));
+    throw new HttpError(502, 'diag_failed', errs);
+  }
   let id = body.session;
   let left = null;
   if (session) {
@@ -2086,6 +2160,7 @@ async function route(req, env) {
   const p = url.pathname;
 
   // Version visible dans un navigateur : permet de vérifier le déploiement.
+  if (req.method === 'GET' && p === '/diag/check') return diagCheck(env);
   if (req.method === 'GET' && p === '/') {
     return json({ ok: true, service: 'caraudit365', version: WORKER_VERSION, garage: true });
   }
@@ -2343,7 +2418,7 @@ export default {
     try {
       return await route(req, env);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.code }, e.status);
+      if (e instanceof HttpError) return json(e.detail ? { error: e.code, detail: e.detail } : { error: e.code }, e.status);
       return json({ error: 'server_error' }, 500);
     }
   },

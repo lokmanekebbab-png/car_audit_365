@@ -288,6 +288,11 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
       if (!mounted) return;
       setState(() {
         _error = _errorText(e.code);
+        // Code précis pour comprendre la panne (ex. gemini : http_429…).
+        if (!_knownCodes.contains(e.code)) {
+          _error = '${_error!}\n[${e.code}]'
+              '${e.detail.isEmpty ? '' : '\n${e.detail}'}';
+        }
         _step = _questions.isEmpty ? _Step.form : _Step.questions;
         if (e.code == 'session_expired') {
           _session = null;
@@ -300,6 +305,11 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
       }
     }
   }
+
+  static const _knownCodes = {
+    'login_required', 'carnet_required', 'no_diag_credits', 'too_many',
+    'session_expired', 'diag_not_configured', 'too_large', 'network',
+  };
 
   String _errorText(String code) => context.tr(switch (code) {
         'login_required' => 'Connecte-toi pour utiliser le diagnostic.',

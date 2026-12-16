@@ -884,12 +884,14 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
   const inner = globalThis.fetch;
   const seen = [];
   let claudeFails = false;
+  let geminiFails = true; // Gemini (texte) en panne : Claude prend le relais
+  let gemini404 = true; // 1er modèle Gemini inconnu : on passe au suivant
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url);
     if (u.startsWith('https://api.anthropic.com/')) {
       const b = JSON.parse(init.body);
       seen.push(['claude', init.headers['x-api-key'], b]);
-      if (claudeFails) return new Response('{}', { status: 529 });
+      if (claudeFails) return new Response('{"error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}', { status: 400 });
       const out = b.messages[0].content.at(-1).text.includes('Réponses du conducteur')
         ? { kind: 'result', questions: [], result: { urgency: 'red', urgencyText: 'Arrête-toi', summary: 'Pompe à carburant probable', causes: [{ title: 'Pompe à carburant', likelihood: 'high', why: 'w', check: 'c' }], selfChecks: [], avoid: [], parts: [], mechanicNotes: 'm', photoNotes: '', soundNotes: '' } }
         : { kind: 'questions', questions: [{ q: 'À chaud ?', options: ['Oui', 'Non'] }], result: {} };
@@ -899,6 +901,9 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
       const b = JSON.parse(init.body);
       seen.push(['gemini', init.headers['x-goog-api-key'], b]);
       const audio = b.contents[0].parts.some((x) => x.inline_data?.mime_type === 'audio/wav');
+      seen.at(-1).push(u.split('/models/')[1].split(':')[0]);
+      if (gemini404 && u.includes('gemini-3.8-flash')) return new Response('{"error":{"status":"NOT_FOUND"}}', { status: 404 });
+      if (geminiFails && !audio) return new Response('{"error":{"message":"overloaded"}}', { status: 503 });
       const text = audio ? 'Ralenti irrégulier, ratés probables.'
         : JSON.stringify({ kind: 'result', result: { urgency: 'orange', summary: 'Secours Gemini', causes: [{ title: 'Bobine', likelihood: 'medium' }] } });
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200 });
@@ -946,6 +951,8 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
   assert.equal(claudeReq[2].messages[0].content[0].type, 'image');
   assert.match(claudeReq[2].messages[0].content.at(-1).text, /Analyse du son du moteur.*ratés/);
   assert.doesNotMatch(JSON.stringify(seen), new RegExp(vin));
+  assert.deepEqual(seen.filter((x) => x[0] === 'gemini').map((x) => x[3]), ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+  assert.ok(seen.findIndex((x) => x[0] === 'gemini' && !x[2].contents[0].parts.some((y) => y.inline_data?.mime_type === 'audio/wav')) < seen.findIndex((x) => x[0] === 'claude'));
 
   // Suite du même diagnostic : comprise, sans nouveau crédit ; le son n'est pas réécouté.
   seen.length = 0;
@@ -953,7 +960,7 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
   const d2 = await r2.json();
   assert.equal(d2.kind, 'result');
   assert.equal(d2.result.urgency, 'red');
-  assert.ok(!seen.some((s) => s[0] === 'gemini'));
+  assert.ok(!seen.some((s) => s[0] === 'gemini' && s[2].contents[0].parts.some((y) => y.inline_data?.mime_type === 'audio/wav')));
   // Nouveau diagnostic sans crédit : refusé.
   assert.equal((await post(ask, denv)).status, 402);
   assert.equal((await post({ ...ask, session: 'AAAAAAAAAAAAAAAAAAAAAA' }, denv)).status, 410);
@@ -969,7 +976,18 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
   await post({ id: c5.id }, denv, '/verify'); // pas de double crédit
   assert.equal(w.docs.get('users/u1').diagCredits, 5);
 
+  // Gemini et Claude en panne : erreur précise par IA, aucun crédit pris.
   claudeFails = true;
+  const f = await post({ ...ask, audio: null }, denv);
+  assert.equal(f.status, 502);
+  const fj = await f.json();
+  assert.equal(fj.error, 'diag_failed');
+  assert.match(fj.detail.gemini, /http_503: overloaded/);
+  assert.match(fj.detail.claude, /http_400: Your credit balance is too low/);
+  assert.equal(w.docs.get('users/u1').diagCredits, 5);
+
+  geminiFails = false;
+  gemini404 = false;
   const d3 = await (await post({ ...ask, audio: null }, denv)).json();
   assert.equal(d3.by, 'gemini');
   assert.equal(d3.result.summary, 'Secours Gemini');
