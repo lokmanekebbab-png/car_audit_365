@@ -143,7 +143,17 @@ final class SosSender {
             SosCamera.captureBoth(app, paths -> new Thread(() -> {
                 String[] up = null;
                 try {
-                    if (!paths.isEmpty() && c.key != null && c.api != null) up = upload(c, paths, fix, at);
+                    // Plusieurs adresses du serveur (domaine, puis workers.dev
+                    // bloqué par certains opérateurs en 4G) : la 1re qui marche.
+                    if (!paths.isEmpty() && c.key != null && c.api != null) {
+                        for (String base : apis(c)) {
+                            try {
+                                up = upload(c, base, paths, fix, at);
+                                if (up != null) break;
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    }
                 } catch (Exception ignored) {
                 }
                 for (String p : paths) {
@@ -165,26 +175,43 @@ final class SosSender {
         new Thread(() -> {
             boolean deleted = false;
             if (uploadId != null && c.key != null && c.api != null) {
-                try {
-                    HttpURLConnection h = (HttpURLConnection) new URL(
-                            c.api.replaceAll("/+$", "") + "/sos/" + uploadId).openConnection();
-                    h.setRequestMethod("DELETE");
-                    h.setRequestProperty("x-sos-key", c.key);
-                    h.setConnectTimeout(10000);
-                    h.setReadTimeout(10000);
-                    deleted = h.getResponseCode() == 200;
-                    h.disconnect();
-                } catch (Exception ignored) {
+                for (String base : apis(c)) {
+                    try {
+                        HttpURLConnection h = (HttpURLConnection) new URL(
+                                base + "/sos/" + uploadId).openConnection();
+                        h.setRequestMethod("DELETE");
+                        h.setRequestProperty("x-sos-key", c.key);
+                        h.setConnectTimeout(10000);
+                        h.setReadTimeout(10000);
+                        deleted = h.getResponseCode() == 200;
+                        h.disconnect();
+                        break;
+                    } catch (Exception ignored) {
+                    }
                 }
             }
             sendSms(app, c.phone, cancelSms(deleted, Calendar.getInstance()));
         }).start();
     }
 
+    /** Adresses du serveur, séparées par des virgules dans le réglage "api". */
+    private static List<String> apis(Config c) {
+        List<String> out = new java.util.ArrayList<>();
+        for (String a : c.api.split(",")) {
+            String t = a.trim().replaceAll("/+$", "");
+            if (!t.isEmpty()) out.add(t);
+        }
+        // Réglage enregistré par une ancienne version (workers.dev seul).
+        if (out.size() == 1 && out.get(0).endsWith(".workers.dev")) {
+            out.add(0, "https://api.caraudit365.com");
+        }
+        return out;
+    }
+
     /** Envoie les photos. Renvoie {id, url} ou null. */
-    private static String[] upload(Config c, List<String> paths, Location fix, Calendar at) throws Exception {
+    private static String[] upload(Config c, String base, List<String> paths, Location fix, Calendar at) throws Exception {
         String boundary = "sos" + UUID.randomUUID().toString().replace("-", "");
-        HttpURLConnection h = (HttpURLConnection) new URL(c.api.replaceAll("/+$", "") + "/sos").openConnection();
+        HttpURLConnection h = (HttpURLConnection) new URL(base + "/sos").openConnection();
         h.setRequestMethod("POST");
         h.setDoOutput(true);
         h.setConnectTimeout(15000);
