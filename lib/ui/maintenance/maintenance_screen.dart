@@ -5,6 +5,7 @@ import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
+import 'package:caraudit/ui/diagnostic/diagnostic_screen.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/maintenance/add_maintenance_screen.dart';
@@ -34,6 +35,12 @@ class MaintenanceScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr("Carnet d'entretien")), actions: [
+        IconButton(
+          key: const Key('mnt-diag'),
+          tooltip: context.tr('Diagnostic IA'),
+          icon: const Icon(Icons.troubleshoot),
+          onPressed: () => _push(context, const DiagnosticScreen()),
+        ),
         IconButton(
           tooltip: context.tr('Assurance auto'),
           icon: const Icon(Icons.shield_outlined),
@@ -247,6 +254,12 @@ class VehicleCarnetScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text(card?.title ?? vin),
           actions: [
+            IconButton(
+              key: const Key('carnet-diag'),
+              tooltip: context.tr('Diagnostic IA'),
+              icon: const Icon(Icons.troubleshoot),
+              onPressed: () => _push(context, DiagnosticScreen(vin: vin)),
+            ),
             IconButton(
               tooltip: context.tr('Fiche du véhicule'),
               icon: const Icon(Icons.edit_note),

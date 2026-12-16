@@ -44,3 +44,7 @@ String formatDa(int amount) {
   // Isolé de gauche à droite : reste lisible dans un texte en arabe.
   return '\u2066$b\u00A0DA\u2069';
 }
+
+/// Diagnostic IA : réservé aux véhicules avec carnet payé. Prix fixés par le
+/// serveur (worker/src/lib.js DIAG_OFFERS) : 1 = 150 DA, 5 = 600 DA.
+const Map<int, int> kDiagOffers = {1: 150, 5: 600};

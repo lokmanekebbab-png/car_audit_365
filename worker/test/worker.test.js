@@ -202,10 +202,10 @@ function fakeBucket() {
   const m = new Map();
   return {
     m,
-    async put(k, v, o) { m.set(k, { body: new Uint8Array(v), ...o }); },
+    async put(k, v, o) { m.set(k, { body: typeof v === 'string' ? enc.encode(v) : new Uint8Array(v), ...o }); },
     async get(k) {
       const o = m.get(k);
-      return o ? { body: o.body, httpMetadata: o.httpMetadata, customMetadata: o.customMetadata } : null;
+      return o ? { body: o.body, httpMetadata: o.httpMetadata, customMetadata: o.customMetadata, text: async () => new TextDecoder().decode(o.body) } : null;
     },
     async delete(k) { m.delete(k); },
     async list({ prefix = '', limit = 1000 } = {}) {
@@ -828,4 +828,128 @@ test('chargilyErrorCode garde le code Cloudflare 1xxx', async () => {
   const { chargilyErrorCode } = await import('../src/lib.js');
   assert.equal(chargilyErrorCode(530, 'error code: 1016'), 'chargily_530_1016');
   assert.equal(chargilyErrorCode(422, '{"message":"x"}'), 'chargily_422');
+});
+
+// ------------------------------------------------- diagnostic de panne (IA)
+test('diagnostic : nettoyage de la demande', async () => {
+  const { cleanDiagRequest, normalizeDiag, parseJsonLoose, diagPrompt } = await import('../src/lib.js');
+  assert.throws(() => cleanDiagRequest({}), /empty/);
+  assert.throws(() => cleanDiagRequest({ text: 'x', photos: ['iVBORw0KGgo='] }), /not_jpeg/);
+  assert.throws(() => cleanDiagRequest({ text: 'x', audio: '/9j/AAAA' }), /not_wav/);
+  const r = cleanDiagRequest({
+    lang: 'xx', vin: 'vf1bb05cf26012345', symptoms: ['stall', 'evil'], text: 'Le moteur coupe',
+    car: { make: 'Renault', model: 'Clio', year: 1800, km: 120000 }, round: 9,
+  });
+  assert.equal(r.lang, 'fr');
+  assert.equal(r.vin, 'VF1BB05CF26012345');
+  assert.deepEqual(r.symptoms, ['stall']);
+  assert.equal(r.car.year, null);
+  assert.equal(r.round, 2);
+  const p = diagPrompt(r, '');
+  assert.doesNotMatch(p, /VF1BB05CF26012345/); // le VIN ne part jamais vers l'IA
+  assert.match(p, /Renault · Clio · 120000 km/);
+  assert.match(p, /Plus de questions possibles/);
+  assert.deepEqual(parseJsonLoose('```json\n{"a":1}\n```'), { a: 1 });
+  const q = normalizeDiag({ kind: 'questions', questions: [{ q: 'À chaud ?', options: ['Oui', 'Non'] }] });
+  assert.equal(q.kind, 'questions');
+  assert.equal(normalizeDiag({ kind: 'questions', questions: [{ q: 'x', options: [] }] }, { forceResult: true }), null);
+  const res = normalizeDiag({ kind: 'result', result: { urgency: 'bad', summary: 'S', causes: [{ title: 'Pompe', likelihood: 'high' }], parts: [{ name: 'Pompe', minDa: 9000, maxDa: 4000 }] } });
+  assert.equal(res.result.urgency, 'orange');
+  assert.equal(res.result.parts[0].maxDa, 9000);
+});
+
+test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', async () => {
+  const w = fakeWorld();
+  const inner = globalThis.fetch;
+  const seen = [];
+  let claudeFails = false;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://api.anthropic.com/')) {
+      const b = JSON.parse(init.body);
+      seen.push(['claude', init.headers['x-api-key'], b]);
+      if (claudeFails) return new Response('{}', { status: 529 });
+      const out = b.messages[0].content.at(-1).text.includes('Réponses du conducteur')
+        ? { kind: 'result', questions: [], result: { urgency: 'red', urgencyText: 'Arrête-toi', summary: 'Pompe à carburant probable', causes: [{ title: 'Pompe à carburant', likelihood: 'high', why: 'w', check: 'c' }], selfChecks: [], avoid: [], parts: [], mechanicNotes: 'm', photoNotes: '', soundNotes: '' } }
+        : { kind: 'questions', questions: [{ q: 'À chaud ?', options: ['Oui', 'Non'] }], result: {} };
+      return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(out) }] }), { status: 200 });
+    }
+    if (u.startsWith('https://generativelanguage.googleapis.com/')) {
+      const b = JSON.parse(init.body);
+      seen.push(['gemini', init.headers['x-goog-api-key'], b]);
+      const audio = b.contents[0].parts.some((x) => x.inline_data?.mime_type === 'audio/wav');
+      const text = audio ? 'Ralenti irrégulier, ratés probables.'
+        : JSON.stringify({ kind: 'result', result: { urgency: 'orange', summary: 'Secours Gemini', causes: [{ title: 'Bobine', likelihood: 'medium' }] } });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200 });
+    }
+    return inner(url, init);
+  };
+  const tok = await idToken(goodClaims('u1'));
+  const post = (body, e, path = '/diag') => worker.fetch(new Request(`https://api.test${path}`, {
+    method: 'POST', headers: { authorization: `Bearer ${tok}` }, body: JSON.stringify(body),
+  }), e);
+  const vin = 'VF1BB05CF26012345';
+  const ask = { vin, lang: 'fr', symptoms: ['stall'], text: 'Le moteur coupe', audio: 'UklGRiQAAABXQVZF', photos: ['/9j/4AAQ'] };
+
+  assert.equal((await post(ask, { ...env, MEDIA: fakeBucket() })).status, 503); // aucune clé
+  const denv = { ...env, MEDIA: fakeBucket(), ANTHROPIC_API_KEY: 'sk-ant', GEMINI_API_KEY: 'gk' };
+  assert.equal((await post(ask, denv)).status, 402); // pas de carnet payé
+
+  // Achat du carnet : 1 diagnostic offert (une seule fois par véhicule).
+  const co = await post({ vin }, denv, '/garage/checkout');
+  const ch = w.checkouts.get((await co.json()).id);
+  ch.status = 'paid'; ch.amount = 500;
+  await post({ id: ch.id }, denv, '/verify');
+  assert.equal(w.docs.get('users/u1').diagCredits, 1);
+
+  const r1 = await post(ask, denv);
+  assert.equal(r1.status, 200);
+  const d1 = await r1.json();
+  assert.equal(d1.kind, 'questions');
+  assert.equal(d1.by, 'claude');
+  assert.equal(d1.heardBy, 'gemini');
+  assert.equal(d1.diagCredits, 0);
+  assert.match(d1.session, /^[A-Za-z0-9_-]{22}$/);
+  assert.match(d1.audioNotes, /ratés/);
+  const claudeReq = seen.find((s) => s[0] === 'claude');
+  assert.equal(claudeReq[1], 'sk-ant');
+  assert.equal(claudeReq[2].messages[0].content[0].type, 'image');
+  assert.match(claudeReq[2].messages[0].content.at(-1).text, /Analyse du son du moteur.*ratés/);
+  assert.doesNotMatch(JSON.stringify(seen), new RegExp(vin));
+
+  // Suite du même diagnostic : comprise, sans nouveau crédit ; le son n'est pas réécouté.
+  seen.length = 0;
+  const r2 = await post({ ...ask, session: d1.session, audio: null, audioNotes: d1.audioNotes, round: 1, answers: [{ q: 'À chaud ?', a: 'Oui' }] }, denv);
+  const d2 = await r2.json();
+  assert.equal(d2.kind, 'result');
+  assert.equal(d2.result.urgency, 'red');
+  assert.ok(!seen.some((s) => s[0] === 'gemini'));
+  // Nouveau diagnostic sans crédit : refusé.
+  assert.equal((await post(ask, denv)).status, 402);
+  assert.equal((await post({ ...ask, session: 'AAAAAAAAAAAAAAAAAAAAAA' }, denv)).status, 410);
+
+  // Crédits payés : 5 pour 600 DA.
+  assert.equal((await post({ diags: 3 }, denv, '/diag/checkout')).status, 400);
+  const c5 = await (await post({ diags: 5 }, denv, '/diag/checkout')).json();
+  assert.equal(c5.amount, 600);
+  const ch5 = w.checkouts.get(c5.id);
+  ch5.status = 'paid';
+  const v5 = await (await post({ id: c5.id }, denv, '/verify')).json();
+  assert.equal(v5.diagCredits, 5);
+  await post({ id: c5.id }, denv, '/verify'); // pas de double crédit
+  assert.equal(w.docs.get('users/u1').diagCredits, 5);
+
+  claudeFails = true;
+  const d3 = await (await post({ ...ask, audio: null }, denv)).json();
+  assert.equal(d3.by, 'gemini');
+  assert.equal(d3.result.summary, 'Secours Gemini');
+  assert.equal(w.docs.get('users/u1').diagCredits, 4);
+
+  // Essais : DIAG_FREE = gratuit, sans carnet ; 10 diagnostics par jour au plus.
+  const free = { ...denv, DIAG_FREE: '1', MEDIA: fakeBucket() };
+  claudeFails = false;
+  for (let i = 0; i < 10; i++) assert.equal((await post({ ...ask, vin: undefined, audio: null }, free)).status, 200);
+  assert.equal((await post({ ...ask, vin: undefined, audio: null }, free)).status, 429);
+  assert.equal(w.docs.get('users/u1').diagCredits, 4);
+  globalThis.fetch = inner;
 });

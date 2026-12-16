@@ -428,3 +428,62 @@ class _MethodTile extends StatelessWidget {
         ),
       );
 }
+
+/// Crédits diagnostic IA : [diags] = 1 (150 DA) ou 5 (600 DA). Renvoie le
+/// nouveau solde si le paiement est confirmé, sinon null.
+Future<int?> payDiagCredits(
+    BuildContext context, WidgetRef ref, int diags) async {
+  final api = ref.read(creditsApiProvider);
+  if (api == null) return null;
+  final price = kDiagOffers[diags]!;
+  final method = await pickChargilyMethod(context,
+      summary:
+          '${context.tr('{n} diagnostic(s) IA', {'n': diags})} · ${formatDa(price)}');
+  if (method == null || !context.mounted) return null;
+  final nav = Navigator.of(context);
+  void wait() => showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()));
+  wait();
+  try {
+    final co = await api.diagCheckout(
+        diags: diags, method: method.apiValue, locale: _locale(context));
+    nav.pop();
+    await nav.push(MaterialPageRoute(
+        builder: (_) => ChargilyCheckoutScreen(checkoutUrl: co.url)));
+    if (!context.mounted) return null;
+    wait();
+    var pay = await api.verify(co.id);
+    for (var i = 0;
+        i < 3 &&
+            !pay.paid &&
+            pay.status != 'failed' &&
+            pay.status != 'canceled';
+        i++) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      pay = await api.verify(co.id);
+    }
+    final left = pay.paid ? await api.diagCredits() : null;
+    nav.pop();
+    if (!context.mounted) return left;
+    await _result(
+        context,
+        pay.paid,
+        pay.paid
+            ? context.tr('Paiement réussi ! Tu as {n} diagnostic(s) IA.',
+                {'n': left ?? diags})
+            : pay.status == 'pending' || pay.status == 'processing'
+                ? context.tr(
+                    "Le paiement n'est pas encore confirmé. Réessaie dans quelques instants.")
+                : context.tr('Le paiement a échoué ou a été annulé.'));
+    return left;
+  } catch (e) {
+    debugPrint('Paiement diagnostic : $e');
+    if (nav.canPop()) nav.pop();
+    if (context.mounted) {
+      await _result(context, false, paymentError(context, e));
+    }
+  }
+  return null;
+}

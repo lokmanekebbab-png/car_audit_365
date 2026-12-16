@@ -75,6 +75,9 @@ import 'package:caraudit/marketplace/social.dart';
 import 'package:caraudit/marketplace/calls.dart';
 import 'package:caraudit/notifications/push_service.dart';
 import 'package:caraudit/ui/marketplace/call_screens.dart';
+import 'package:caraudit/diagnostic/diag_api.dart';
+import 'package:caraudit/diagnostic/diag_models.dart';
+import 'package:caraudit/ui/diagnostic/diagnostic_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -105,6 +108,90 @@ class _Acc extends AccountNotifier {
     state = s;
   }
 }
+
+/// Diagnostic IA simulé : d'abord des questions, puis le résultat.
+class _FakeDiagApi extends DiagApi {
+  _FakeDiagApi() : super(baseUrl: 'https://x', token: () async => 't');
+  @override
+  Future<DiagReply> ask({
+    required String lang,
+    required DiagCar car,
+    String? session,
+    List<String> history = const [],
+    List<String> symptoms = const [],
+    String text = '',
+    List<DiagAnswer> answers = const [],
+    List<List<int>> photos = const [],
+    List<int>? audio,
+    String audioNotes = '',
+    int round = 0,
+    bool finalAnswer = false,
+  }) async {
+    final ar = lang == 'ar';
+    if (session == null) {
+      return DiagReply(session: 'S' * 22, diagCredits: 2, questions: [
+        DiagQuestion(
+            ar ? 'هل ينطفئ المحرك عندما يكون ساخنًا؟' : 'Le moteur coupe-t-il plutôt à chaud ?',
+            ar ? ['نعم', 'لا', 'لا أعرف'] : ['Oui, à chaud', 'Non, à froid', 'Les deux']),
+        DiagQuestion(
+            ar ? 'هل يشتغل مباشرة بعد ذلك؟' : 'Redémarre-t-il tout de suite après ?',
+            ar ? ['نعم', 'بعد بضع دقائق', 'لا'] : ['Oui', 'Après quelques minutes', 'Non']),
+        DiagQuestion(
+            ar ? 'هل يظهر ضوء المحرك؟' : 'Le voyant moteur s’allume-t-il ?',
+            ar ? ['نعم', 'لا'] : ['Oui', 'Non']),
+      ]);
+    }
+    return DiagReply(
+      session: session,
+      result: ar
+          ? const DiagResult(
+              urgency: DiagUrgency.orange,
+              urgencyText: 'يمكنك القيادة لمسافات قصيرة، لكن قد ينطفئ المحرك في أي لحظة: تجنب الطريق السريع.',
+              summary: 'انطفاء المحرك عند ارتفاع الحرارة ثم اشتغاله بعد بضع دقائق يشير غالبًا إلى حساس PMH أو مضخة الوقود.',
+              causes: [
+                DiagCause('حساس PMH (موضع العمود المرفقي)', 'high',
+                    'عطل شائع في Clio 4 بعد 100 000 كم: يتوقف الحساس عن العمل عندما يسخن.',
+                    'قراءة رموز الأعطال (OBD) وفحص الحساس ساخنًا.'),
+                DiagCause('مضخة الوقود', 'medium', 'ضعف الضغط عند السخونة.', 'قياس ضغط الوقود.'),
+              ],
+              selfChecks: ['تحقق من مؤشر الوقود.', 'لاحظ إن كان ضوء المحرك يشتغل.'],
+              parts: [DiagPart('حساس PMH', 3500, 7000)],
+              mechanicNotes: 'Calage à chaud, redémarrage après refroidissement. Pistes : capteur PMH, pompe à carburant. Lire les codes OBD.')
+          : const DiagResult(
+              urgency: DiagUrgency.orange,
+              urgencyText: 'Tu peux rouler sur de courtes distances, mais le moteur peut couper à tout moment : évite l’autoroute.',
+              summary: 'Un moteur qui coupe à chaud et redémarre après quelques minutes de refroidissement fait penser en priorité au capteur PMH ou à la pompe à carburant.',
+              causes: [
+                DiagCause('Capteur PMH (position vilebrequin)', 'high',
+                    'Panne fréquente sur Clio 4 après 100 000 km : le capteur décroche quand il chauffe, puis refonctionne une fois refroidi.',
+                    'Lecture des codes défaut (OBD), test du capteur à chaud.'),
+                DiagCause('Pompe à carburant fatiguée', 'medium',
+                    'Débit insuffisant à chaud ; souvent un bourdonnement plus faible au contact.',
+                    'Mesure de la pression d’essence.'),
+                DiagCause('Relais de pompe ou masse moteur', 'low',
+                    'Mauvais contact qui s’aggrave avec la chaleur et les vibrations.',
+                    'Contrôle du relais et des masses.'),
+              ],
+              selfChecks: [
+                'Vérifie que la jauge n’est pas proche de la réserve.',
+                'Note si le voyant moteur s’allume au moment de la coupure.',
+                'Écoute au contact (sans démarrer) : la pompe doit bourdonner 2 secondes.',
+              ],
+              avoid: ['Ne roule pas sur autoroute ni en dépassement tant que la panne n’est pas réparée.'],
+              parts: [
+                DiagPart('Capteur PMH', 3500, 7000),
+                DiagPart('Pompe à carburant', 12000, 25000),
+              ],
+              soundNotes: 'Ralenti globalement stable, pas de cliquetis net.',
+              mechanicNotes:
+                  'Calage moteur à chaud (après ~20 min), redémarrage après 5–10 min. Clio 4 1.5 dCi, 120 000 km. Pistes : capteur PMH, pompe BP, relais. Lire codes OBD, pression rampe, test capteur à chaud.'),
+      audioNotes: ar ? '' : 'Ralenti stable, pas de raté audible. Léger sifflement possible de courroie (confiance faible).',
+    );
+  }
+}
+
+int _diagCredits = 3;
+GarageQuota? _diagQuota;
 
 Future<void> _loadFonts() async {
   Future<void> fam(String name, List<String> files) async {
@@ -174,6 +261,10 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
       authServiceProvider.overrideWithValue(_StaticAuth(user)),
       cloudBackupStoreProvider.overrideWithValue(null),
       authUserProvider.overrideWith((ref) => Stream.value(user)),
+      diagApiProvider.overrideWithValue(_FakeDiagApi()),
+      diagCreditsProvider.overrideWith((ref) async => _diagCredits),
+      if (_diagQuota != null)
+        garageQuotaProvider.overrideWith((ref) async => _diagQuota!),
       maintenanceRepositoryProvider.overrideWithValue(_sampleCarnet()),
       garageRepositoryProvider.overrideWithValue(_sampleGarage()),
       mediaServiceProvider.overrideWithValue(_media),
@@ -2003,4 +2094,77 @@ void main() {
       (t) => shot(t, 'nav_clair_2b_explorer_pieces',
           const MainScreen(initialTab: MainTab.explore),
           user: luka, tap: 'explore-parts', settle: false));
+
+  // ------------------------------------------------- diagnostic IA
+  group('diagnostic IA', () {
+    const lukaD = AppUser(uid: 'u1', name: 'Luka', email: 'luka@caraudit365.com');
+    final paid = GarageQuota(free: const [], paidUntil: {_va: DateTime(2027, 12, 1)});
+    Future<void> fill(WidgetTester t) async {
+      await t.tap(find.text('Le moteur coupe').first);
+      await t.enterText(find.byKey(const Key('diag-text')),
+          'Le moteur coupe d’un coup après 20 minutes de route quand il fait chaud, puis redémarre après 10 minutes.');
+      await t.pumpAndSettle();
+    }
+
+    Future<void> toQuestions(WidgetTester t) async {
+      await fill(t);
+      await t.scrollUntilVisible(find.byKey(const Key('diag-start')), 400, scrollable: find.byType(Scrollable).first);
+      await t.tap(find.byKey(const Key('diag-start')));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> toResult(WidgetTester t) async {
+      await toQuestions(t);
+      final chips = find.byType(ChoiceChip);
+      await t.tap(chips.at(0));
+      await t.tap(chips.at(4));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.byKey(const Key('diag-continue')), 400, scrollable: find.byType(Scrollable).first);
+      await t.tap(find.byKey(const Key('diag-continue')));
+      await t.pumpAndSettle();
+    }
+
+    setUp(() {
+      _diagQuota = paid;
+      _diagCredits = 3;
+    });
+    tearDown(() => _diagQuota = null);
+
+    testWidgets('140 diag formulaire',
+        (t) => shot(t, '140_diag_formulaire', DiagnosticScreen(vin: _va), user: lukaD, before: fill));
+    testWidgets('141 diag formulaire bas',
+        (t) => shot(t, '141_diag_formulaire_bas', DiagnosticScreen(vin: _va),
+            user: lukaD, before: fill, scroll: 900));
+    testWidgets('142 diag questions',
+        (t) => shot(t, '142_diag_questions', DiagnosticScreen(vin: _va), user: lukaD, before: toQuestions));
+    testWidgets('143 diag resultat',
+        (t) => shot(t, '143_diag_resultat', DiagnosticScreen(vin: _va), user: lukaD, before: toResult));
+    testWidgets('144 diag resultat suite',
+        (t) => shot(t, '144_diag_resultat_suite', DiagnosticScreen(vin: _va),
+            user: lukaD, before: toResult, scroll: 1100));
+    testWidgets('145 diag resultat fin',
+        (t) => shot(t, '145_diag_resultat_fin', DiagnosticScreen(vin: _va),
+            user: lukaD, before: toResult, scroll: 2400));
+    testWidgets('146 diag carnet non paye', (t) {
+      _diagQuota = GarageQuota(free: const [_va]);
+      return shot(t, '146_diag_carnet_non_paye', DiagnosticScreen(vin: _va), user: lukaD);
+    });
+    testWidgets('147 diag achat credits',
+        (t) => shot(t, '147_diag_achat_credits', DiagnosticScreen(vin: _va), user: lukaD, tap: 'diag-buy'));
+    testWidgets('148 diag arabe resultat',
+        (t) => shot(t, '148_diag_arabe_resultat', DiagnosticScreen(vin: _va),
+            user: lukaD, lang: AppLang.ar, before: (t) async {
+          await t.tap(find.byType(FilterChip).first);
+          await t.pumpAndSettle();
+          await t.scrollUntilVisible(find.byKey(const Key('diag-start')), 400, scrollable: find.byType(Scrollable).first);
+          await t.tap(find.byKey(const Key('diag-start')));
+          await t.pumpAndSettle();
+          await t.scrollUntilVisible(find.byKey(const Key('diag-continue')), 400, scrollable: find.byType(Scrollable).first);
+          await t.tap(find.byKey(const Key('diag-continue')));
+          await t.pumpAndSettle();
+        }));
+    testWidgets('149 diag sombre resultat',
+        (t) => shot(t, '149_diag_sombre_resultat', DiagnosticScreen(vin: _va),
+            user: lukaD, mode: ThemeMode.dark, before: toResult));
+  });
 }

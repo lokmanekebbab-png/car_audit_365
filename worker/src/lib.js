@@ -473,3 +473,205 @@ export function proIsActive(pro, now = new Date()) {
 export function validDocId(id) {
   return typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
 }
+
+// ------------------------------------------------- Diagnostic de panne (IA)
+//
+// Les clés des IA restent dans le Worker (secrets) : ANTHROPIC_API_KEY
+// (Claude), GEMINI_API_KEY (Gemini), OPENAI_API_KEY (ChatGPT). Chacune est
+// facultative : une IA sans clé est sautée.
+
+/** Crédits diagnostic (réservés aux véhicules avec carnet payé) : prix fixés ici. */
+export const DIAG_OFFERS = { 1: 150, 5: 600 };
+/** Diagnostic offert au premier achat du carnet d'un véhicule. */
+export const DIAG_GIFT_ON_CARNET = 1;
+/** Limite de sécurité par jour et par compte. */
+export const DIAG_PER_DAY = 10;
+/** Un diagnostic (session) : 2 h et 4 appels au plus (1 + questions). */
+export const DIAG_SESSION_MS = 2 * 3600 * 1000;
+export const DIAG_SESSION_CALLS = 4;
+const DIAG_SESSION_RE = /^[A-Za-z0-9_-]{22}$/;
+export function validDiagSession(id) { return DIAG_SESSION_RE.test(String(id || '')); }
+export function newDiagSession() { return newSosId(); }
+export const DIAG_MAX_ROUNDS = 2; // tours de questions avant le résultat
+export const DIAG_PHOTO_MAX = 1_500_000; // octets, après décodage
+export const DIAG_PHOTOS = 3;
+export const DIAG_AUDIO_MAX = 2_500_000; // WAV 16 kHz mono ≈ 78 s
+export const DIAG_BODY_MAX = 12 * 1024 * 1024;
+export const DIAG_LANGS = { fr: 'français', ar: 'arabe (comprend aussi la darija algérienne)', en: 'anglais', zh: 'chinois simplifié' };
+export const DIAG_SYMPTOMS = {
+  stall: 'le moteur coupe / cale subitement',
+  no_start: 'la voiture ne démarre pas',
+  warning: 'un voyant est allumé au tableau de bord',
+  noise: 'bruit anormal',
+  smoke: 'fumée (échappement ou moteur)',
+  overheat: 'surchauffe / température élevée',
+  vibration: 'vibrations',
+  power_loss: 'perte de puissance / à-coups',
+  brakes: 'problème de freins',
+  electric: 'panne électrique (batterie, phares, vitres…)',
+  leak: 'fuite de liquide',
+  smell: 'odeur anormale (brûlé, essence…)',
+  gearbox: 'boîte de vitesses / embrayage',
+  ac: 'climatisation',
+  steering: 'direction / tenue de route',
+};
+
+const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, n);
+const b64Len = (s) => Math.floor((s.length * 3) / 4) - (s.endsWith('==') ? 2 : s.endsWith('=') ? 1 : 0);
+const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** Vérifie et nettoie la demande de l'application. Lance Error(code) si invalide. */
+export function cleanDiagRequest(b) {
+  if (!b || typeof b !== 'object') throw new Error('bad_request');
+  const lang = DIAG_LANGS[b.lang] ? b.lang : 'fr';
+  const c = b.car && typeof b.car === 'object' ? b.car : {};
+  const car = {
+    make: clip(c.make, 40), model: clip(c.model, 60), year: Number(c.year) || null,
+    engine: clip(c.engine, 60), fuel: clip(c.fuel, 30), gearbox: clip(c.gearbox, 30),
+    km: Number.isFinite(Number(c.km)) && Number(c.km) >= 0 && Number(c.km) < 3e6 ? Math.round(Number(c.km)) : null,
+  };
+  if (car.year && (car.year < 1950 || car.year > 2100)) car.year = null;
+  const symptoms = (Array.isArray(b.symptoms) ? b.symptoms : [])
+    .filter((s) => typeof s === 'string' && DIAG_SYMPTOMS[s]).slice(0, 8);
+  const text = clip(b.text, 1500);
+  const history = (Array.isArray(b.history) ? b.history : []).slice(0, 15).map((h) => clip(h, 140)).filter(Boolean);
+  const answers = (Array.isArray(b.answers) ? b.answers : []).slice(0, 12)
+    .map((x) => ({ q: clip(x && x.q, 300), a: clip(x && x.a, 300) })).filter((x) => x.q && x.a);
+  const photos = [];
+  for (const p of (Array.isArray(b.photos) ? b.photos : []).slice(0, DIAG_PHOTOS)) {
+    if (typeof p !== 'string' || !B64_RE.test(p)) throw new Error('bad_photo');
+    if (b64Len(p) > DIAG_PHOTO_MAX) throw new Error('too_large');
+    if (!p.startsWith('/9j/')) throw new Error('not_jpeg'); // FF D8 FF
+    photos.push(p);
+  }
+  let audio = null;
+  if (b.audio != null && b.audio !== '') {
+    if (typeof b.audio !== 'string' || !B64_RE.test(b.audio)) throw new Error('bad_audio');
+    if (b64Len(b.audio) > DIAG_AUDIO_MAX) throw new Error('too_large');
+    if (!b.audio.startsWith('UklGR')) throw new Error('not_wav'); // "RIFF"
+    audio = b.audio;
+  }
+  const audioNotes = clip(b.audioNotes, 2000);
+  if (!symptoms.length && !text && !photos.length && !audio) throw new Error('empty');
+  const round = Math.max(0, Math.min(DIAG_MAX_ROUNDS, Number(b.round) || 0));
+  const vin = normalizeVin(b.vin) || null;
+  const session = validDiagSession(b.session) ? b.session : null;
+  return { vin, session, lang, car, symptoms, text, history, answers, photos, audio, audioNotes, round, final: !!b.final };
+}
+
+export function carLine(car) {
+  return [car.make, car.model, car.year, car.engine, car.fuel, car.gearbox, car.km != null ? `${car.km} km` : '']
+    .filter((x) => x !== '' && x != null).join(' · ') || 'non précisé';
+}
+
+/** Consigne pour l'écoute du son du moteur (Gemini ou ChatGPT audio). */
+export function audioPrompt(r) {
+  return [
+    'Tu es un expert en diagnostic automobile à l\'oreille. L\'enregistrement vient du micro d\'un téléphone, près d\'une voiture.',
+    `Véhicule : ${carLine(r.car)}.`,
+    r.text ? `Ce que dit le conducteur : « ${r.text} ».` : '',
+    'Décris objectivement ce que tu entends, en 120 mots au plus, en français :',
+    '- est-ce bien un moteur / une voiture ? ralenti stable ou irrégulier ?',
+    '- ratés (rythme irrégulier), cliquetis ou claquement (rapide, lié au régime ?), sifflement ou grincement (courroie, roulement), souffle (fuite d\'air ou d\'échappement), grondement, frottement métallique, démarreur qui tourne sans démarrer…',
+    '- ton niveau de confiance (faible, moyen, élevé).',
+    'Si l\'enregistrement est inexploitable (vent, voix, silence, trop court), dis-le simplement. Ne donne pas de diagnostic définitif.',
+  ].filter(Boolean).join('\n');
+}
+
+export const DIAG_SYSTEM = [
+  'Tu es « Diagnostic CarAudit365 », un mécanicien automobile expérimenté qui aide les conducteurs en Algérie à comprendre une panne AVANT d\'aller au garage.',
+  'Parc courant : Renault, Dacia, Peugeot, Citroën, Hyundai, Kia, Volkswagen, Toyota, Chevrolet, Suzuki, Fiat, Seat, Skoda, Nissan, marques chinoises (Chery, Geely, JAC, Great Wall…). Carburants : essence, gasoil, GPL/Sirghaz. Climat chaud, routes poussiéreuses, carburant parfois de qualité variable.',
+  'Règles :',
+  '1. Sécurité d\'abord. Freins, direction, fumée, odeur d\'essence, surchauffe, voyant rouge (huile, température, batterie, freins), bruit métallique fort : urgence "red" et demande de s\'arrêter dès que possible en sécurité. Ne propose jamais une vérification dangereuse (pas d\'ouverture du bouchon de radiateur à chaud, pas de travail sous une voiture non calée, pas de flamme près du carburant ou du GPL).',
+  '2. Tu ne vois pas la voiture : parle de causes probables, jamais de certitude. Classe 2 à 5 causes de la plus à la moins probable, en tenant compte du modèle, du kilométrage, de l\'historique d\'entretien, des photos et de l\'analyse du son si elles sont fournies.',
+  '3. Si les informations ne suffisent pas et qu\'il reste des tours de questions, réponds kind="questions" avec 2 à 4 questions courtes et concrètes, chacune avec 2 à 5 réponses possibles très courtes (le conducteur touche une réponse). Sinon réponds kind="result".',
+  '4. Vérifications simples que le conducteur peut faire lui-même sans outil ni danger (niveau d\'huile moteur froid, voyants, fusibles, cosses de batterie, jauge, fuites visibles…).',
+  '5. Pièces : prix indicatifs en dinars algériens (DA) au marché algérien (pièce + main-d\'œuvre approximative), en fourchette. Mets une liste vide si tu ne sais pas.',
+  '6. mechanicNotes : résumé technique pour le garagiste (symptômes, conditions d\'apparition, pistes, contrôles à faire : codes défaut OBD, pression carburant, test bobines, etc.).',
+  '7. Langue : écris tout le texte destiné au conducteur dans la langue demandée, simplement, sans jargon. mechanicNotes peut rester en français (langue des garages en Algérie) si la langue demandée est l\'arabe.',
+  '8. Pour kind="questions", remplis result avec des valeurs vides (urgency "green", textes vides, listes vides). Pour kind="result", questions est une liste vide.',
+].join('\n');
+
+/** Texte de la demande envoyé à l'IA principale. */
+export function diagPrompt(r, audioNotes) {
+  const left = DIAG_MAX_ROUNDS - r.round;
+  return [
+    `Langue de la réponse : ${DIAG_LANGS[r.lang]}.`,
+    `Véhicule : ${carLine(r.car)}.`,
+    r.history.length ? `Entretien récent (carnet) :\n- ${r.history.join('\n- ')}` : 'Entretien récent : inconnu.',
+    r.symptoms.length ? `Symptômes choisis : ${r.symptoms.map((s) => DIAG_SYMPTOMS[s]).join(' ; ')}.` : '',
+    r.text ? `Description du conducteur : « ${r.text} »` : '',
+    r.photos.length ? `${r.photos.length} photo(s) jointe(s) (voyant, fuite, pièce, fumée…). Décris ce que tu y vois dans photoNotes.` : '',
+    audioNotes ? `Analyse du son du moteur (par une autre IA, indicative) : ${audioNotes}` : '',
+    r.answers.length ? `Réponses du conducteur à tes questions :\n${r.answers.map((x) => `- ${x.q} → ${x.a}`).join('\n')}` : '',
+    left > 0 && !r.final
+      ? `Tu peux encore poser des questions (${left} tour(s) restant(s)) si c'est vraiment utile.`
+      : 'Plus de questions possibles : donne maintenant le résultat (kind="result").',
+    'Réponds uniquement avec l\'objet JSON demandé.',
+  ].filter(Boolean).join('\n\n');
+}
+
+const str = { type: 'string' };
+const strs = { type: 'array', items: str };
+const obj = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+export const DIAG_SCHEMA = obj({
+  kind: { type: 'string', enum: ['questions', 'result'] },
+  questions: { type: 'array', items: obj({ q: str, options: strs }) },
+  result: obj({
+    urgency: { type: 'string', enum: ['green', 'orange', 'red'] },
+    urgencyText: str,
+    summary: str,
+    causes: { type: 'array', items: obj({ title: str, likelihood: { type: 'string', enum: ['high', 'medium', 'low'] }, why: str, check: str }) },
+    selfChecks: strs,
+    avoid: strs,
+    parts: { type: 'array', items: obj({ name: str, minDa: { type: 'integer' }, maxDa: { type: 'integer' } }) },
+    mechanicNotes: str,
+    photoNotes: str,
+    soundNotes: str,
+  }),
+});
+
+/** Extrait l'objet JSON d'une réponse texte (même entourée de ```json). */
+export function parseJsonLoose(text) {
+  const s = String(text || '');
+  try { return JSON.parse(s); } catch { /* suite */ }
+  const a = s.indexOf('{');
+  const b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; }
+}
+
+/** Remet la réponse de l'IA dans une forme sûre pour l'application. */
+export function normalizeDiag(raw, { forceResult = false } = {}) {
+  if (!raw || typeof raw !== 'object') return null;
+  const t = (v, n = 1200) => clip(v, n);
+  const list = (v, n, f) => (Array.isArray(v) ? v : []).slice(0, n).map(f).filter(Boolean);
+  const questions = list(raw.questions, 4, (q) => {
+    const text = t(q && q.q, 300);
+    const options = list(q && q.options, 5, (o) => t(o, 80));
+    return text ? { q: text, options } : null;
+  });
+  const r = raw.result && typeof raw.result === 'object' ? raw.result : {};
+  const result = {
+    urgency: ['green', 'orange', 'red'].includes(r.urgency) ? r.urgency : 'orange',
+    urgencyText: t(r.urgencyText, 300),
+    summary: t(r.summary, 1500),
+    causes: list(r.causes, 5, (c) => (c && t(c.title, 160)
+      ? { title: t(c.title, 160), likelihood: ['high', 'medium', 'low'].includes(c.likelihood) ? c.likelihood : 'medium', why: t(c.why, 600), check: t(c.check, 600) }
+      : null)),
+    selfChecks: list(r.selfChecks, 8, (x) => t(x, 300)),
+    avoid: list(r.avoid, 6, (x) => t(x, 300)),
+    parts: list(r.parts, 8, (p) => {
+      if (!p || !t(p.name, 100)) return null;
+      const lo = Math.max(0, Math.round(Number(p.minDa) || 0));
+      const hi = Math.max(lo, Math.round(Number(p.maxDa) || 0));
+      return { name: t(p.name, 100), minDa: lo, maxDa: hi };
+    }),
+    mechanicNotes: t(r.mechanicNotes, 2500),
+    photoNotes: t(r.photoNotes, 800),
+    soundNotes: t(r.soundNotes, 800),
+  };
+  const kind = !forceResult && raw.kind === 'questions' && questions.length ? 'questions' : 'result';
+  if (kind === 'result' && !result.causes.length && !result.summary) return null;
+  return kind === 'questions' ? { kind, questions } : { kind, result };
+}

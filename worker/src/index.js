@@ -24,9 +24,15 @@
 // - POST /order/checkout : achat d'une pièce (prix + livraison), payé sur la
 //   plateforme ; vendeur et acheteur ne se connaissent qu'après paiement.
 //
+// - POST /diag       : diagnostic de panne par IA (texte, photos, son du moteur)
+// - POST /diag/checkout : crédits diagnostic (1 = 150 DA, 5 = 600 DA)
+//
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
-// Variable : FIREBASE_PROJECT_ID
+// Diagnostic IA (facultatifs) : ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY
+// Variable : FIREBASE_PROJECT_ID ; DIAG_FREE = "1" : diagnostic gratuit pour
+// tous (démonstration), sinon réservé aux véhicules avec carnet payé.
+// Modèles (facultatif) : CLAUDE_MODEL, GEMINI_MODEL, OPENAI_MODEL, OPENAI_AUDIO_MODEL
 
 import {
   validThreadId, buildChatKey, parseChatKey, CHAT_MEDIA_LIMIT, fromFs,
@@ -40,9 +46,11 @@ import {
   invitePage, commissionOf, DELIVERY_MODES, DELIVERY_FEE_MAX, cleanShipping, newOrderId,
   DEFAULT_STUN, TURN_TTL, normalizeIce, pushText,
   BOOST_TARGETS, boostPrice, proIsActive, validDocId,
+  DIAG_PER_DAY, DIAG_BODY_MAX, DIAG_OFFERS, DIAG_GIFT_ON_CARNET, DIAG_SESSION_MS, DIAG_SESSION_CALLS, newDiagSession, DIAG_SCHEMA, DIAG_SYSTEM, cleanDiagRequest, audioPrompt, diagPrompt,
+  parseJsonLoose, normalizeDiag,
 } from './lib.js';
 
-const WORKER_VERSION = '2026-12-15.1';
+const WORKER_VERSION = '2026-12-16.1';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -157,6 +165,7 @@ function increment(root, rel, field, n) {
 async function creditPayment(env, checkout) {
   const md = checkout.metadata || {};
   if (md.kind === 'garage') return creditGarage(env, checkout);
+  if (md.kind === 'diag') return creditDiag(env, checkout);
   if (md.kind === 'pro') return creditPro(env, checkout);
   if (md.kind === 'boost') return creditBoost(env, checkout);
   if (md.kind === 'order') {
@@ -214,8 +223,39 @@ async function creditGarage(env, checkout) {
           method: checkout.payment_method || null, date: now,
         }),
         upsert(root, `users/${uid}/vehicleSubs/${vin}`, { vin, expiresAt, paidAt: now }),
+        // 1er achat du carnet de ce véhicule : un diagnostic IA offert.
+        ...(sub ? [] : [increment(root, `users/${uid}`, 'diagCredits', DIAG_GIFT_ON_CARNET)]),
       ],
       result: { credited: true, expiresAt },
+    };
+  });
+}
+
+/** Crédits diagnostic payés : ajoutés une seule fois par paiement. */
+async function creditDiag(env, checkout) {
+  const md = checkout.metadata || {};
+  const uid = md.uid;
+  const n = Number(md.diags);
+  if (!uid || !DIAG_OFFERS[n] || DIAG_OFFERS[n] !== Number(checkout.amount)) {
+    return { credited: false, reason: 'bad_metadata' };
+  }
+  return txn(env, async (get, root) => {
+    const pay = await get(`payments/${checkout.id}`);
+    if (pay && pay.credited) return { writes: [], result: { credited: false, already: true } };
+    const now = new Date();
+    return {
+      writes: [
+        upsert(root, `payments/${checkout.id}`, {
+          uid, kind: 'diag', diags: n, amount: Number(checkout.amount),
+          method: checkout.payment_method || null, status: 'paid', credited: true, paidAt: now,
+        }),
+        upsert(root, `users/${uid}/invoices/${checkout.id}`, {
+          kind: 'diag', diags: n, reports: 0, amount: Number(checkout.amount),
+          method: checkout.payment_method || null, date: now,
+        }),
+        increment(root, `users/${uid}`, 'diagCredits', n),
+      ],
+      result: { credited: true },
     };
   });
 }
@@ -732,6 +772,11 @@ async function credits(env, uid) {
   return d ? Number(fieldsToObj(d.fields).credits || 0) : 0;
 }
 
+async function diagCredits(env, uid) {
+  const d = await fs(env, 'GET', `${fsRoot(env)}/users/${uid}`);
+  return Number((d ? fieldsToObj(d.fields) : {}).diagCredits || 0);
+}
+
 // --------------------------------------------------------------- Routes
 
 // --------------------------------------------------------------- Médias
@@ -1117,6 +1162,224 @@ async function sosPublic(req, env, p) {
   return new Response(o.body, { headers: { 'content-type': 'image/jpeg', ...privateHeaders } });
 }
 
+// ------------------------------------------------- Diagnostic de panne (IA)
+
+const DIAG_MODELS = {
+  claude: 'claude-sonnet-5-5',
+  gemini: 'gemini-2.5-flash',
+  openai: 'gpt-5-mini',
+  openaiAudio: 'gpt-audio-1.5',
+};
+
+/** Appel HTTP JSON vers une IA ; renvoie null en cas d'échec (on passe à la suivante). */
+async function aiFetch(url, headers, body, timeoutMs = 60_000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => null);
+    return { ok: r.ok, status: r.status, data };
+  } catch {
+    return { ok: false, status: 0, data: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const geminiText = (d) => ((d?.candidates?.[0]?.content?.parts) || []).map((x) => x.text || '').join('').trim();
+const openaiText = (d) => String(d?.choices?.[0]?.message?.content || '').trim();
+
+/** Écoute le son du moteur : Gemini d'abord, ChatGPT audio en secours. */
+async function diagListen(env, r) {
+  const prompt = audioPrompt(r);
+  if (env.GEMINI_API_KEY) {
+    const model = env.GEMINI_MODEL || DIAG_MODELS.gemini;
+    const res = await aiFetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      { 'x-goog-api-key': env.GEMINI_API_KEY },
+      {
+        contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: r.audio } }] }],
+        generationConfig: { maxOutputTokens: 2048 },
+      });
+    const t = res.ok && geminiText(res.data);
+    if (t) return { notes: t.slice(0, 2000), by: 'gemini' };
+  }
+  if (env.OPENAI_API_KEY) {
+    const res = await aiFetch('https://api.openai.com/v1/chat/completions',
+      { authorization: `Bearer ${env.OPENAI_API_KEY}` },
+      {
+        model: env.OPENAI_AUDIO_MODEL || DIAG_MODELS.openaiAudio,
+        modalities: ['text'], store: false,
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: prompt },
+          { type: 'input_audio', input_audio: { data: r.audio, format: 'wav' } },
+        ] }],
+      });
+    const t = res.ok && openaiText(res.data);
+    if (t) return { notes: t.slice(0, 2000), by: 'openai' };
+  }
+  return null;
+}
+
+async function diagClaude(env, r, prompt) {
+  const content = [
+    ...r.photos.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
+    { type: 'text', text: prompt },
+  ];
+  const body = {
+    model: env.CLAUDE_MODEL || DIAG_MODELS.claude,
+    max_tokens: 16000,
+    system: DIAG_SYSTEM,
+    messages: [{ role: 'user', content }],
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: DIAG_SCHEMA } },
+  };
+  const headers = { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' };
+  // Si Claude refuse (filtre de sécurité), l'API bascule sur un autre modèle.
+  let res = await aiFetch('https://api.anthropic.com/v1/messages',
+    { ...headers, 'anthropic-beta': 'server-side-fallback-2026-07-01' }, { ...body, fallbacks: 'default' }, 90_000);
+  if (res.status === 400) res = await aiFetch('https://api.anthropic.com/v1/messages', headers, body, 90_000);
+  if (!res.ok || res.data?.stop_reason === 'refusal') return null;
+  const text = (res.data?.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  return parseJsonLoose(text);
+}
+
+async function diagGemini(env, r, prompt) {
+  const res = await aiFetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL || DIAG_MODELS.gemini)}:generateContent`,
+    { 'x-goog-api-key': env.GEMINI_API_KEY },
+    {
+      systemInstruction: { parts: [{ text: `${DIAG_SYSTEM}\n\nSchéma JSON de la réponse :\n${JSON.stringify(DIAG_SCHEMA)}` }] },
+      contents: [{ role: 'user', parts: [
+        ...r.photos.map((data) => ({ inline_data: { mime_type: 'image/jpeg', data } })),
+        { text: prompt },
+      ] }],
+      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 },
+    }, 90_000);
+  return res.ok ? parseJsonLoose(geminiText(res.data)) : null;
+}
+
+async function diagOpenai(env, r, prompt) {
+  const res = await aiFetch('https://api.openai.com/v1/chat/completions',
+    { authorization: `Bearer ${env.OPENAI_API_KEY}` },
+    {
+      model: env.OPENAI_MODEL || DIAG_MODELS.openai, store: false,
+      response_format: { type: 'json_schema', json_schema: { name: 'diagnostic', strict: true, schema: DIAG_SCHEMA } },
+      messages: [
+        { role: 'system', content: DIAG_SYSTEM },
+        { role: 'user', content: [
+          ...r.photos.map((data) => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${data}` } })),
+          { type: 'text', text: prompt },
+        ] },
+      ],
+    }, 90_000);
+  return res.ok ? parseJsonLoose(openaiText(res.data)) : null;
+}
+
+/** Nombre de diagnostics commencés aujourd'hui (marqueurs R2 diagu/{uid}/{jour}/…). */
+async function diagCount(env, uid, day) {
+  if (!env.MEDIA) return 0;
+  const l = await env.MEDIA.list({ prefix: `diagu/${uid}/${day}/`, limit: 100 });
+  return l.objects.length;
+}
+
+/** Carnet payé et en cours de validité pour ce VIN ? */
+async function hasPaidCarnet(env, uid, vin) {
+  if (!vin) return false;
+  const d = await fs(env, 'GET', `${fsRoot(env)}/users/${uid}/vehicleSubs/${vin}`);
+  const exp = d ? fieldsToObj(d.fields).expiresAt : null;
+  return !!exp && new Date(exp).getTime() > Date.now();
+}
+
+async function diagRoute(req, env, user) {
+  if (!env.ANTHROPIC_API_KEY && !env.GEMINI_API_KEY && !env.OPENAI_API_KEY) {
+    throw new HttpError(503, 'diag_not_configured');
+  }
+  if (Number(req.headers.get('content-length') || 0) > DIAG_BODY_MAX) throw new HttpError(413, 'too_large');
+  let r;
+  try {
+    r = cleanDiagRequest(await req.json());
+  } catch (e) {
+    throw new HttpError(e instanceof SyntaxError ? 400 : (e.message === 'too_large' ? 413 : 400),
+      e instanceof SyntaxError ? 'bad_json' : e.message);
+  }
+  const body = r;
+  if (!env.MEDIA) throw new HttpError(503, 'storage_not_configured');
+  // Le VIN sert seulement à vérifier le carnet payé : il n'est jamais envoyé aux IA.
+  // DIAG_FREE = "1" : essais (gratuit, sans carnet ni crédit).
+  const free = env.DIAG_FREE === '1' || env.DIAG_FREE === 'true';
+  const day = new Date().toISOString().slice(0, 10);
+  // Un diagnostic = une session : le crédit est pris au premier appel, les
+  // questions suivantes (même session) sont comprises.
+  let session = null;
+  const sessKey = body.session && `diags/${user.uid}/${body.session}`;
+  if (sessKey) {
+    const o = await env.MEDIA.get(sessKey);
+    session = o ? JSON.parse(await o.text()) : null;
+    if (!session || Date.now() - session.at > DIAG_SESSION_MS) throw new HttpError(410, 'session_expired');
+    if (session.calls >= DIAG_SESSION_CALLS) body.final = true;
+    if (session.calls > DIAG_SESSION_CALLS) throw new HttpError(429, 'session_done');
+  } else {
+    if (!free && !(await hasPaidCarnet(env, user.uid, body.vin))) throw new HttpError(402, 'carnet_required');
+    if (!free && (await diagCredits(env, user.uid)) < 1) throw new HttpError(402, 'no_diag_credits');
+    if ((await diagCount(env, user.uid, day)) >= DIAG_PER_DAY) throw new HttpError(429, 'too_many');
+    body.round = 0;
+    body.answers = [];
+  }
+
+  let audioNotes = body.audioNotes;
+  let heardBy = null;
+  if (body.audio) {
+    const heard = await diagListen(env, body);
+    if (heard) {
+      audioNotes = heard.notes;
+      heardBy = heard.by;
+    }
+  }
+  const forceResult = body.final || body.round >= 2;
+  if (forceResult) body.final = true;
+  const prompt = diagPrompt(body, audioNotes);
+  let out = null;
+  let by = null;
+  for (const [name, key, fn] of [
+    ['claude', env.ANTHROPIC_API_KEY, diagClaude],
+    ['gemini', env.GEMINI_API_KEY, diagGemini],
+    ['openai', env.OPENAI_API_KEY, diagOpenai],
+  ]) {
+    if (!key) continue;
+    out = normalizeDiag(await fn(env, body, prompt), { forceResult });
+    if (out) {
+      by = name;
+      break;
+    }
+  }
+  if (!out) throw new HttpError(502, 'diag_failed');
+  let id = body.session;
+  let left = null;
+  if (session) {
+    session.calls += 1;
+    await env.MEDIA.put(sessKey, JSON.stringify(session));
+  } else {
+    // Réponse obtenue : on prend le crédit maintenant (pas de crédit perdu si l'IA échoue).
+    if (!free) {
+      const paid = await txn(env, async (get, root) => {
+        const u = (await get(`users/${user.uid}`)) || {};
+        if (Number(u.diagCredits || 0) < 1) return { writes: [], result: false };
+        return { writes: [increment(root, `users/${user.uid}`, 'diagCredits', -1)], result: true };
+      });
+      if (!paid) throw new HttpError(402, 'no_diag_credits');
+      left = await diagCredits(env, user.uid);
+    }
+    id = newDiagSession();
+    await env.MEDIA.put(`diags/${user.uid}/${id}`, JSON.stringify({ at: Date.now(), calls: 1 }));
+    await env.MEDIA.put(`diagu/${user.uid}/${day}/${Date.now()}-${crypto.randomUUID()}`, '');
+  }
+  return json({ ...out, session: id, audioNotes: audioNotes || '', heardBy, by, diagCredits: left });
+}
+
 async function route(req, env) {
   const url = new URL(req.url);
   const p = url.pathname;
@@ -1183,9 +1446,10 @@ async function route(req, env) {
   if (req.method === 'GET' && p === '/me') {
     const d = await fs(env, 'GET', `${fsRoot(env)}/users/${user.uid}/unlocked?pageSize=300`);
     const vins = (d?.documents || []).map((x) => x.name.split('/').pop());
-    return json({ credits: await credits(env, user.uid), unlocked: vins });
+    return json({ credits: await credits(env, user.uid), diagCredits: await diagCredits(env, user.uid), unlocked: vins });
   }
 
+  if (req.method === 'POST' && p === '/diag') return diagRoute(req, env, user);
   if (req.method === 'GET' && p.startsWith('/plate/')) return plateLookup(env, user, p);
   if (p === '/media' || p.startsWith('/media/')) return media(req, env, user, url);
   if (p === '/chat' || p.startsWith('/chat/')) return chatMedia(req, env, user, url);
@@ -1248,6 +1512,26 @@ async function route(req, env) {
     });
   }
 
+  if (req.method === 'POST' && p === '/diag/checkout') {
+    const n = Number(body.diags);
+    const amount = DIAG_OFFERS[n];
+    if (!amount) throw new HttpError(400, 'bad_offer');
+    const method = body.method === 'cib' ? 'cib' : 'edahabia';
+    const locale = ['ar', 'en', 'fr'].includes(body.locale) ? body.locale : 'fr';
+    const c = await chargily(env, 'POST', '/checkouts', {
+      amount,
+      currency: 'dzd',
+      payment_method: method,
+      success_url: SUCCESS_URL,
+      failure_url: FAILURE_URL,
+      webhook_endpoint: `${url.origin}/webhook`,
+      locale,
+      description: `CarAudit365 - ${n} diagnostic(s) IA`,
+      metadata: { uid: user.uid, kind: 'diag', diags: String(n) },
+    });
+    return json({ id: c.id, checkout_url: String(c.checkout_url || '').replace(/^http:\/\//i, 'https://'), amount });
+  }
+
   if (req.method === 'POST' && p === '/order/checkout') return orderCheckout(env, user, url, body);
   if (req.method === 'POST' && p === '/boost/checkout') return boostCheckout(env, user, url, body);
 
@@ -1307,6 +1591,8 @@ async function route(req, env) {
       kind: (c.metadata || {}).kind || 'reports', expiresAt,
       amount: c.amount, method: c.payment_method || null,
       credits: await credits(env, user.uid),
+      diags: Number((c.metadata || {}).diags || 0),
+      diagCredits: (c.metadata || {}).kind === 'diag' ? await diagCredits(env, user.uid) : undefined,
     });
   }
 

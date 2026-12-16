@@ -177,6 +177,23 @@ class CreditsApi {
         (d['amount'] as num).toInt());
   }
 
+  /// Crédits diagnostic IA (1 = 150 DA, 5 = 600 DA).
+  Future<ServerCheckout> diagCheckout(
+      {required int diags,
+      required String method,
+      required String locale}) async {
+    final d = await _call('/diag/checkout',
+        body: {'diags': diags, 'method': method, 'locale': locale});
+    return ServerCheckout(d['id'] as String, d['checkout_url'] as String,
+        (d['amount'] as num).toInt());
+  }
+
+  /// Crédits diagnostic restants.
+  Future<int> diagCredits() async {
+    final d = await _call('/me');
+    return (d['diagCredits'] as num?)?.toInt() ?? 0;
+  }
+
   Future<ServerUnlock> unlock(String vin) async {
     try {
       final d = await _call('/unlock', body: {'vin': vin});

@@ -56,6 +56,10 @@ public class MainActivity extends FlutterActivity {
     private static final int REQ_NOTIF = 4211;
     private static final int REQ_SOS = 4212;
     private static final int REQ_MIC = 4214;
+    private static final int REQ_ENGINE_MIC = 4215;
+    private MethodChannel.Result pendingEngineMic;
+    private int pendingEngineSeconds;
+    private final EngineRecorder engineRecorder = new EngineRecorder();
     private MethodChannel.Result pendingMic;
     private MediaRecorder recorder;
     private File recFile;
@@ -229,6 +233,24 @@ public class MainActivity extends FlutterActivity {
                         case "recStart":
                             recStart(result);
                             break;
+                        case "engineRecStart": {
+                            // Son du moteur pour le diagnostic IA (WAV 16 kHz).
+                            Integer max = call.argument("maxSeconds");
+                            engineRecStart(max == null ? 30 : max, result);
+                            break;
+                        }
+                        case "engineRecStop": {
+                            Boolean cancel = call.argument("cancel");
+                            result.success(engineRecorder.stop(cancel != null && cancel));
+                            break;
+                        }
+                        case "engineRecLevel": {
+                            Map<String, Object> m = new HashMap<>();
+                            m.put("level", engineRecorder.level());
+                            m.put("running", engineRecorder.isRunning());
+                            result.success(m);
+                            break;
+                        }
                         case "recStop":
                             result.success(recStop(false));
                             break;
@@ -373,7 +395,7 @@ public class MainActivity extends FlutterActivity {
      */
     private Intent sendIntent(String text, List<String> files) {
         ArrayList<Uri> uris = new ArrayList<>();
-        boolean video = false, image = false;
+        java.util.HashSet<String> types = new java.util.HashSet<>();
         if (files != null) {
             File dir = new File(getCacheDir(), "incident");
             //noinspection ResultOfMethodCallIgnored
@@ -386,9 +408,13 @@ public class MainActivity extends FlutterActivity {
                     uris.add(FileProvider.getUriForFile(this, getPackageName() + ".incident", dst));
                     String n = src.getName().toLowerCase(Locale.ROOT);
                     if (n.endsWith(".mp4") || n.endsWith(".3gp") || n.endsWith(".mov") || n.endsWith(".webm")) {
-                        video = true;
+                        types.add("video/*");
+                    } else if (n.endsWith(".pdf")) {
+                        types.add("application/pdf");
+                    } else if (n.endsWith(".wav") || n.endsWith(".m4a")) {
+                        types.add("audio/*");
                     } else {
-                        image = true;
+                        types.add("image/*");
                     }
                 } catch (Exception ignored) {
                 }
@@ -406,7 +432,7 @@ public class MainActivity extends FlutterActivity {
             i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
         }
         if (!uris.isEmpty()) {
-            i.setType(video && image ? "*/*" : video ? "video/*" : "image/*");
+            i.setType(types.size() == 1 ? types.iterator().next() : "*/*");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         }
         i.putExtra(Intent.EXTRA_TEXT, text);
@@ -580,6 +606,19 @@ public class MainActivity extends FlutterActivity {
         }
     }
 
+    // ------------------------------------- Son du moteur (diagnostic IA)
+
+    private void engineRecStart(int maxSeconds, MethodChannel.Result result) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (pendingEngineMic != null) pendingEngineMic.success(false);
+            pendingEngineMic = result;
+            pendingEngineSeconds = maxSeconds;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_ENGINE_MIC);
+            return;
+        }
+        result.success(engineRecorder.start(getCacheDir(), Math.max(3, Math.min(60, maxSeconds))));
+    }
+
     // ---------------------------------------------- Messages vocaux (chat)
 
     /** Démarre l'enregistrement d'un message vocal (AAC, fichier du cache). */
@@ -676,6 +715,16 @@ public class MainActivity extends FlutterActivity {
                 launchCapture(captureVideo, captureMaxSeconds, r);
             } else {
                 r.error("denied", "camera permission denied", null);
+            }
+            return;
+        }
+        if (code == REQ_ENGINE_MIC && pendingEngineMic != null) {
+            MethodChannel.Result r = pendingEngineMic;
+            pendingEngineMic = null;
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                engineRecStart(pendingEngineSeconds, r);
+            } else {
+                r.success(false);
             }
             return;
         }
