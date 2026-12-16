@@ -718,7 +718,7 @@ function normalizeDiag(raw, { forceResult = false } = {}) {
 // Modèles (facultatif) : CLAUDE_MODEL, GEMINI_MODEL, OPENAI_MODEL, OPENAI_AUDIO_MODEL
 
 
-const WORKER_VERSION = '2026-12-16.4';
+const WORKER_VERSION = '2026-12-16.5';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -1856,7 +1856,7 @@ async function sosPublic(req, env, p) {
 const DIAG_MODELS = {
   claude: 'claude-sonnet-5-5',
   // gemini-2.5-* est réservé aux anciens comptes : les nouveaux reçoivent 404.
-  gemini: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
+  gemini: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-2.5-flash'],
   openai: 'gpt-6.1-terra',
   openaiAudio: 'gpt-audio-1.5',
 };
@@ -1872,16 +1872,26 @@ function aiError(res) {
 
 const geminiModels = (env) => (env.GEMINI_MODEL ? [env.GEMINI_MODEL] : DIAG_MODELS.gemini);
 
-/** Gemini : essaie les modèles dans l'ordre ; passe au suivant si le modèle n'existe pas (404). */
+/**
+ * Gemini : essaie les modèles dans l'ordre. Sur 503 (surcharge) on réessaie
+ * une fois après une courte pause, puis on passe au modèle suivant ; on
+ * s'arrête seulement si la clé est refusée (401/403).
+ */
 async function geminiCall(env, body, errs, tag, timeoutMs) {
   let res = null;
+  const fails = [];
   for (const model of geminiModels(env)) {
-    res = await aiFetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      { 'x-goog-api-key': env.GEMINI_API_KEY }, body, timeoutMs);
-    if (res.ok) return res;
-    errs[tag] = `${model} ${aiError(res)}`;
-    if (res.status !== 404 && res.status !== 400) return res;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      res = await aiFetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { 'x-goog-api-key': env.GEMINI_API_KEY }, body, timeoutMs);
+      if (res.ok) return res;
+      if (res.status !== 503 || attempt) break;
+      await new Promise((ok) => setTimeout(ok, env.GEMINI_RETRY_MS === undefined ? 1500 : Number(env.GEMINI_RETRY_MS)));
+    }
+    fails.push(`${model} ${aiError(res)}`.slice(0, 90));
+    errs[tag] = fails.join(' | ');
+    if (res.status === 401 || res.status === 403) return res;
   }
   return res;
 }

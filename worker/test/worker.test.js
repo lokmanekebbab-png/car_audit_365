@@ -902,7 +902,7 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
       seen.push(['gemini', init.headers['x-goog-api-key'], b]);
       const audio = b.contents[0].parts.some((x) => x.inline_data?.mime_type === 'audio/wav');
       seen.at(-1).push(u.split('/models/')[1].split(':')[0]);
-      if (gemini404 && u.includes('gemini-3.8-flash')) return new Response('{"error":{"status":"NOT_FOUND"}}', { status: 404 });
+      if (gemini404 && u.includes('gemini-3.8-flash')) return new Response('{"error":{"message":"high demand"}}', { status: 503 });
       if (geminiFails && !audio) return new Response('{"error":{"message":"overloaded"}}', { status: 503 });
       const text = audio ? 'Ralenti irrégulier, ratés probables.'
         : JSON.stringify({ kind: 'result', result: { urgency: 'orange', summary: 'Secours Gemini', causes: [{ title: 'Bobine', likelihood: 'medium' }] } });
@@ -918,7 +918,7 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
   const ask = { vin, lang: 'fr', symptoms: ['stall'], text: 'Le moteur coupe', audio: 'UklGRiQAAABXQVZF', photos: ['/9j/4AAQ'] };
 
   assert.equal((await post(ask, { ...env, MEDIA: fakeBucket() })).status, 503); // aucune clé
-  const denv = { ...env, MEDIA: fakeBucket(), ANTHROPIC_API_KEY: 'sk-ant', GEMINI_API_KEY: 'gk' };
+  const denv = { ...env, MEDIA: fakeBucket(), ANTHROPIC_API_KEY: 'sk-ant', GEMINI_API_KEY: 'gk', GEMINI_RETRY_MS: 0 };
   const me = async () => (await worker.fetch(new Request('https://api.test/me', { headers: { authorization: `Bearer ${tok}` } }), denv)).json();
   assert.equal((await me()).diagWelcome, true);
   // 1er diagnostic offert à chaque compte : sans véhicule ni carnet.
@@ -951,7 +951,7 @@ test('diagnostic : Claude, son par Gemini, carnet payant, crédits, session', as
   assert.equal(claudeReq[2].messages[0].content[0].type, 'image');
   assert.match(claudeReq[2].messages[0].content.at(-1).text, /Analyse du son du moteur.*ratés/);
   assert.doesNotMatch(JSON.stringify(seen), new RegExp(vin));
-  assert.deepEqual(seen.filter((x) => x[0] === 'gemini').map((x) => x[3]), ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+  assert.deepEqual(seen.filter((x) => x[0] === 'gemini').map((x) => x[3]), ['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-2.5-flash']);
   assert.ok(seen.findIndex((x) => x[0] === 'gemini' && !x[2].contents[0].parts.some((y) => y.inline_data?.mime_type === 'audio/wav')) < seen.findIndex((x) => x[0] === 'claude'));
 
   // Suite du même diagnostic : comprise, sans nouveau crédit ; le son n'est pas réécouté.
