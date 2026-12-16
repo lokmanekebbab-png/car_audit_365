@@ -681,6 +681,74 @@ function normalizeDiag(raw, { forceResult = false } = {}) {
   return kind === 'questions' ? { kind, questions } : { kind, result };
 }
 
+// ---------------------------------------------------------- Site web (CORS)
+
+/// Origines autorisées à appeler le serveur depuis un navigateur : le site
+/// www.caraudit365.com, ses aperçus Cloudflare Pages et le poste du développeur.
+function corsOrigin(origin) {
+  if (!origin) return null;
+  let u;
+  try { u = new URL(origin); } catch { return null; }
+  const h = u.hostname;
+  if (u.protocol === 'https:' && (h === 'caraudit365.com' || h.endsWith('.caraudit365.com'))) return origin;
+  if (u.protocol === 'https:' && (h === 'caraudit365.pages.dev' || h.endsWith('.caraudit365.pages.dev'))) return origin;
+  if (u.protocol === 'http:' && (h === 'localhost' || h === '127.0.0.1')) return origin;
+  return null;
+}
+
+function corsHeaders(origin) {
+  return {
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'access-control-allow-headers': 'authorization, content-type, x-sos-key, x-api-key, cardog-version, accept',
+    'access-control-max-age': '86400',
+    vary: 'Origin',
+  };
+}
+
+// ------------------------------------------- Sources véhicules (site web)
+
+/// Le site web ne contient aucune clé : il appelle GET /vp?u=<adresse> et le
+/// serveur remplace la valeur « __srv__ » par la clé gardée en secret.
+const VP_PLACEHOLDER = '__srv__';
+const VP_SOURCES = {
+  'vpic.nhtsa.dot.gov': {},
+  'api.nhtsa.gov': {},
+  'commons.wikimedia.org': {},
+  'api.api-ninjas.com': { secret: 'API_NINJAS_KEY' },
+  'api.carapi.dev': { secret: 'CARAPI_DEV_KEY' },
+  'api.auto.dev': { secret: 'AUTO_DEV_KEY' },
+  'api.carsxe.com': { secret: 'CARSXE_KEY' },
+  'api.sinoauto360.com': { secret: 'SINOAUTO_KEY' },
+  'vehicleapi.dev': { secret: 'VEHICLEAPI_KEY' },
+  'api.cardog.app': { secret: 'CARDOG_KEY' },
+};
+const VP_FORWARD = ['accept', 'authorization', 'x-api-key', 'cardog-version'];
+
+/// Prépare l'appel vers la source : null si l'adresse n'est pas autorisée,
+/// { missing } si la clé de cette source n'est pas configurée.
+function vpRequest(target, headers, env) {
+  let u;
+  try { u = new URL(target); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  const src = VP_SOURCES[u.hostname];
+  if (!src) return null;
+  const key = src.secret ? env[src.secret] || '' : '';
+  const out = {};
+  let needsKey = false;
+  for (const [k, v] of u.searchParams) {
+    if (v === VP_PLACEHOLDER) { needsKey = true; u.searchParams.set(k, key); }
+  }
+  for (const name of VP_FORWARD) {
+    const v = headers.get(name);
+    if (v == null) continue;
+    if (v.includes(VP_PLACEHOLDER)) needsKey = true;
+    out[name] = v.split(VP_PLACEHOLDER).join(key);
+  }
+  if (needsKey && !key) return { missing: src.secret };
+  return { url: u.toString(), headers: out };
+}
+
 // Serveur CarAudit365 (Cloudflare Worker, offre gratuite).
 //
 // - POST /checkout  : crée le paiement Chargily (prix fixés ici)
@@ -710,6 +778,13 @@ function normalizeDiag(raw, { forceResult = false } = {}) {
 // - POST /diag       : diagnostic de panne par IA (texte, photos, son du moteur)
 // - POST /diag/checkout : crédits diagnostic (1 = 150 DA, 5 = 600 DA)
 //
+// - GET  /vp?u=…     : site web www.caraudit365.com : appelle une source
+//   véhicule (NHTSA, carapi.dev, CarsXE…) avec la clé gardée ici en secret
+//   (API_NINJAS_KEY, CARAPI_DEV_KEY, AUTO_DEV_KEY, CARSXE_KEY, SINOAUTO_KEY,
+//   VEHICLEAPI_KEY, CARDOG_KEY ; une source sans clé est ignorée).
+//   Toutes les réponses autorisent le site (CORS) : caraudit365.com,
+//   *.caraudit365.com, *.caraudit365.pages.dev.
+//
 // Stockage R2 : liaison (binding) MEDIA vers le bucket caraudit365-media.
 // Secrets (wrangler secret put) : CHARGILY_SECRET_KEY, FIREBASE_SERVICE_ACCOUNT
 // Diagnostic IA (facultatifs) : ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY
@@ -718,7 +793,7 @@ function normalizeDiag(raw, { forceResult = false } = {}) {
 // Modèles (facultatif) : CLAUDE_MODEL, GEMINI_MODEL, OPENAI_MODEL, OPENAI_AUDIO_MODEL
 
 
-const WORKER_VERSION = '2026-12-16.5';
+const WORKER_VERSION = '2026-12-16.6';
 const SUCCESS_URL = 'https://caraudit365.app/paiement/succes';
 const FAILURE_URL = 'https://caraudit365.app/paiement/echec';
 const JWKS_URL =
@@ -2423,13 +2498,40 @@ async function route(req, env) {
   return json({ error: 'not_found' }, 404);
 }
 
+async function vehicleProxy(req, env) {
+  const url = new URL(req.url);
+  const r = vpRequest(url.searchParams.get('u') || '', req.headers, env);
+  if (!r) throw new HttpError(400, 'vp_forbidden');
+  if (r.missing) throw new HttpError(401, 'vp_no_key', r.missing);
+  const res = await fetch(r.url, {
+    headers: { 'user-agent': 'CarAudit365/1.0 (https://www.caraudit365.com)', ...r.headers },
+  });
+  return new Response(res.body, {
+    status: res.status,
+    headers: { 'content-type': res.headers.get('content-type') || 'application/json' },
+  });
+}
+
+async function handle(req, env) {
+  try {
+    if (req.method === 'GET' && new URL(req.url).pathname === '/vp') return await vehicleProxy(req, env);
+    return await route(req, env);
+  } catch (e) {
+    if (e instanceof HttpError) return json(e.detail ? { error: e.code, detail: e.detail } : { error: e.code }, e.status);
+    return json({ error: 'server_error' }, 500);
+  }
+}
+
 export default {
   async fetch(req, env) {
-    try {
-      return await route(req, env);
-    } catch (e) {
-      if (e instanceof HttpError) return json(e.detail ? { error: e.code, detail: e.detail } : { error: e.code }, e.status);
-      return json({ error: 'server_error' }, 500);
+    const origin = corsOrigin(req.headers.get('origin'));
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: origin ? corsHeaders(origin) : {} });
     }
+    const res = await handle(req, env);
+    if (!origin) return res;
+    const out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(corsHeaders(origin))) out.headers.set(k, v);
+    return out;
   },
 };
