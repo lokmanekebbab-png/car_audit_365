@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/plate_index.dart';
+import 'package:caraudit/maintenance/vehicle_care.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -221,7 +222,15 @@ abstract class GarageRepository {
 
   /// Identifiant pour une nouvelle intervention (avant l'envoi des médias).
   String newEntryId(String vin);
+
+  /// Contrôles mensuels du propriétaire (users/{uid}/private/care_{vin}),
+  /// du plus récent au plus ancien.
+  Future<List<CareCheck>> careChecks(String uid, String vin);
+  Future<void> addCareCheck(String uid, String vin, CareCheck c);
 }
+
+/// Nombre de contrôles gardés par véhicule.
+const kCareChecksKept = 24;
 
 class FirestoreGarageRepository implements GarageRepository {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -304,7 +313,9 @@ class FirestoreGarageRepository implements GarageRepository {
     } catch (_) {}
     final exp = await _exp(uid).where('vin', isEqualTo: vin).get();
     final q = await quota(uid);
-    final batch = _db.batch()..delete(_garage(uid).doc(vin));
+    final batch = _db.batch()
+      ..delete(_garage(uid).doc(vin))
+      ..delete(_care(uid, vin));
     for (final d in exp.docs) {
       batch.delete(d.reference);
     }
@@ -333,6 +344,27 @@ class FirestoreGarageRepository implements GarageRepository {
   @override
   String newEntryId(String vin) =>
       _db.collection('vehicles').doc(vin).collection('maintenance').doc().id;
+
+  DocumentReference<Map<String, dynamic>> _care(String uid, String vin) =>
+      _db.collection('users').doc(uid).collection('private').doc('care_$vin');
+
+  @override
+  Future<List<CareCheck>> careChecks(String uid, String vin) async {
+    final d = await _care(uid, vin).get();
+    return [
+      for (final x in (d.data()?['checks'] as List? ?? const []))
+        if (x is Map) CareCheck.fromMap(Map<String, dynamic>.from(x))
+    ]..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  @override
+  Future<void> addCareCheck(String uid, String vin, CareCheck c) async {
+    final all = [c, ...await careChecks(uid, vin)].take(kCareChecksKept);
+    await _care(uid, vin).set({
+      'vin': vin,
+      'checks': [for (final x in all) x.toMap()]
+    });
+  }
 }
 
 class MemoryGarageRepository implements GarageRepository {
@@ -379,6 +411,7 @@ class MemoryGarageRepository implements GarageRepository {
   Future<void> deleteVehicle(String uid, String vin) async {
     _v.remove(vin);
     _e.removeWhere((e) => e.vin == vin);
+    care.remove(vin);
     memQuota = GarageQuota(
         free: memQuota.free.where((v) => v != vin).toList(),
         paidUntil: memQuota.paidUntil);
@@ -389,19 +422,22 @@ class MemoryGarageRepository implements GarageRepository {
       _e.where((e) => e.vin == vin).toList()
         ..sort((a, b) => b.date.compareTo(a.date));
   @override
-  Future<void> addExpense(String uid, Expense e) async => _e.add(Expense(
-      id: 'x${_n++}',
-      vin: e.vin,
-      kind: e.kind,
-      date: e.date,
-      amount: e.amount,
-      note: e.note));
+  Future<void> addExpense(String uid, Expense e) async =>
+      _e.add(e.withId('x${_n++}'));
   @override
   Future<void> deleteExpense(String uid, Expense e) async =>
       _e.removeWhere((x) => x.id == e.id);
   @override
   String newEntryId(String vin) =>
       'e${DateTime.now().microsecondsSinceEpoch}${_n++}';
+
+  final Map<String, List<CareCheck>> care = {};
+  @override
+  Future<List<CareCheck>> careChecks(String uid, String vin) async =>
+      [...?care[vin]]..sort((a, b) => b.date.compareTo(a.date));
+  @override
+  Future<void> addCareCheck(String uid, String vin, CareCheck c) async =>
+      (care[vin] ??= []).insert(0, c);
 }
 
 final garageRepositoryProvider =
@@ -437,4 +473,11 @@ final garageQuotaProvider =
   final uid = _uid(ref);
   if (uid == null) return const GarageQuota();
   return ref.watch(garageRepositoryProvider).quota(uid);
+});
+
+final vehicleCareChecksProvider = FutureProvider.autoDispose
+    .family<List<CareCheck>, String>((ref, vin) async {
+  final uid = _uid(ref);
+  if (uid == null) return const [];
+  return ref.watch(garageRepositoryProvider).careChecks(uid, vin);
 });

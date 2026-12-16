@@ -106,3 +106,33 @@ class DeadlineReminders {
     }
   }
 }
+
+/// Rappel du contrôle du mois (pression des pneus, niveaux, batterie),
+/// 30 jours après le dernier contrôle, à 9 h.
+class CareReminders {
+  static const _ch = MethodChannel('caraudit/safety');
+
+  static String id(String vin) => '${vin}_care_monthly';
+
+  static DateTime nextAt(DateTime lastCheck) =>
+      DateTime(lastCheck.year, lastCheck.month, lastCheck.day + 30, 9);
+
+  static Future<void> schedule(String vin, String name, DateTime lastCheck,
+      String Function(String fr, [Map<String, Object>? a]) tr) async {
+    try {
+      await _ch.invokeMethod('cancelReminder', {'id': id(vin)});
+      await _ch.invokeMethod('notifPermission');
+      await _ch.invokeMethod('scheduleReminder', {
+        'id': id(vin),
+        'at': nextAt(lastCheck).millisecondsSinceEpoch,
+        'title': tr('Contrôle du mois'),
+        'body':
+            '$name · ${tr('Pression des pneus, niveaux, feux et batterie : 5 minutes pour garder ta voiture en forme.')}',
+      });
+    } on MissingPluginException {
+      // Tests / plateformes sans le canal natif.
+    } catch (e) {
+      debugPrint('care reminder: $e');
+    }
+  }
+}

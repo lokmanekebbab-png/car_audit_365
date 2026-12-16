@@ -8,6 +8,9 @@ import 'package:caraudit/report/offers.dart';
 import 'package:caraudit/ui/insurance/insurance_screen.dart';
 import 'package:caraudit/ui/login_screen.dart';
 import 'package:caraudit/ui/maintenance/add_maintenance_screen.dart';
+import 'package:caraudit/ui/maintenance/care_screens.dart';
+import 'package:caraudit/maintenance/fuel_stats.dart';
+import 'package:caraudit/maintenance/vehicle_care.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
 import 'package:caraudit/ui/maintenance/vehicle_form_screen.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
@@ -240,9 +243,17 @@ class VehicleCarnetScreen extends ConsumerWidget {
     final expenses =
         ref.watch(vehicleExpensesProvider(vin)).valueOrNull ?? const [];
     final stats = computeStats(entries, expenses, currentKm: card?.currentKm);
+    final checks =
+        ref.watch(vehicleCareChecksProvider(vin)).valueOrNull ?? const [];
+    final health = computeHealth(
+        entries: entries,
+        stats: stats,
+        fuel: computeFuelStats(expenses, cardFuel: card?.fuel),
+        card: card,
+        checks: checks);
 
     return DefaultTabController(
-      length: 4,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: Text(card?.title ?? vin),
@@ -260,6 +271,8 @@ class VehicleCarnetScreen extends ConsumerWidget {
             indicatorColor: CaTheme.yellow,
             tabs: [
               Tab(text: context.tr('Tableau de bord')),
+              Tab(key: const Key('tab-health'), text: context.tr('Santé')),
+              Tab(key: const Key('tab-fuel'), text: context.tr('Consommation')),
               Tab(text: context.tr('Chronologie')),
               Tab(text: context.tr('Pièces')),
               Tab(text: context.tr('Dépenses')),
@@ -275,7 +288,20 @@ class VehicleCarnetScreen extends ConsumerWidget {
           label: Text(context.tr('Intervention')),
         ),
         body: TabBarView(children: [
-          _Dashboard(vin: vin, card: card, entries: entries, stats: stats),
+          _Dashboard(
+              vin: vin,
+              card: card,
+              entries: entries,
+              stats: stats,
+              health: health),
+          HealthTab(
+              vin: vin,
+              card: card,
+              entries: entries,
+              expenses: expenses,
+              stats: stats),
+          FuelTab(
+              vin: vin, card: card, expenses: expenses, lastKm: stats.lastKm),
           _Timeline(entries: entries),
           _Parts(entries: entries, stats: stats),
           _Expenses(
@@ -291,11 +317,13 @@ class _Dashboard extends StatelessWidget {
   final VehicleCard? card;
   final List<MaintenanceEntry> entries;
   final CarnetStats stats;
+  final HealthReport health;
   const _Dashboard(
       {required this.vin,
       required this.card,
       required this.entries,
-      required this.stats});
+      required this.stats,
+      required this.health});
 
   @override
   Widget build(BuildContext context) {
@@ -385,6 +413,11 @@ class _Dashboard extends StatelessWidget {
               ]),
             ]),
           ),
+          const SizedBox(height: 12),
+          HealthSummaryCard(
+              key: const Key('health-summary'),
+              health: health,
+              onTap: () => DefaultTabController.of(context).animateTo(1)),
           const SizedBox(height: 12),
           DeadlinesCard(
               card: card,
@@ -697,6 +730,15 @@ class _Expenses extends ConsumerWidget {
               label: Text(context.tr('Ajouter')),
             ),
           ]),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const Key('expense-fuel'),
+              onPressed: () => DefaultTabController.of(context).animateTo(2),
+              icon: const Icon(Icons.local_gas_station_outlined, size: 18),
+              label: Text(context.tr('Les pleins se notent dans Consommation')),
+            ),
+          ),
           if (expenses.isEmpty)
             Text(context.tr('Carburant, assurance, péage, lavage…'),
                 style: TextStyle(color: context.muted)),
@@ -733,7 +775,7 @@ class _ExpenseSheet extends StatefulWidget {
 }
 
 class _ExpenseSheetState extends State<_ExpenseSheet> {
-  ExpenseKind _kind = ExpenseKind.fuel;
+  ExpenseKind _kind = ExpenseKind.insurance;
   final _amount = TextEditingController();
   final _note = TextEditingController();
   DateTime _date = DateTime.now();
@@ -753,15 +795,16 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final k in ExpenseKind.values)
-                  ChoiceChip(
-                    avatar: ExpenseArt(k, size: 22),
-                    label: Text(context.tr(k.label)),
-                    selected: _kind == k,
-                    selectedColor: CaTheme.yellow,
-                    labelStyle:
-                        TextStyle(color: _kind == k ? CaTheme.ink : null),
-                    onSelected: (_) => setState(() => _kind = k),
-                  ),
+                  if (k != ExpenseKind.fuel)
+                    ChoiceChip(
+                      avatar: ExpenseArt(k, size: 22),
+                      label: Text(context.tr(k.label)),
+                      selected: _kind == k,
+                      selectedColor: CaTheme.yellow,
+                      labelStyle:
+                          TextStyle(color: _kind == k ? CaTheme.ink : null),
+                      onSelected: (_) => setState(() => _kind = k),
+                    ),
               ]),
               const SizedBox(height: 12),
               Row(children: [

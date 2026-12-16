@@ -53,6 +53,8 @@ import 'package:caraudit/maintenance/maintenance_model.dart';
 import 'package:caraudit/maintenance/maintenance_repository.dart';
 import 'package:caraudit/maintenance/media_service.dart';
 import 'package:caraudit/maintenance/catalog.dart';
+import 'package:caraudit/maintenance/vehicle_care.dart';
+import 'package:caraudit/ui/maintenance/care_screens.dart';
 import 'package:caraudit/ui/maintenance/vehicle_form_screen.dart';
 import 'package:caraudit/ui/maintenance/garage_paywall.dart';
 import 'package:caraudit/ui/maintenance/maintenance_widgets.dart';
@@ -268,7 +270,8 @@ Future<void> shot(WidgetTester tester, String name, Widget home,
     if (!r.passed) debugPrint('CIBLE-TACTILE $name\n${r.reason}');
   }
   await expectLater(
-      find.byType(MaterialApp), matchesGoldenFile(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
           'out/${Platform.environment['CA_OUT'] ?? ''}$name.png'));
   if (!settle) {
     await tester.pumpWidget(const SizedBox());
@@ -959,6 +962,36 @@ VehicleCard _clioCard() => VehicleCard(
               km: 70000, note: 'Face avant'),
         ]);
 
+/// Pleins d'exemple de la Clio (essence, ~6,3 L/100, dernier plein en hausse).
+List<Expense> _sampleFills() {
+  final rows = [
+    // date, km, litres, plein complet
+    (DateTime(2026, 7, 2), 66850, 38.0, true),
+    (DateTime(2026, 7, 21), 67420, 36.1, true),
+    (DateTime(2026, 8, 9), 68010, 37.4, true),
+    (DateTime(2026, 8, 30), 68560, 20.0, false),
+    (DateTime(2026, 9, 6), 68930, 34.9, true),
+    (DateTime(2026, 9, 28), 69490, 35.2, true),
+    (DateTime(2026, 10, 19), 70070, 36.5, true),
+    (DateTime(2026, 11, 8), 70640, 36.0, true),
+    (DateTime(2026, 11, 29), 71230, 37.2, true),
+    (DateTime(2026, 12, 12), 71760, 39.3, true),
+  ];
+  return [
+    for (final r in rows)
+      Expense(
+          id: 'f${r.$2}',
+          vin: _va,
+          kind: ExpenseKind.fuel,
+          date: r.$1,
+          amount: (r.$3 * 47).round(),
+          liters: r.$3,
+          mileage: r.$2,
+          fullTank: r.$4,
+          energy: FuelEnergy.essence),
+  ];
+}
+
 GarageRepository _sampleGarage() => MemoryGarageRepository(vehicles: [
       _clioCard(),
       VehicleCard(
@@ -976,13 +1009,7 @@ GarageRepository _sampleGarage() => MemoryGarageRepository(vehicles: [
           currentKm: 99000,
           owners: 1),
     ], expenses: [
-      Expense(
-          id: 'x1',
-          vin: _va,
-          kind: ExpenseKind.fuel,
-          date: DateTime(2026, 12, 5),
-          amount: 3500,
-          note: 'Plein'),
+      ..._sampleFills(),
       Expense(
           id: 'x2',
           vin: _va,
@@ -1001,7 +1028,22 @@ GarageRepository _sampleGarage() => MemoryGarageRepository(vehicles: [
           kind: ExpenseKind.tax,
           date: DateTime(2026, 3, 30),
           amount: 3000),
-    ]);
+    ])
+      ..care[_va] = [
+        CareCheck(
+            date: DateTime.now().subtract(const Duration(days: 6)),
+            km: 71900,
+            items: {
+              for (final i in kCheckItems) i.code: CheckState.ok,
+              'tyre_pressure': CheckState.watch,
+              'wipers': CheckState.watch,
+              'dents': CheckState.watch,
+            },
+            pressures: const [2.0, 2.2, 2.0, 2.0],
+            recFront: 2.3,
+            recRear: 2.1,
+            batteryVolts: 12.5),
+      ];
 
 class _StaticAuth implements AuthService {
   _StaticAuth(this.currentUser);
@@ -1070,7 +1112,9 @@ void main() {
       AccountState(loaded: true, credits: 1, reports: [sampleReport()]);
 
   testWidgets(
-      '01 verifie', (t) => shot(t, '01_verifie_une_auto', const MainScreen(initialTab: MainTab.verify)));
+      '01 verifie',
+      (t) => shot(t, '01_verifie_une_auto',
+          const MainScreen(initialTab: MainTab.verify)));
   testWidgets('02 offres', (t) => shot(t, '02_offres', const OffersScreen()));
   testWidgets(
       '03 apercu',
@@ -1106,8 +1150,11 @@ void main() {
       '11 sombre',
       (t) => shot(t, '11_sombre_verifie', const CheckScreen(),
           mode: ThemeMode.dark));
-  testWidgets('13 arabe',
-      (t) => shot(t, '13_arabe_verifie', const MainScreen(initialTab: MainTab.verify), lang: AppLang.ar));
+  testWidgets(
+      '13 arabe',
+      (t) => shot(
+          t, '13_arabe_verifie', const MainScreen(initialTab: MainTab.verify),
+          lang: AppLang.ar));
   testWidgets(
       '14 arabe offres',
       (t) =>
@@ -1331,6 +1378,80 @@ void main() {
       (t) => shot(t, '58_carnet_ajout_pieces_photos',
           const AddMaintenanceScreen(vin: _va),
           user: luka, scroll: 1100));
+  Future<void> tab(WidgetTester t, String key, [double down = 0]) async {
+    await t.tap(find.byKey(Key(key)));
+    await t.pumpAndSettle();
+    for (var left = down; left > 0; left -= 600) {
+      await t.drag(find.byType(ListView).hitTestable().first,
+          Offset(0, -(left > 600 ? 600.0 : left)));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+  }
+
+  testWidgets(
+      '140 sante',
+      (t) => shot(t, '140_carnet_sante', const VehicleCarnetScreen(vin: _va),
+          user: luka, before: (t) => tab(t, 'tab-health')));
+  testWidgets(
+      '141 sante conseils',
+      (t) => shot(
+          t, '141_carnet_sante_conseils', const VehicleCarnetScreen(vin: _va),
+          user: luka, before: (t) => tab(t, 'tab-health', 900)));
+  testWidgets(
+      '142 sante fiches',
+      (t) => shot(
+          t, '142_carnet_fiches_pratiques', const VehicleCarnetScreen(vin: _va),
+          user: luka, before: (t) => tab(t, 'tab-health', 1900)));
+  testWidgets(
+      '143 fiche pratique',
+      (t) => shot(
+          t,
+          '143_fiche_pratique_batterie',
+          CareGuideScreen(
+              guide: kCareGuides.firstWhere((g) => g.code == 'battery')),
+          user: luka));
+  testWidgets(
+      '144 controle du mois',
+      (t) => shot(t, '144_controle_du_mois',
+          const CareCheckScreen(vin: _va, card: null, km: 71900),
+          user: luka));
+  testWidgets(
+      '145 controle pneus',
+      (t) => shot(t, '145_controle_pneus_batterie',
+          const CareCheckScreen(vin: _va, card: null, km: 71900),
+          user: luka, scroll: 1500));
+  testWidgets(
+      '146 consommation',
+      (t) => shot(
+          t, '146_carnet_consommation', const VehicleCarnetScreen(vin: _va),
+          user: luka, before: (t) => tab(t, 'tab-fuel')));
+  testWidgets(
+      '147 consommation bas',
+      (t) => shot(t, '147_carnet_consommation_evolution',
+          const VehicleCarnetScreen(vin: _va),
+          user: luka, before: (t) => tab(t, 'tab-fuel', 700)));
+  testWidgets(
+      '148 nouveau plein',
+      (t) => shot(t, '148_nouveau_plein', const VehicleCarnetScreen(vin: _va),
+              user: luka, before: (t) async {
+            await tab(t, 'tab-fuel');
+            await t.tap(find.byKey(const Key('fuel-add')));
+            await t.pumpAndSettle();
+            await t.enterText(find.byKey(const Key('fuel-amount')), '1800');
+            await t.enterText(find.byKey(const Key('fuel-km')), '72350');
+            await t.pumpAndSettle();
+          }));
+  testWidgets(
+      '149 sante arabe',
+      (t) => shot(
+          t, '149_carnet_sante_arabe', const VehicleCarnetScreen(vin: _va),
+          user: luka, lang: AppLang.ar, before: (t) => tab(t, 'tab-health')));
+  testWidgets(
+      '150 consommation anglais',
+      (t) => shot(t, '150_carnet_consommation_anglais',
+          const VehicleCarnetScreen(vin: _va),
+          user: luka, lang: AppLang.en, before: (t) => tab(t, 'tab-fuel')));
   testWidgets(
       '59 carnet arabe',
       (t) => shot(
@@ -1424,7 +1545,8 @@ void main() {
   ]) {
     testWidgets(
         'radar accueil $tag',
-        (t) => shot(t, 'radar_${tag}_1_accueil', const MainScreen(initialTab: MainTab.verify),
+        (t) => shot(t, 'radar_${tag}_1_accueil',
+            const MainScreen(initialTab: MainTab.verify),
             mode: m, account: withReports));
     testWidgets(
         'radar rapport $tag',
@@ -1508,12 +1630,13 @@ void main() {
   // ---- Marketplace automobile
   testWidgets(
       'market 80 accueil',
-      (t) => shot(t, '80_marketplace_accueil', const MainScreen(initialTab: MainTab.market),
+      (t) => shot(t, '80_marketplace_accueil',
+          const MainScreen(initialTab: MainTab.market),
           account: withReports));
   testWidgets(
       'market 81 accueil suite',
-      (t) => shot(
-          t, '81_marketplace_accueil_suite', const MainScreen(initialTab: MainTab.market),
+      (t) => shot(t, '81_marketplace_accueil_suite',
+          const MainScreen(initialTab: MainTab.market),
           account: withReports, scroll: 700));
   testWidgets('market 82 pieces',
       (t) => shot(t, '82_pieces_accueil', const PartsHomeScreen(), user: luka));
@@ -1574,7 +1697,8 @@ void main() {
           scroll: 300));
   testWidgets(
       'market 96 arabe',
-      (t) => shot(t, '96_marketplace_arabe', const MainScreen(initialTab: MainTab.market),
+      (t) => shot(t, '96_marketplace_arabe',
+          const MainScreen(initialTab: MainTab.market),
           account: withReports, lang: AppLang.ar));
   testWidgets(
       'market 97 sombre',
@@ -1824,7 +1948,8 @@ void main() {
           user: luka, settle: false));
   testWidgets(
       'market 144 reels accueil',
-      (t) => shot(t, '144_marketplace_reels', const MainScreen(initialTab: MainTab.market),
+      (t) => shot(t, '144_marketplace_reels',
+          const MainScreen(initialTab: MainTab.market),
           user: luka));
   testWidgets(
       'market 145 reels commentaires',
@@ -1949,20 +2074,24 @@ void main() {
   // Guide d'utilisation (premier lancement + parties).
   testWidgets('guide 1 accueil',
       (t) => shot(t, 'guide_1_accueil', const GuideScreen(firstRun: true)));
-  testWidgets('guide 2 bas',
+  testWidgets(
+      'guide 2 bas',
       (t) => shot(t, 'guide_2_bas', const GuideScreen(firstRun: true),
           scroll: 900));
-  testWidgets('guide 3 rapport',
+  testWidgets(
+      'guide 3 rapport',
       (t) => shot(t, 'guide_3_rapport',
           GuideTopicScreen(topic: kGuideTopics[2], initialStep: 3)));
-  testWidgets('guide 4 marketplace sombre',
-      (t) => shot(t, 'guide_4_vendre',
-          GuideTopicScreen(topic: kGuideTopics[4]),
+  testWidgets(
+      'guide 4 marketplace sombre',
+      (t) => shot(t, 'guide_4_vendre', GuideTopicScreen(topic: kGuideTopics[4]),
           mode: ThemeMode.dark));
-  testWidgets('guide 5 arabe',
+  testWidgets(
+      'guide 5 arabe',
       (t) => shot(t, 'guide_5_arabe', const GuideScreen(firstRun: true),
           lang: AppLang.ar));
-  testWidgets('guide 6 anglais etape',
+  testWidgets(
+      'guide 6 anglais etape',
       (t) => shot(t, 'guide_6_anglais',
           GuideTopicScreen(topic: kGuideTopics[0], initialStep: 1),
           lang: AppLang.en));
@@ -1983,23 +2112,28 @@ void main() {
       (MainTab.market, '4_marketplace'),
       (MainTab.profile, '5_profil'),
     ]) {
-      testWidgets('nav $tag $name',
+      testWidgets(
+          'nav $tag $name',
           (t) => shot(t, 'nav_${tag}_$name', MainScreen(initialTab: i),
               user: luka, mode: mode, settle: false));
     }
-    testWidgets('nav $tag 3_verifier_rapports',
+    testWidgets(
+        'nav $tag 3_verifier_rapports',
         (t) => shot(t, 'nav_${tag}_3b_verifier_rapports',
             const MainScreen(initialTab: MainTab.verify),
             user: luka, mode: mode, scroll: 900, settle: false));
-    testWidgets('nav $tag 6_menu',
+    testWidgets(
+        'nav $tag 6_menu',
         (t) => shot(t, 'nav_${tag}_6_menu', const AccountScreen(),
             user: luka, mode: mode));
   }
-  testWidgets('nav arabe accueil',
-      (t) => shot(t, 'nav_arabe_1_accueil',
-          const MainScreen(initialTab: MainTab.home),
+  testWidgets(
+      'nav arabe accueil',
+      (t) => shot(
+          t, 'nav_arabe_1_accueil', const MainScreen(initialTab: MainTab.home),
           user: luka, lang: AppLang.ar, settle: false));
-  testWidgets('nav explorer pieces',
+  testWidgets(
+      'nav explorer pieces',
       (t) => shot(t, 'nav_clair_2b_explorer_pieces',
           const MainScreen(initialTab: MainTab.explore),
           user: luka, tap: 'explore-parts', settle: false));
