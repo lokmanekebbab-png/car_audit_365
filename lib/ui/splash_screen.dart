@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 import 'package:caraudit/helpers/crash_guard.dart';
 import 'dart:math' as math;
@@ -94,11 +95,19 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final seen = await CrashGuard.safe(GuideSeen.get, true,
         max: const Duration(seconds: 3));
     if (!mounted) return;
-    final Widget next =
-        signedIn || guest ? const MainScreen() : const LoginScreen();
+    // Site web : pas de page de connexion ni de guide à l'arrivée (on peut
+    // se connecter ensuite depuis Profil).
+    // Bouton « Se connecter » du site : /app/?login=1.
+    final webLogin = kIsWeb && Uri.base.queryParameters['login'] == '1';
+    final webScan = kIsWeb &&
+        (Uri.base.queryParameters.containsKey('vin') ||
+            Uri.base.queryParameters.containsKey('plate'));
+    final Widget next = signedIn || (!webLogin && (guest || kIsWeb))
+        ? MainScreen(initialTab: webScan ? MainTab.verify : MainTab.home)
+        : const LoginScreen();
     // Premier lancement : guide d'utilisation (avec « Passer »).
-    AppNavigator.fadeInPushReplacement(
-        context, seen ? next : GuideScreen(firstRun: true, next: next));
+    AppNavigator.fadeInPushReplacement(context,
+        seen || kIsWeb ? next : GuideScreen(firstRun: true, next: next));
   }
 
   @override

@@ -1,7 +1,7 @@
-# Compile le site web www.caraudit365.com (même application Flutter, version
-# navigateur) et le publie sur la branche « site-web ».
-# Cloudflare Pages (projet caraudit365) est relié à cette branche : chaque
-# mise à jour de « site-web » met le site en ligne automatiquement.
+# Publie www.caraudit365.com : site vitrine (dossier site/) à la racine et
+# application Flutter en version navigateur sous /app/, sur la branche « site-web ».
+# Le Worker Cloudflare « caraudit365-web » (dossier worker-web/) sert cette
+# branche : chaque mise à jour est en ligne en moins de 5 minutes.
 #
 # Le site ne contient AUCUNE clé d'API : les sources véhicules passent par le
 # serveur CarAudit365 (Worker, GET /vp), qui garde les clés en secret.
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-y86mid]
-    paths: ['lib/**', 'web/**', 'assets/**', 'pubspec.*', '.github/workflows/build-web.yml']
+    paths: ['lib/**', 'web/**', 'site/**', 'assets/**', 'pubspec.*', '.github/workflows/build-web.yml']
 
 permissions:
   contents: write
@@ -39,6 +39,7 @@ jobs:
       - name: Build web
         run: >
           flutter build web --release
+          --base-href /app/
           --no-web-resources-cdn
           --pwa-strategy=none
           --dart-define=CARAPI_DEV_KEY=__srv__
@@ -47,9 +48,16 @@ jobs:
           --dart-define=VEHICLEAPI_KEY=__srv__
           --dart-define=CARDOG_KEY=__srv__
 
+      # Site vitrine (dossier site/) à la racine, application web sous /app/.
+      - name: Assembler le site
+        run: |
+          mkdir -p public
+          cp -r site/. public/
+          cp -r build/web public/app
+
       - name: Publier sur la branche site-web
         run: |
-          cd build/web
+          cd public
           git init -q -b site-web
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

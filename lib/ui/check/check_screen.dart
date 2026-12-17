@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:caraudit/helpers/hidden_vins.dart';
 import 'package:caraudit/api/vehicle/api_exception.dart';
 import 'package:caraudit/api/credits/credits_api.dart';
@@ -40,6 +41,21 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
   late bool _usePlate = widget.plateCountry != null;
   String? _error;
   bool _busy = false;
+
+  /// Site web : VIN saisi sur la page d'accueil (www.caraudit365.com/app/?vin=…),
+  /// repris une seule fois.
+  static bool _webVinUsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb && !_webVinUsed) {
+      _webVinUsed = true;
+      final v = Uri.base.queryParameters['vin'];
+      if (v != null && v.isNotEmpty) _vin.text = v.toUpperCase();
+      if (Uri.base.queryParameters.containsKey('plate')) _usePlate = true;
+    }
+  }
 
   /// null = Algérie (aucune base publique pour les plaques algériennes).
   late PlateCountry? _country = widget.plateCountry == null
