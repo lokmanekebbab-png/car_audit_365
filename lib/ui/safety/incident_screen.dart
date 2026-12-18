@@ -326,8 +326,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
                 ListTile(
                   key: Key('dial-${n.number}'),
                   leading: CircleAvatar(
-                    backgroundColor: CaTheme.danger.withOpacity(.12),
-                    child: const Icon(Icons.call, color: CaTheme.danger),
+                    backgroundColor: CaTheme.yellow,
+                    child: const Icon(Icons.call, color: CaTheme.ink),
                   ),
                   title: Text(context.tr(n.label),
                       style: const TextStyle(fontWeight: FontWeight.w600)),

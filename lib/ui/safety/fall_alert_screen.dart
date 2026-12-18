@@ -68,7 +68,7 @@ class _FallAlertScreenState extends ConsumerState<FallAlertScreen> {
   Widget build(BuildContext context) {
     final contact = ref.watch(emergencyContactProvider);
     return Scaffold(
-      backgroundColor: CaTheme.danger,
+      backgroundColor: CaTheme.ink,
       body: SafeArea(
         child: ScrollFill(
           padding: const EdgeInsets.all(24),
@@ -86,7 +86,7 @@ class _FallAlertScreenState extends ConsumerState<FallAlertScreen> {
                         color: Colors.white, fontWeight: FontWeight.w800)),
               ),
             const Spacer(),
-            const Icon(Icons.warning_rounded, color: Colors.white, size: 72),
+            const Icon(Icons.warning_rounded, color: CaTheme.yellow, size: 72),
             const SizedBox(height: 16),
             Text(context.tr('Tout va bien ?'),
                 textAlign: TextAlign.center,
@@ -107,7 +107,12 @@ class _FallAlertScreenState extends ConsumerState<FallAlertScreen> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 4)),
+                  border: Border.all(color: CaTheme.yellow, width: 4),
+                  boxShadow: [
+                    BoxShadow(
+                        color: CaTheme.yellow.withValues(alpha: .35),
+                        blurRadius: 30)
+                  ]),
               child: Text('$_left',
                   key: const Key('fall-countdown'),
                   style: const TextStyle(
@@ -133,8 +138,8 @@ class _FallAlertScreenState extends ConsumerState<FallAlertScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: CaTheme.danger),
+                    backgroundColor: CaTheme.yellow,
+                    foregroundColor: CaTheme.ink),
                 onPressed: _needHelp,
                 child: Text(context.tr("J'ai besoin d'aide")),
               ),
