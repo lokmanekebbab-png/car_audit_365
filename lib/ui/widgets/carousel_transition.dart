@@ -1,3 +1,5 @@
+import 'package:caraudit/ui/widgets/responsive.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Durée commune de l'effet carrousel (onglets et écrans).
@@ -51,7 +53,21 @@ class CarouselPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => carouselTransition(context, animation, secondaryAnimation, child);
+  ) =>
+      carouselTransition(context, animation, secondaryAnimation,
+          kIsWeb ? webPageFrame(context, child) : child);
+}
+
+/// Site web : un écran ouvert par-dessus est centré dans une colonne
+/// confortable, sauf s'il gère lui-même la largeur ([WebWideScreen]).
+Widget webPageFrame(BuildContext context, Widget child) {
+  var inner = child;
+  if (inner is Semantics && inner.child != null) inner = inner.child!;
+  if (inner is WebWideScreen) return child;
+  return WidthFrame(
+      maxWidth: kWebPageWidth,
+      background: Theme.of(context).scaffoldBackgroundColor,
+      child: child);
 }
 
 const carouselPageTransitionsTheme = PageTransitionsTheme(

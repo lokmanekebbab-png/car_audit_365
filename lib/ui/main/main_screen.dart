@@ -10,7 +10,9 @@ import 'package:caraudit/ui/marketplace/marketplace_screen.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/ui/marketplace/call_screens.dart';
 import 'package:caraudit/ui/safety/fall_watcher.dart';
+import 'package:caraudit/ui/widgets/ca_widgets.dart';
 import 'package:caraudit/ui/widgets/carousel_transition.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 
 /// Index des onglets (barre du bas façon réseau social).
@@ -23,7 +25,7 @@ abstract final class MainTab {
 }
 
 /// Écran principal : Accueil · Explorer · Vérifier · Marketplace · Profil.
-class MainScreen extends StatefulWidget {
+class MainScreen extends StatefulWidget implements WebWideScreen {
   final int initialTab;
   const MainScreen({super.key, this.initialTab = MainTab.home});
 
@@ -61,24 +63,144 @@ class MainScreenState extends State<MainScreen> {
         child: FallWatcher(
           child: AccountTypePrompt(
             child: CallListener(
-              child: Scaffold(
-                body: PageView(
+              child: Builder(builder: (context) {
+                final wide = isWideWeb(context);
+                // Site web sur ordinateur/tablette : chaque onglet garde une
+                // largeur lisible au centre de la zone de contenu.
+                Widget tab(double max, Widget child) => KeepAlivePage(
+                    child:
+                        wide ? WidthFrame(maxWidth: max, child: child) : child);
+                final pages = PageView(
                   controller: _pages,
+                  physics: wide ? const NeverScrollableScrollPhysics() : null,
                   onPageChanged: (i) {
                     if (i != _index) setState(() => _index = i);
                   },
-                  children: const [
-                    KeepAlivePage(child: HomeFeedScreen()),
-                    KeepAlivePage(child: ExploreScreen()),
-                    KeepAlivePage(child: CheckScreen()),
-                    KeepAlivePage(child: MarketplaceScreen()),
-                    KeepAlivePage(child: ProfileScreen()),
+                  children: [
+                    tab(680, const HomeFeedScreen()),
+                    tab(1100, const ExploreScreen()),
+                    tab(820, const CheckScreen()),
+                    tab(960, const MarketplaceScreen()),
+                    tab(820, const ProfileScreen()),
                   ],
-                ),
-                bottomNavigationBar:
-                    CaBottomBar(index: _index, onTap: goTo),
+                );
+                return Scaffold(
+                  body: wide
+                      ? Row(children: [
+                          CaSideBar(index: _index, onTap: goTo),
+                          VerticalDivider(
+                              width: 1, color: context.cs.outlineVariant),
+                          Expanded(child: pages),
+                        ])
+                      : pages,
+                  bottomNavigationBar:
+                      wide ? null : CaBottomBar(index: _index, onTap: goTo),
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Site web sur ordinateur ou tablette : menu latéral à gauche à la place de
+/// la barre du bas (libellés cachés si la fenêtre est étroite).
+class CaSideBar extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onTap;
+  const CaSideBar({super.key, required this.index, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final full = MediaQuery.sizeOf(context).width >= 1200;
+    Widget item(int i, IconData icon, IconData on, String label) {
+      final selected = index == i;
+      final verify = i == MainTab.verify;
+      final fg = selected ? CaTheme.ink : context.cs.onSurface;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Tooltip(
+          message: full ? '' : context.tr(label),
+          child: Material(
+            color: selected ? CaTheme.yellow : Colors.transparent,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: InkWell(
+              key: Key('tab-$i'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => onTap(i),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: full ? 16 : 0, vertical: 13),
+                child: Row(
+                    mainAxisAlignment: full
+                        ? MainAxisAlignment.start
+                        : MainAxisAlignment.center,
+                    children: [
+                      verify && !selected
+                          // « Vérifier » reste repérable : radar jaune.
+                          ? Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                  color: CaTheme.yellow,
+                                  shape: BoxShape.circle),
+                              child: const Icon(Icons.radar,
+                                  size: 22, color: CaTheme.ink))
+                          : Icon(selected ? on : icon, size: 26, color: fg),
+                      if (full) ...[
+                        const SizedBox(width: 14),
+                        Flexible(
+                          child: Text(context.tr(label),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 15.5,
+                                  color: fg,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500)),
+                        ),
+                      ],
+                    ]),
               ),
             ),
+          ),
+        ),
+      );
+    }
+
+    return MediaQuery.withNoTextScaling(
+      child: SafeArea(
+        right: false,
+        child: SizedBox(
+          width: full ? 250 : 88,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 22, 14, 16),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding:
+                        EdgeInsets.only(left: full ? 6 : 0, bottom: 28, top: 4),
+                    child: full
+                        ? const Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: CaLogoTitle(height: 30))
+                        : Image.asset('assets/images/logo_emblem.png',
+                            height: 34),
+                  ),
+                  item(MainTab.home, Icons.home_outlined, Icons.home_rounded,
+                      'Accueil'),
+                  item(MainTab.explore, Icons.explore_outlined, Icons.explore,
+                      'Explorer'),
+                  item(MainTab.verify, Icons.radar, Icons.radar, 'Vérifier'),
+                  item(MainTab.market, Icons.storefront_outlined,
+                      Icons.storefront, 'Marketplace'),
+                  item(MainTab.profile, Icons.person_outline, Icons.person,
+                      'Profil'),
+                ]),
           ),
         ),
       ),
@@ -135,13 +257,13 @@ class CaBottomBar extends StatelessWidget {
                   child: Row(children: [
                     item(MainTab.home, Icons.home_outlined, Icons.home_rounded,
                         'Accueil'),
-                    item(MainTab.explore, Icons.explore_outlined,
-                        Icons.explore, 'Explorer'),
+                    item(MainTab.explore, Icons.explore_outlined, Icons.explore,
+                        'Explorer'),
                     const Expanded(child: SizedBox()),
                     item(MainTab.market, Icons.storefront_outlined,
                         Icons.storefront, 'Marketplace'),
-                    item(MainTab.profile, Icons.person_outline,
-                        Icons.person, 'Profil'),
+                    item(MainTab.profile, Icons.person_outline, Icons.person,
+                        'Profil'),
                   ]),
                 ),
               ),
@@ -198,8 +320,7 @@ class _NavItem extends StatelessWidget {
               color: selected ? CaTheme.yellow : Colors.transparent,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(icon,
-                size: 24, color: selected ? CaTheme.ink : color),
+            child: Icon(icon, size: 24, color: selected ? CaTheme.ink : color),
           ),
           if (showLabel) ...[
             const SizedBox(height: 3),
@@ -246,7 +367,8 @@ class _VerifyButton extends StatelessWidget {
               border: Border.all(color: bg, width: 5),
               boxShadow: [
                 BoxShadow(
-                    color: CaTheme.yellow.withValues(alpha: selected ? .7 : .45),
+                    color:
+                        CaTheme.yellow.withValues(alpha: selected ? .7 : .45),
                     blurRadius: selected ? 22 : 14,
                     offset: const Offset(0, 6)),
               ],

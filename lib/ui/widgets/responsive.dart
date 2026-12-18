@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Adaptation à tous les téléphones (petits, grands, paysage, grande police).
@@ -14,35 +15,68 @@ const double kMaxTextScale = 1.3;
 /// est centré au lieu de s'étirer d'un bord à l'autre.
 const double kMaxContentWidth = 640;
 
+/// Site web : au-delà de cette largeur, l'app passe en mise en page
+/// ordinateur/tablette (menu latéral, connexion sur deux colonnes).
+const double kWideBreakpoint = 900;
+
+/// Site web : largeur des écrans ouverts par-dessus (rapport, formulaires…).
+const double kWebPageWidth = 860;
+
+/// Vrai sur le site web dans une fenêtre d'ordinateur ou de tablette.
+bool isWideWeb(BuildContext context) =>
+    kIsWeb && MediaQuery.sizeOf(context).width >= kWideBreakpoint;
+
+/// Écran qui gère lui-même la largeur de la fenêtre sur le site web
+/// (il n'est pas centré dans une colonne).
+abstract interface class WebWideScreen {}
+
 /// `MaterialApp.builder` : police bornée + contenu centré sur grand écran.
+/// Sur le site web, l'app occupe toute la fenêtre : chaque écran choisit sa
+/// largeur (voir [WidthFrame] et la transition des pages).
 Widget responsiveAppBuilder(BuildContext context, Widget? child) {
   final content = child ?? const SizedBox.shrink();
   return MediaQuery.withClampedTextScaling(
     minScaleFactor: kMinTextScale,
     maxScaleFactor: kMaxTextScale,
-    child: _CenteredOnWide(child: content),
+    child: kIsWeb
+        ? content
+        : WidthFrame(
+            maxWidth: kMaxContentWidth,
+            background: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: content),
   );
 }
 
-class _CenteredOnWide extends StatelessWidget {
+/// Centre [child] dans une colonne de [maxWidth] au plus. Les écrans enfants
+/// voient la largeur de la colonne dans le `MediaQuery`.
+class WidthFrame extends StatelessWidget {
+  final double maxWidth;
+  final Color? background;
   final Widget child;
-  const _CenteredOnWide({required this.child});
+  const WidthFrame(
+      {super.key,
+      required this.maxWidth,
+      this.background,
+      required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final w = mq.size.width;
-    if (w <= kMaxContentWidth + 40) return child;
-    final side = (w - kMaxContentWidth) / 2;
-    // Les marges latérales sont retirées du MediaQuery : les écrans enfants
-    // voient une largeur de téléphone.
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Padding(
+    return LayoutBuilder(builder: (context, box) {
+      final mq = MediaQuery.of(context);
+      final w = box.maxWidth.isFinite ? box.maxWidth : mq.size.width;
+      final h = box.maxHeight.isFinite ? box.maxHeight : mq.size.height;
+      if (w <= maxWidth + 40) {
+        if ((w - mq.size.width).abs() < 1) return child;
+        return MediaQuery(data: mq.copyWith(size: Size(w, h)), child: child);
+      }
+      final side = (w - maxWidth) / 2;
+      // Les marges latérales sont retirées du MediaQuery : les écrans enfants
+      // voient la largeur de la colonne.
+      final framed = Padding(
         padding: EdgeInsets.symmetric(horizontal: side),
         child: MediaQuery(
           data: mq.copyWith(
-            size: Size(kMaxContentWidth, mq.size.height),
+            size: Size(maxWidth, h),
             padding: mq.padding.copyWith(
                 left: math.max(0, mq.padding.left - side),
                 right: math.max(0, mq.padding.right - side)),
@@ -52,8 +86,10 @@ class _CenteredOnWide extends StatelessWidget {
           ),
           child: ClipRect(child: child),
         ),
-      ),
-    );
+      );
+      final bg = background;
+      return bg == null ? framed : ColoredBox(color: bg, child: framed);
+    });
   }
 }
 

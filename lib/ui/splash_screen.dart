@@ -7,6 +7,7 @@ import 'package:caraudit/auth/auth_service.dart';
 import 'package:caraudit/constants/app_theme.dart';
 import 'package:caraudit/helpers/navigator.dart';
 import 'package:caraudit/l10n/l10n.dart';
+import 'package:caraudit/ui/widgets/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,7 +20,7 @@ import 'main/main_screen.dart';
 /// s'allume avec un bip, une onde part à chaque ping sonar (0,10 et 1,50 s)
 /// et le verrouillage « cible acquise » (1,55 s) illumine le logo.
 /// Touchez l'écran pour passer.
-class SplashScreen extends ConsumerStatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget implements WebWideScreen {
   const SplashScreen({super.key});
 
   static const total = Duration(milliseconds: 3000);

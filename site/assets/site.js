@@ -36,7 +36,7 @@
       q3: 'Can I search with an Algerian plate?', a3: 'Yes, when the owner made the car findable by its plate in CarAudit365. Otherwise, VIN search remains the most reliable.',
       q4: 'How do I pay?', a4: 'With an Edahabia or CIB card, through Chargily Pay. Credits never expire and are non-refundable.',
       q5: 'Is my data protected?', a5: 'Yes. No owner name is ever shown, in line with Algerian law 18-07 on personal data protection.',
-      ft_p: 'Vehicle verification in Algeria and Africa.', ft_c: 'Contact', ft_l: 'Links'
+      ft_p: 'Vehicle verification in Algeria and Africa.', ft_c: 'Contact', ft_l: 'Links', dev_by: 'Developed by SARL ELEGANCE EVENTS'
     },
     ar: {
       nav_report: 'التقرير', nav_features: 'الميزات', nav_offers: 'العروض', nav_faq: 'الأسئلة', login: 'تسجيل الدخول',
@@ -73,7 +73,44 @@
       q3: 'هل يمكنني البحث بلوحة جزائرية؟', a3: 'نعم، عندما يجعل المالك سيارته قابلة للبحث بلوحتها في CarAudit365. وإلا يبقى البحث برقم الهيكل الأكثر موثوقية.',
       q4: 'كيف أدفع؟', a4: 'ببطاقة الذهبية أو CIB عبر Chargily Pay. الرصيد لا تنتهي صلاحيته وغير قابل للاسترداد.',
       q5: 'هل بياناتي محمية؟', a5: 'نعم. لا يُعرض أي اسم مالك، وفقاً للقانون 18-07 المتعلق بحماية المعطيات الشخصية.',
-      ft_p: 'التحقق من السيارات في الجزائر وإفريقيا.', ft_c: 'اتصل بنا', ft_l: 'روابط'
+      ft_p: 'التحقق من السيارات في الجزائر وإفريقيا.', ft_c: 'اتصل بنا', ft_l: 'روابط', dev_by: 'تم التطوير بواسطة SARL ELEGANCE EVENTS'
+    },
+    zh: {
+      nav_report: '报告', nav_features: '功能', nav_offers: '价格', nav_faq: '常见问题', login: '登录',
+      hero_lbl: '扫描就绪 · 阿尔及利亚', hero_h1: '<b>购车前</b>查询车辆历史',
+      hero_sub: '里程、事故、盗抢、厂家召回和照片：CarAudit365 将多个国际数据库的数据汇集成一份报告。',
+      plate: 'DZ 车牌', ph_vin: 'VIN · 17 位字符', ph_plate: '例如 01750 108 25', scan_btn: '开始扫描',
+      hint_vin: 'VIN 位于行驶证（E 栏）或前挡风玻璃下方。',
+      hint_plate: '车主在 CarAudit365 中允许通过车牌查找其车辆时可用。',
+      t_sources: '数据来源', t_langs: '种语言 · ar fr en zh', t_pdf: '可下载报告',
+      fl_km: '里程一致', fl_acc: '发现 2 起事故', fl_theft: '未登记被盗',
+      r_lbl: 'CarAudit365 报告', r_h2: '卖家不会告诉你的一切', r_p: '清晰的分项报告，可在应用中查看或下载 PDF。',
+      c1: '里程', c1p: '带日期的里程记录，识别被篡改的里程表。', c2: '损伤与事故', c2p: '已申报的事故、受损部位及现有照片。',
+      c3: '盗抢查询', c3p: '车辆是否登记被盗？一键提醒和举报。', c4: '厂家召回', c4p: '该车型尚未完成的召回活动。',
+      c5: '车辆照片', c5p: '来自以往广告和销售记录的照片，便于对比。', c6: '技术参数', c6p: '由 VIN 解码的品牌、型号、年份、发动机和配置。',
+      c7: '保养记录', c7p: 'CarAudit365 保养手册中登记的维修保养。', c8: 'PDF 报告', c8p: '下载并分享给卖家或你的修理师。',
+      see_sample: '查看报告示例 \u2192', h_lbl: '使用方法', h_h2: '3 步获取报告',
+      s1: '输入 VIN 或车牌', s1p: '手动输入，或扫描行驶证：应用会自动读取 VIN。',
+      s2: '免费预览', s2p: '品牌、型号、年份和初步检查，免费查看。', s3: '解锁完整报告', s3p: '使用 Edahabia 或 CIB 安全支付，获取完整报告和 PDF。',
+      f1_lbl: '保养手册', f1_h2: '你爱车的健康档案', f1_p: '把每次保养、发票和照片集中保存。保养记录完整的车卖得更好。',
+      f1_l1: '提醒：年检、保险、车船税、换机油', f1_l2: '健康评分和个性化建议', f1_l3: '油耗与费用统计', f1_l4: '扫描行驶证自动填写车辆信息',
+      f2_lbl: 'AI 诊断', f2_h2: '车出故障？描述一下，AI 帮你分析', f2_p: '文字、照片或发动机声音：CarAudit365 给出可能原因和检查建议，方便你给修理师看。',
+      f2_l1: '明确的紧急程度：继续行驶、减速或停车', f2_l2: '按可能性从高到低排列原因', f2_l3: '结果可导出 PDF 或通过 WhatsApp 发给修理师',
+      f3_lbl: '交易市场', f3_h2: '放心买卖', f3_p: '汽车、配件和用品；车辆拥有 CarAudit365 报告时显示「已验证」标志。',
+      f3_l1: '个人和认证商家的广告', f3_l2: '短视频、快拍和内置聊天', f3_l3: '配件可在平台内付款',
+      sec_lbl: '安全', sec_h2: '一路随行', sec1: 'SOS 警报', sec1p: '发生撞击后，你的紧急联系人会收到你的位置。',
+      sec2: '报告事件', sec2p: '盗抢、事故或其他：一键拨打 17、1548、1055 或 14。', sec3: '保险', sec3p: '直达官方保险公司。',
+      sec4: '4 种语言', sec4p: '阿拉伯语、法语、英语和中文，支持浅色和深色模式。',
+      o_lbl: '价格 · Edahabia / CIB', o_h2: '价格简单，无需订阅', o_p: '购买点数，随时使用：1 点 = 1 份完整报告。',
+      o_rep1: '份报告', o_rep: '份报告', o_each: '份', o_secure: '由 Chargily 提供安全支付',
+      dl_lbl: '手机应用', dl_h2: 'CarAudit365 随身带', dl_p: '扫描行驶证、跟踪保养、接收提醒和 SOS 警报：一切尽在应用中。',
+      dl_web: '使用网页版', dl_play: '即将登陆 Google Play', q_h2: '常见问题',
+      q1: '什么是 VIN？', a1: 'VIN 是 17 位车架号，每辆车唯一。它位于行驶证（E 栏）、前挡风玻璃下方和车门立柱上。',
+      q2: '数据从哪里来？', a2: 'CarAudit365 自动查询多个国际数据库（VIN 解码、历史、照片、召回）以及由保养手册汇集的 CarAudit365 数据库。我们从不编造数据：缺失的信息会如实标明。',
+      q3: '可以用阿尔及利亚车牌查询吗？', a3: '可以，前提是车主在 CarAudit365 中允许通过车牌查找其车辆。否则，VIN 查询仍是最可靠的方式。',
+      q4: '如何付款？', a4: '通过 Chargily Pay 使用 Edahabia 或 CIB 卡付款。点数永不过期，且不可退款。',
+      q5: '我的数据受保护吗？', a5: '是的。根据阿尔及利亚关于个人数据保护的第 18-07 号法律，绝不显示车主姓名。',
+      ft_p: '阿尔及利亚和非洲的车辆查询服务。', ft_c: '联系我们', ft_l: '链接', dev_by: '由 SARL ELEGANCE EVENTS 开发'
     }
   };
   var FR = {}, root = document.documentElement;
@@ -132,5 +169,5 @@
 
   var saved = null; try { saved = localStorage.getItem('ca-lang'); } catch (e) {}
   var nav = (navigator.language || 'fr').slice(0, 2);
-  apply(saved || (nav === 'ar' ? 'ar' : nav === 'en' ? 'en' : 'fr'));
+  apply(saved || (nav === 'ar' || nav === 'en' || nav === 'zh' ? nav : 'fr'));
 })();

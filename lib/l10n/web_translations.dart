@@ -15,4 +15,20 @@ const Map<String, Tr> kWebTranslations = {
       'الميكروفون غير متاح: اسمح باستخدام الميكروفون في المتصفح.',
       'Microphone unavailable: allow the microphone in your browser.',
       '麦克风不可用：请在浏览器中允许使用麦克风。'),
+  "Vérifie l'historique d'une voiture avant de l'acheter.": Tr(
+      'تحقّق من تاريخ السيارة قبل شرائها.',
+      'Check a car’s history before you buy it.',
+      '购车前查询车辆历史。'),
+  'Kilométrage, accidents, vol et rappels en un rapport.': Tr(
+      'المسافة المقطوعة والحوادث والسرقة والاستدعاءات في تقرير واحد.',
+      'Mileage, accidents, theft and recalls in one report.',
+      '里程、事故、盗抢和召回，一份报告全掌握。'),
+  "Carnet d'entretien et diagnostic de panne par IA.": Tr(
+      'دفتر الصيانة وتشخيص الأعطال بالذكاء الاصطناعي.',
+      'Maintenance logbook and AI breakdown diagnosis.',
+      '保养手册与 AI 故障诊断。'),
+  'Marketplace de voitures et de pièces vérifiées.': Tr(
+      'سوق للسيارات وقطع الغيار الموثّقة.',
+      'Marketplace for verified cars and parts.',
+      '经过验证的汽车和配件交易市场。'),
 };
