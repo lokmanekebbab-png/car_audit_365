@@ -58,6 +58,7 @@ class SplashScreen extends ConsumerStatefulWidget implements WebWideScreen {
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   static const _bg = Color(0xFF0A0A0A);
+  static const _bgLight = Color(0xFFF4F3EE);
   late final AnimationController _c =
       AnimationController(vsync: this, duration: SplashScreen.total);
   bool _left = false;
@@ -131,8 +132,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   Widget build(BuildContext context) {
     const word = 'CARAUDIT365';
+    // Site web en thème clair : radar sur fond blanc cassé.
+    final light = kIsWeb && Theme.of(context).brightness == Brightness.light;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: light ? _bgLight : _bg,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _leave,
@@ -157,9 +160,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               return Stack(fit: StackFit.expand, children: [
                 Opacity(
                   opacity: _seg(t, 0, .6),
-                  child: CustomPaint(painter: _DotGridPainter(t, center)),
+                  child:
+                      CustomPaint(painter: _DotGridPainter(t, center, light)),
                 ),
-                CustomPaint(painter: _RadarPainter(t, center, radius)),
+                CustomPaint(painter: _RadarPainter(t, center, radius, light)),
                 for (final (label, ang, dist) in SplashScreen.blips)
                   Builder(builder: (_) {
                     final seen = _seen(t, ang);
@@ -179,7 +183,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xCC111111),
+                              color: light
+                                  ? const Color(0xF2FFFFFF)
+                                  : const Color(0xCC111111),
                               borderRadius: BorderRadius.circular(6),
                               border:
                                   Border.all(color: const Color(0x99FFD21F)),
@@ -187,8 +193,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                             child:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                               Text(context.tr(label),
-                                  style: const TextStyle(
-                                      color: Colors.white,
+                                  style: TextStyle(
+                                      color: light ? CaTheme.ink : Colors.white,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600)),
                               const SizedBox(width: 4),
@@ -243,7 +249,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                                         letterSpacing: 5,
                                         color: i < 3
                                             ? CaTheme.yellow
-                                            : Colors.white,
+                                            : light
+                                                ? CaTheme.ink
+                                                : Colors.white,
                                         fontWeight: i < 3
                                             ? FontWeight.w700
                                             : FontWeight.w300)),
@@ -256,8 +264,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     Opacity(
                       opacity: _seg(t, 2.25, 2.75),
                       child: Text(context.tr("Vérifie avant d'acheter"),
-                          style: const TextStyle(
-                              color: Color(0xFFBDBDBD),
+                          style: TextStyle(
+                              color: light
+                                  ? const Color(0xFF6B6B6B)
+                                  : const Color(0xFFBDBDBD),
                               fontSize: 14,
                               letterSpacing: 1)),
                     ),
@@ -279,9 +289,11 @@ class _RadarPainter extends CustomPainter {
   final double t;
   final Offset c;
   final double radius;
-  _RadarPainter(this.t, this.c, this.radius);
+  final bool light;
+  _RadarPainter(this.t, this.c, this.radius, this.light);
 
-  static const _y = Color(0xFFFFD21F);
+  // Jaune un peu plus soutenu sur fond clair pour rester lisible.
+  Color get _y => light ? const Color(0xFFE9B800) : const Color(0xFFFFD21F);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -309,8 +321,10 @@ class _RadarPainter extends CustomPainter {
         radius,
         Paint()
           ..shader = RadialGradient(colors: [
-            const Color(0xFF16140A).withOpacity(appear),
-            const Color(0xFF0A0A0A).withOpacity(appear)
+            (light ? const Color(0xFFFFF6D0) : const Color(0xFF16140A))
+                .withOpacity(appear),
+            (light ? const Color(0xFFF4F3EE) : const Color(0xFF0A0A0A))
+                .withOpacity(appear)
           ]).createShader(Rect.fromCircle(center: c, radius: radius)));
     // Cercles de portée + réticule + graduations.
     final grid = Paint()
@@ -404,14 +418,15 @@ class _RadarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RadarPainter old) => old.t != t;
+  bool shouldRepaint(_RadarPainter old) => old.t != t || old.light != light;
 }
 
 /// Grille de points en perspective qui avance doucement.
 class _DotGridPainter extends CustomPainter {
   final double t;
   final Offset c;
-  _DotGridPainter(this.t, this.c);
+  final bool light;
+  _DotGridPainter(this.t, this.c, this.light);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -426,7 +441,7 @@ class _DotGridPainter extends CustomPainter {
       if (y > size.height) continue;
       final spacing = step * (2.4 - 1.8 * depth);
       final fade = math.max(0.0, 1 - ((y - c.dy).abs() / (size.height * .55)));
-      dot.color = Colors.white.withOpacity(.20 * fade);
+      dot.color = (light ? Colors.black : Colors.white).withOpacity(.20 * fade);
       final rad = .6 + 1.0 * (1 - depth);
       for (var x = c.dx % spacing; x < size.width; x += spacing) {
         canvas.drawCircle(Offset(x, y), rad, dot);
