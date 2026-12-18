@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 // Notifications push (Firebase Cloud Messaging).
 //
 // Le téléphone enregistre son jeton dans push_tokens/{uid}. Quand un
@@ -63,6 +64,8 @@ class FirebasePushService implements PushService {
 
   @override
   Future<void> register(String uid, String lang) async {
+    // Site web : pas de notifications (évite la demande d'autorisation).
+    if (kIsWeb) return;
     if (_registered == '$uid|$lang') return;
     _registered = '$uid|$lang';
     try {

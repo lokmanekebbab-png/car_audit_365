@@ -90,9 +90,13 @@ Future<bool> initFirebase() async {
 
 /// Configuration Firebase du site web (valeurs publiques, non secrètes).
 FirebaseOptions? firebaseWebOptions() {
-  const apiKey = String.fromEnvironment('FIREBASE_WEB_API_KEY');
-  const appId = String.fromEnvironment('FIREBASE_WEB_APP_ID');
-  const sender = String.fromEnvironment('FIREBASE_WEB_SENDER_ID');
+  // Application Web « Site CarAudit365 » (créée le 2026-12-18).
+  const apiKey = String.fromEnvironment('FIREBASE_WEB_API_KEY',
+      defaultValue: 'AIzaSyCR31EN5O8GZInREex3Um6oLhuVDYXZPVM');
+  const appId = String.fromEnvironment('FIREBASE_WEB_APP_ID',
+      defaultValue: '1:20041720710:web:a778e9afef7870a3de4207');
+  const sender = String.fromEnvironment('FIREBASE_WEB_SENDER_ID',
+      defaultValue: '20041720710');
   const project = String.fromEnvironment('FIREBASE_PROJECT_ID',
       defaultValue: 'caraudit365');
   if (apiKey.isEmpty || appId.isEmpty) return null;
@@ -104,7 +108,8 @@ FirebaseOptions? firebaseWebOptions() {
     authDomain: String.fromEnvironment('FIREBASE_WEB_AUTH_DOMAIN',
         defaultValue: '$project.firebaseapp.com'),
     storageBucket: '$project.firebasestorage.app',
-    measurementId: String.fromEnvironment('FIREBASE_WEB_MEASUREMENT_ID'),
+    measurementId: String.fromEnvironment('FIREBASE_WEB_MEASUREMENT_ID',
+        defaultValue: 'G-8Q7X87YJ1Q'),
   );
 }
 
