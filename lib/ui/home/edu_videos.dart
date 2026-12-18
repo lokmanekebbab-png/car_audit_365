@@ -33,31 +33,31 @@ const kEduVideos = <EduVideo>[
       'Freins qui grincent',
       'Plaquettes et disques',
       'Le fonctionnement du frein à disque (étrier, plaquettes, disque), pourquoi les freins grincent ou vibrent, et quand remplacer plaquettes et disques. Un freinage qui grince est un signal à ne jamais ignorer.',
-      Duration(seconds: 53)),
+      Duration(seconds: 51)),
   EduVideo(
       'batterie-a-plat',
       'Batterie à plat',
       'Batterie et alternateur',
       "Le rôle de la batterie et de l'alternateur, les signes d'une batterie faible (démarrage lent, voyant batterie), les causes (bornes oxydées, alternateur, batterie usée) et les bons réflexes avant de la remplacer.",
-      Duration(seconds: 56)),
+      Duration(seconds: 51)),
   EduVideo(
       'embrayage-qui-patine',
       'Embrayage qui patine',
       'Volant moteur, disque et mécanisme',
       "Comment l'embrayage transmet la puissance du moteur à la boîte de vitesses, les signes d'un embrayage qui patine (régime qui monte sans accélération, odeur de brûlé) et les solutions pour le préserver ou le remplacer.",
-      Duration(seconds: 59)),
+      Duration(seconds: 56)),
   EduVideo(
       'courroie-de-distribution',
       'Courroie de distribution',
       'Synchroniser pistons et soupapes',
       'À quoi sert la courroie de distribution, pourquoi sa rupture peut détruire le moteur, et quand la changer (kilométrage ou âge indiqués par le constructeur), avec le galet tendeur et souvent la pompe à eau.',
-      Duration(seconds: 57)),
+      Duration(seconds: 56)),
   EduVideo(
       'huile-moteur',
       "Huile moteur et pression d'huile",
       'Lubrification du moteur',
       "Le rôle de l'huile moteur et de la pompe à huile, ce que signifie le voyant rouge de pression d'huile, les causes (niveau bas, huile usée, fuite, pompe) et l'entretien : niveau régulier, vidange et filtre aux échéances.",
-      Duration(seconds: 53)),
+      Duration(seconds: 54)),
 ];
 
 String _mmss(Duration d) =>

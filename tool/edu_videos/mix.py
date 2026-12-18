@@ -1,5 +1,5 @@
 import json,wave,numpy as np,sys
-S=json.load(open('timeline.json'));SR=16000
+S=json.load(open('timeline.json'));SR=24000
 def rd(f):
     w=wave.open(f);a=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768;return a
 for v in S:
