@@ -3,11 +3,10 @@ import 'l10n.dart';
 /// Traductions du site web www.caraudit365.com (ar, en, zh).
 const Map<String, Tr> kWebTranslations = {
   'Paiement sécurisé': Tr('دفع آمن', 'Secure payment', '安全支付'),
-  "La page de paiement Chargily s'est ouverte dans un nouvel onglet. Revenez ici une fois le paiement terminé.":
-      Tr(
-          'فُتحت صفحة الدفع Chargily في علامة تبويب جديدة. عُد إلى هنا بعد إتمام الدفع.',
-          'The Chargily payment page opened in a new tab. Come back here once the payment is done.',
-          'Chargily 支付页面已在新标签页中打开。付款完成后请返回此处。'),
+  "La page de paiement Chargily s'est ouverte dans un nouvel onglet. Revenez ici une fois le paiement terminé.": Tr(
+      'فُتحت صفحة الدفع Chargily في علامة تبويب جديدة. عُد إلى هنا بعد إتمام الدفع.',
+      'The Chargily payment page opened in a new tab. Come back here once the payment is done.',
+      'Chargily 支付页面已在新标签页中打开。付款完成后请返回此处。'),
   "J'ai terminé": Tr('انتهيت', "I'm done", '我已完成'),
   'Rouvrir la page de paiement':
       Tr('إعادة فتح صفحة الدفع', 'Reopen the payment page', '重新打开支付页面'),
@@ -31,4 +30,20 @@ const Map<String, Tr> kWebTranslations = {
       'سوق للسيارات وقطع الغيار الموثّقة.',
       'Marketplace for verified cars and parts.',
       '经过验证的汽车和配件交易市场。'),
+  'Invité': Tr('ضيف', 'Guest', '访客'),
+  'Connecte-toi pour publier et discuter': Tr(
+      'سجّل الدخول للنشر والمراسلة', 'Sign in to post and chat', '登录后即可发布和聊天'),
+  'Vérifier une voiture': Tr('تحقّق من سيارة', 'Check a car', '查询车辆'),
+  'Entrer un VIN ou une plaque':
+      Tr('أدخل رقم الهيكل أو اللوحة', 'Enter a VIN or plate', '输入 VIN 或车牌'),
+  'Vendeurs vérifiés': Tr('بائعون موثّقون', 'Verified sellers', '认证卖家'),
+  'Confidentialité': Tr('الخصوصية', 'Privacy', '隐私'),
+  'Conditions': Tr('الشروط', 'Terms', '条款'),
+  'Cookies': Tr('ملفات تعريف الارتباط', 'Cookies', 'Cookie'),
+  'Messages': Tr('الرسائل', 'Messages', '消息'),
+  'Développé par SARL ELEGANCE EVENTS': Tr(
+      'تم التطوير بواسطة SARL ELEGANCE EVENTS',
+      'Developed by SARL ELEGANCE EVENTS',
+      '由 SARL ELEGANCE EVENTS 开发'),
+  'Voir tout': Tr('عرض الكل', 'See all', '查看全部'),
 };

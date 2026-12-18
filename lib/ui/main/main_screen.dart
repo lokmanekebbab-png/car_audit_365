@@ -5,6 +5,7 @@ import 'package:caraudit/ui/check/check_screen.dart';
 import 'package:caraudit/account/cloud_backup.dart';
 import 'package:caraudit/ui/home/explore_screen.dart';
 import 'package:caraudit/ui/home/home_feed_screen.dart';
+import 'package:caraudit/ui/home/home_side_column.dart';
 import 'package:caraudit/ui/main/credits_sync.dart';
 import 'package:caraudit/ui/marketplace/marketplace_screen.dart';
 import 'package:caraudit/ui/marketplace/social_screens.dart';
@@ -77,7 +78,7 @@ class MainScreenState extends State<MainScreen> {
                     if (i != _index) setState(() => _index = i);
                   },
                   children: [
-                    tab(680, const HomeFeedScreen()),
+                    tab(1080, const HomeFeedScreen()),
                     tab(1100, const ExploreScreen()),
                     tab(820, const CheckScreen()),
                     tab(960, const MarketplaceScreen()),
@@ -90,7 +91,13 @@ class MainScreenState extends State<MainScreen> {
                           CaSideBar(index: _index, onTap: goTo),
                           VerticalDivider(
                               width: 1, color: context.cs.outlineVariant),
-                          Expanded(child: pages),
+                          Expanded(
+                            child: Stack(children: [
+                              pages,
+                              const PositionedDirectional(
+                                  end: 28, bottom: 24, child: MessagesPill()),
+                            ]),
+                          ),
                         ])
                       : pages,
                   bottomNavigationBar:

@@ -7,6 +7,7 @@ import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/marketplace/reels.dart';
 import 'package:caraudit/report/car_report.dart';
 import 'package:caraudit/report/offers.dart';
+import 'package:caraudit/ui/home/home_side_column.dart';
 import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/chat_screens.dart';
@@ -69,27 +70,36 @@ class HomeFeedScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(homeFeedProvider);
     final now = ref.watch(marketRepositoryProvider).clock();
+    final feed = ListView.builder(
+      key: const Key('home-feed'),
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: items.length + 1,
+      itemBuilder: (context, i) {
+        if (i == 0) return const _FeedHeader();
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: switch (items[i - 1]) {
+              ListingFeedItem(:final listing) =>
+                ListingPost(listing: listing, now: now),
+              ReelFeedItem(:final reel) => ReelPost(reel: reel, now: now),
+            },
+          ),
+        );
+      },
+    );
+    // Site web sur ordinateur : fil au centre, colonne à droite.
+    final side = isWideWeb(context) && MediaQuery.sizeOf(context).width >= 1000;
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView.builder(
-          key: const Key('home-feed'),
-          padding: const EdgeInsets.only(bottom: 24),
-          itemCount: items.length + 1,
-          itemBuilder: (context, i) {
-            if (i == 0) return const _FeedHeader();
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: switch (items[i - 1]) {
-                  ListingFeedItem(:final listing) =>
-                    ListingPost(listing: listing, now: now),
-                  ReelFeedItem(:final reel) => ReelPost(reel: reel, now: now),
-                },
-              ),
-            );
-          },
-        ),
+        child: side
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: feed),
+                const SizedBox(width: 36),
+                const SizedBox(width: 330, child: HomeSideColumn()),
+              ])
+            : feed,
       ),
     );
   }
@@ -265,7 +275,8 @@ class ListingImage extends ConsumerWidget {
       height: height,
       width: double.infinity,
       child: ref.watch(listingPhotoProvider(listing.photos.first)).maybeWhen(
-          data: (b) => Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true),
+          data: (b) =>
+              Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true),
           orElse: () => fallback),
     );
   }
@@ -282,8 +293,7 @@ class ListingPost extends ConsumerWidget {
     final l = listing;
     final fav = ref.watch(marketFavoritesProvider).contains(l.id);
     final verified = l.verifiedAt(now);
-    final reserves =
-        l.inspection != null && l.inspection!.reserves.isNotEmpty;
+    final reserves = l.inspection != null && l.inspection!.reserves.isNotEmpty;
     void open() => marketPush(context, ListingDetailScreen(id: l.id));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _PostHeader(

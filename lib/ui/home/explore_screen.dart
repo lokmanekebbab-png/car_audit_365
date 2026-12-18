@@ -42,14 +42,17 @@ class _ExploreState extends ConsumerState<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final now = ref.watch(marketRepositoryProvider).clock();
-    final items = ref.watch(homeFeedProvider).where((it) => switch (_filter) {
-          ExploreFilter.all => true,
-          ExploreFilter.cars => it is ListingFeedItem,
-          ExploreFilter.inspections =>
-            it is ListingFeedItem && it.listing.inspection != null,
-          ExploreFilter.videos => it is ReelFeedItem,
-          ExploreFilter.parts => false,
-        }).toList();
+    final items = ref
+        .watch(homeFeedProvider)
+        .where((it) => switch (_filter) {
+              ExploreFilter.all => true,
+              ExploreFilter.cars => it is ListingFeedItem,
+              ExploreFilter.inspections =>
+                it is ListingFeedItem && it.listing.inspection != null,
+              ExploreFilter.videos => it is ReelFeedItem,
+              ExploreFilter.parts => false,
+            })
+        .toList();
     final reels = [
       for (final it in items)
         if (it is ReelFeedItem) it.reel
@@ -67,8 +70,8 @@ class _ExploreState extends ConsumerState<ExploreScreen> {
     final tiles = <Widget>[
       for (final it in items)
         switch (it) {
-          ListingFeedItem(:final listing) => _ListingTile(
-              listing: listing, verified: listing.verifiedAt(now)),
+          ListingFeedItem(:final listing) =>
+            _ListingTile(listing: listing, verified: listing.verifiedAt(now)),
           ReelFeedItem(:final reel) => _ReelTile(reel: reel, all: reels),
         },
       for (final a in ads) _PartAdTile(ad: a),
@@ -242,8 +245,8 @@ class _ReelTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: () =>
-            marketPush(context, ReelsFeedScreen(initialId: reel.id, reels: all)),
+        onTap: () => marketPush(
+            context, ReelsFeedScreen(initialId: reel.id, reels: all)),
         child: Stack(fit: StackFit.expand, children: [
           ReelThumb(reel),
           const PositionedDirectional(
@@ -251,8 +254,7 @@ class _ReelTile extends StatelessWidget {
               top: 6,
               child: Icon(Icons.play_arrow_rounded,
                   color: Colors.white, size: 22)),
-          _caption(
-              reel.caption.isNotEmpty ? reel.caption : reel.ownerName,
+          _caption(reel.caption.isNotEmpty ? reel.caption : reel.ownerName,
               icon: Icons.play_circle_outline),
         ]),
       );
@@ -302,8 +304,7 @@ class _ProductTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: () =>
-            marketPush(context, ProductDetailScreen(id: product.id)),
+        onTap: () => marketPush(context, ProductDetailScreen(id: product.id)),
         child: Stack(fit: StackFit.expand, children: [
           _PartIconBox(product.category),
           PositionedDirectional(
