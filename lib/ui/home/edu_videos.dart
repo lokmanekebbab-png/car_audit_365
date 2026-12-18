@@ -58,6 +58,42 @@ const kEduVideos = <EduVideo>[
       'Lubrification du moteur',
       "Le rôle de l'huile moteur et de la pompe à huile, ce que signifie le voyant rouge de pression d'huile, les causes (niveau bas, huile usée, fuite, pompe) et l'entretien : niveau régulier, vidange et filtre aux échéances.",
       Duration(seconds: 54)),
+  EduVideo(
+      "pneus-uses",
+      "Pneus usés",
+      "Pression et usure",
+      "Comment un pneu tient la route (pression d'air, rainures qui évacuent l'eau), les signes d'un pneu dangereux (vibrations, glissade sous la pluie, témoin de pression), leurs causes et quoi faire : pression chaque mois, 1,6 mm de profondeur minimum, contrôle du parallélisme.",
+      Duration(seconds: 49)),
+  EduVideo(
+      "moteur-qui-broute",
+      "Moteur qui broute",
+      "Allumage et injection",
+      "Comment chaque cylindre produit sa puissance (injection, compression, étincelle de la bougie, explosion), pourquoi le moteur tremble ou perd de la puissance (bougie, bobine, injecteur, filtre à air) et quoi faire : lire les codes défaut et remplacer la pièce en cause.",
+      Duration(seconds: 49)),
+  EduVideo(
+      "amortisseurs-fatigues",
+      "Amortisseurs fatigués",
+      "Suspension",
+      "Comment le ressort et l'amortisseur gardent la roue collée à la route, les signes d'une suspension fatiguée (rebonds, plongée au freinage, bruits sourds), leurs causes (fuite d'huile, ressort cassé, silentblocs, coupelle) et quoi faire : contrôle régulier, changement par paire.",
+      Duration(seconds: 49)),
+  EduVideo(
+      "clim-ne-refroidit-plus",
+      "Clim qui ne refroidit plus",
+      "Circuit de climatisation",
+      "Comment fonctionne la climatisation (compresseur, condenseur, évaporateur), pourquoi l'air sort tiède ou sent mauvais (manque de gaz, fuite, compresseur, filtre d'habitacle) et quoi faire : recharge avec recherche de fuite, filtre neuf chaque année, clim utilisée même en hiver.",
+      Duration(seconds: 50)),
+  EduVideo(
+      "voiture-qui-tire",
+      "Voiture qui tire",
+      "Direction et parallélisme",
+      "Comment le volant oriente les roues (crémaillère, biellettes, rotules) et pourquoi elles doivent être alignées, les signes d'une direction déréglée, leurs causes (parallélisme, pression inégale, rotule usée, choc contre un trottoir) et quoi faire : pression, réglage sur banc, rotules neuves.",
+      Duration(seconds: 47)),
+  EduVideo(
+      "fumee-echappement",
+      "Fumée à l'échappement",
+      "Ce que dit sa couleur",
+      "Le trajet des gaz (moteur, catalyseur, silencieux) et ce que dit la couleur de la fumée : bleue = le moteur brûle de l'huile, blanche épaisse = liquide de refroidissement (joint de culasse), noire = trop de carburant (injecteurs, filtre à air). Quoi faire : surveiller les niveaux, tester le joint de culasse, faire un diagnostic.",
+      Duration(seconds: 52)),
 ];
 
 String _mmss(Duration d) =>

@@ -15,7 +15,10 @@ for n,v in enumerate(S,1):
     t=0;tl=[]
     for i,s in enumerate(v['scenes']):
         say=s['say'].replace('Car Audite','CarAudit 365')
-        f=f"./gvoice/{v['id']}_{i}.wav";dur=tts(say,f)
+        f=f"./gvoice/{v['id']}_{i}.wav"
+        if os.path.exists(f):
+            w=wave.open(f);dur=w.getnframes()/w.getframerate()
+        else: dur=tts(say,f)
         lead=LEAD if s['k']=='intro' else 0
         sents=[x for x in re.split(r'(?<=[.!?])\s+',s['say'].replace('Car Audite','CarAudit365')) if x]
         tot=sum(len(x) for x in sents);a=lead;subs=[]

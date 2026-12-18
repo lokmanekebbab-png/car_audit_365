@@ -1,62 +1,458 @@
 [
- {"id":"surchauffe-moteur","title":"Surchauffe moteur","subtitle":"Circuit de refroidissement",
-  "description":"Comment fonctionne le circuit de refroidissement (pompe à eau, thermostat, radiateur), pourquoi un moteur surchauffe et quoi faire : s'arrêter, laisser refroidir, vérifier le niveau de liquide et faire contrôler la pompe, le thermostat et les durites.",
-  "scenes":[
-   {"k":"intro","say":"Surchauffe moteur. Comprendre la panne, et la solution.","cap":""},
-   {"k":"how","say":"Le liquide de refroidissement circule autour du moteur grâce à la pompe à eau. Il capte la chaleur, puis passe dans le radiateur, où l'air le refroidit. Le thermostat s'ouvre quand le moteur est chaud.","cap":"Pompe → moteur → thermostat → radiateur"},
-   {"k":"problem","say":"Si l'aiguille de température monte dans le rouge, ou si de la vapeur sort du capot, le moteur surchauffe.","cap":"Aiguille dans le rouge · vapeur"},
-   {"k":"cause","say":"Les causes les plus fréquentes : une fuite sur une durite, un manque de liquide, une pompe à eau usée, ou un thermostat bloqué fermé.","cap":"Fuite · niveau bas · pompe · thermostat"},
-   {"k":"fix","say":"Arrêtez-vous tout de suite et coupez le moteur. N'ouvrez jamais le bouchon à chaud. Une fois refroidi, complétez le niveau, puis faites contrôler la pompe, le thermostat et les durites.","cap":"Stop · refroidir · niveau · contrôle"},
-   {"k":"outro","say":"Notez chaque intervention dans votre carnet d'entretien Car Audite.","cap":""}
-  ]},
- {"id":"freins-qui-grincent","title":"Freins qui grincent","subtitle":"Plaquettes et disques",
-  "description":"Le fonctionnement du frein à disque (étrier, plaquettes, disque), pourquoi les freins grincent ou vibrent, et quand remplacer plaquettes et disques. Un freinage qui grince est un signal à ne jamais ignorer.",
-  "scenes":[
-   {"k":"intro","say":"Freins qui grincent. Comprendre la panne, et la solution.","cap":""},
-   {"k":"how","say":"Quand vous appuyez sur la pédale, le liquide de frein pousse les pistons de l'étrier. Les plaquettes serrent le disque qui tourne avec la roue, et la voiture ralentit.","cap":"Pédale → étrier → plaquettes → disque"},
-   {"k":"problem","say":"Un grincement métallique, des vibrations dans la pédale, ou une voiture qui tire d'un côté au freinage : vos freins sont fatigués.","cap":"Grincement · vibrations · la voiture tire"},
-   {"k":"cause","say":"Le plus souvent, la garniture des plaquettes est usée jusqu'au métal. Le métal frotte alors sur le disque, qui se raye ou se voile.","cap":"Plaquettes usées · disque rayé ou voilé"},
-   {"k":"fix","say":"Faites remplacer les plaquettes, toujours par paire sur le même essieu. Si le disque est trop fin ou voilé, on le change aussi. Vérifiez enfin le niveau et l'âge du liquide de frein.","cap":"Plaquettes par paire · disques · liquide"},
-   {"k":"outro","say":"Notez chaque intervention dans votre carnet d'entretien Car Audite.","cap":""}
-  ]},
- {"id":"batterie-a-plat","title":"Batterie à plat","subtitle":"Batterie et alternateur",
-  "description":"Le rôle de la batterie et de l'alternateur, les signes d'une batterie faible (démarrage lent, voyant batterie), les causes (bornes oxydées, alternateur, batterie usée) et les bons réflexes avant de la remplacer.",
-  "scenes":[
-   {"k":"intro","say":"Batterie à plat. Comprendre la panne, et la solution.","cap":""},
-   {"k":"how","say":"La batterie fournit le courant pour démarrer. Ensuite, moteur allumé, c'est l'alternateur, entraîné par la courroie, qui produit l'électricité et recharge la batterie.","cap":"Batterie → démarreur · alternateur → batterie"},
-   {"k":"problem","say":"Le moteur tourne lentement au démarrage, les phares faiblissent, ou le voyant batterie s'allume en roulant.","cap":"Démarrage lent · voyant batterie"},
-   {"k":"cause","say":"Les causes : des bornes oxydées, une batterie de plus de quatre ou cinq ans, un alternateur qui ne charge plus, ou un accessoire resté allumé.","cap":"Bornes oxydées · batterie âgée · alternateur"},
-   {"k":"fix","say":"Nettoyez et serrez les bornes. Faites mesurer la tension : environ douze virgule six volts moteur arrêté, et quatorze volts moteur allumé. En dessous, remplacez la batterie ou faites vérifier l'alternateur.","cap":"12,6 V arrêté · 14 V moteur allumé"},
-   {"k":"outro","say":"Notez chaque intervention dans votre carnet d'entretien Car Audite.","cap":""}
-  ]},
- {"id":"embrayage-qui-patine","title":"Embrayage qui patine","subtitle":"Volant moteur, disque et mécanisme",
-  "description":"Comment l'embrayage transmet la puissance du moteur à la boîte de vitesses, les signes d'un embrayage qui patine (régime qui monte sans accélération, odeur de brûlé) et les solutions pour le préserver ou le remplacer.",
-  "scenes":[
-   {"k":"intro","say":"Embrayage qui patine. Comprendre la panne, et la solution.","cap":""},
-   {"k":"how","say":"L'embrayage relie le moteur à la boîte de vitesses. Le mécanisme presse le disque contre le volant moteur : les deux tournent ensemble. Quand vous appuyez sur la pédale, ils se séparent pour changer de vitesse.","cap":"Volant moteur + disque + mécanisme"},
-   {"k":"problem","say":"Le compte-tours monte, mais la voiture n'accélère pas. Vous sentez une odeur de brûlé en côte : l'embrayage patine.","cap":"Le régime monte · la vitesse non"},
-   {"k":"cause","say":"La garniture du disque est usée, ou huileuse. Souvent, c'est le résultat de démarrages en côte trop appuyés, ou du pied posé sur la pédale en roulant.","cap":"Disque usé · pied sur la pédale"},
-   {"k":"fix","say":"Ne laissez pas le pied sur la pédale et démarrez en douceur. Si le patinage est installé, il faut remplacer le kit complet : disque, mécanisme et butée, et contrôler le volant moteur.","cap":"Kit complet : disque, mécanisme, butée"},
-   {"k":"outro","say":"Notez chaque intervention dans votre carnet d'entretien Car Audite.","cap":""}
-  ]},
- {"id":"courroie-de-distribution","title":"Courroie de distribution","subtitle":"Synchroniser pistons et soupapes",
-  "description":"À quoi sert la courroie de distribution, pourquoi sa rupture peut détruire le moteur, et quand la changer (kilométrage ou âge indiqués par le constructeur), avec le galet tendeur et souvent la pompe à eau.",
-  "scenes":[
-   {"k":"intro","say":"Courroie de distribution. Comprendre la panne, et la solution.","cap":""},
-   {"k":"how","say":"La courroie de distribution relie le vilebrequin aux arbres à cames. Elle synchronise les pistons et les soupapes, pour qu'ils ne se touchent jamais. Le galet tendeur la garde bien tendue.","cap":"Vilebrequin ↔ arbres à cames"},
-   {"k":"problem","say":"Une courroie usée se fissure, perd des dents, et peut casser sans prévenir. Moteur en marche, les pistons heurtent alors les soupapes.","cap":"Fissures · dents usées · rupture"},
-   {"k":"cause","say":"La cause : l'âge et les kilomètres. Le caoutchouc durcit avec la chaleur, et un galet ou une pompe à eau qui fuit accélère l'usure.","cap":"Âge · kilométrage · galet · fuite"},
-   {"k":"fix","say":"Respectez l'échéance du constructeur, en kilomètres ou en années, la première atteinte. Changez toujours le kit complet : courroie, galets, et souvent la pompe à eau. C'est bien moins cher qu'un moteur.","cap":"Échéance constructeur · kit complet"},
-   {"k":"outro","say":"Notez chaque intervention dans votre carnet d'entretien Car Audite.","cap":""}
-  ]},
- {"id":"huile-moteur","title":"Huile moteur et pression d'huile","subtitle":"Lubrification du moteur",
-  "description":"Le rôle de l'huile moteur et de la pompe à huile, ce que signifie le voyant rouge de pression d'huile, les causes (niveau bas, huile usée, fuite, pompe) et l'entretien : niveau régulier, vidange et filtre aux échéances.",
-  "scenes":[
-   {"k":"intro","say":"Huile moteur. Comprendre la panne, et la solution.","cap":""},
-   {"k":"how","say":"La pompe aspire l'huile dans le carter et l'envoie sous pression vers les pièces en mouvement. L'huile forme un film qui évite le contact métal contre métal, et elle évacue la chaleur.","cap":"Carter → pompe → filtre → moteur"},
-   {"k":"problem","say":"Si le voyant rouge de pression d'huile s'allume en roulant, arrêtez-vous immédiatement. Sans huile, le moteur peut casser en quelques minutes.","cap":"Voyant rouge = arrêt immédiat"},
-   {"k":"cause","say":"Les causes : un niveau trop bas, une fuite, une huile trop vieille devenue épaisse et noire, ou une pompe à huile défaillante.","cap":"Niveau bas · fuite · huile usée · pompe"},
-   {"k":"fix","say":"Contrôlez le niveau à la jauge, moteur froid, une fois par mois. Faites la vidange et changez le filtre aux échéances prévues. Si le voyant reste allumé avec un bon niveau, ne roulez plus et faites remorquer.","cap":"Jauge · vidange + filtre · remorquage"},
-   {"k":"outro","say":"Notez chaque intervention dans votre carnet d'entretien Car Audite.","cap":""}
-  ]}
+ {
+  "id": "surchauffe-moteur",
+  "title": "Surchauffe moteur",
+  "subtitle": "Circuit de refroidissement",
+  "description": "Comment fonctionne le circuit de refroidissement (pompe à eau, thermostat, radiateur), pourquoi un moteur surchauffe et quoi faire : s'arrêter, laisser refroidir, vérifier le niveau de liquide et faire contrôler la pompe, le thermostat et les durites.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Surchauffe moteur. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "Le liquide de refroidissement circule autour du moteur grâce à la pompe à eau. Il capte la chaleur, puis passe dans le radiateur, où l'air le refroidit. Le thermostat s'ouvre quand le moteur est chaud.",
+    "cap": "Pompe → moteur → thermostat → radiateur"
+   },
+   {
+    "k": "problem",
+    "say": "Si l'aiguille de température monte dans le rouge, ou si de la vapeur sort du capot, le moteur surchauffe.",
+    "cap": "Aiguille dans le rouge · vapeur"
+   },
+   {
+    "k": "cause",
+    "say": "Les causes les plus fréquentes : une fuite sur une durite, un manque de liquide, une pompe à eau usée, ou un thermostat bloqué fermé.",
+    "cap": "Fuite · niveau bas · pompe · thermostat"
+   },
+   {
+    "k": "fix",
+    "say": "Arrêtez-vous tout de suite et coupez le moteur. N'ouvrez jamais le bouchon à chaud. Une fois refroidi, complétez le niveau, puis faites contrôler la pompe, le thermostat et les durites.",
+    "cap": "Stop · refroidir · niveau · contrôle"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "freins-qui-grincent",
+  "title": "Freins qui grincent",
+  "subtitle": "Plaquettes et disques",
+  "description": "Le fonctionnement du frein à disque (étrier, plaquettes, disque), pourquoi les freins grincent ou vibrent, et quand remplacer plaquettes et disques. Un freinage qui grince est un signal à ne jamais ignorer.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Freins qui grincent. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "Quand vous appuyez sur la pédale, le liquide de frein pousse les pistons de l'étrier. Les plaquettes serrent le disque qui tourne avec la roue, et la voiture ralentit.",
+    "cap": "Pédale → étrier → plaquettes → disque"
+   },
+   {
+    "k": "problem",
+    "say": "Un grincement métallique, des vibrations dans la pédale, ou une voiture qui tire d'un côté au freinage : vos freins sont fatigués.",
+    "cap": "Grincement · vibrations · la voiture tire"
+   },
+   {
+    "k": "cause",
+    "say": "Le plus souvent, la garniture des plaquettes est usée jusqu'au métal. Le métal frotte alors sur le disque, qui se raye ou se voile.",
+    "cap": "Plaquettes usées · disque rayé ou voilé"
+   },
+   {
+    "k": "fix",
+    "say": "Faites remplacer les plaquettes, toujours par paire sur le même essieu. Si le disque est trop fin ou voilé, on le change aussi. Vérifiez enfin le niveau et l'âge du liquide de frein.",
+    "cap": "Plaquettes par paire · disques · liquide"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "batterie-a-plat",
+  "title": "Batterie à plat",
+  "subtitle": "Batterie et alternateur",
+  "description": "Le rôle de la batterie et de l'alternateur, les signes d'une batterie faible (démarrage lent, voyant batterie), les causes (bornes oxydées, alternateur, batterie usée) et les bons réflexes avant de la remplacer.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Batterie à plat. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "La batterie fournit le courant pour démarrer. Ensuite, moteur allumé, c'est l'alternateur, entraîné par la courroie, qui produit l'électricité et recharge la batterie.",
+    "cap": "Batterie → démarreur · alternateur → batterie"
+   },
+   {
+    "k": "problem",
+    "say": "Le moteur tourne lentement au démarrage, les phares faiblissent, ou le voyant batterie s'allume en roulant.",
+    "cap": "Démarrage lent · voyant batterie"
+   },
+   {
+    "k": "cause",
+    "say": "Les causes : des bornes oxydées, une batterie de plus de quatre ou cinq ans, un alternateur qui ne charge plus, ou un accessoire resté allumé.",
+    "cap": "Bornes oxydées · batterie âgée · alternateur"
+   },
+   {
+    "k": "fix",
+    "say": "Nettoyez et serrez les bornes. Faites mesurer la tension : environ douze virgule six volts moteur arrêté, et quatorze volts moteur allumé. En dessous, remplacez la batterie ou faites vérifier l'alternateur.",
+    "cap": "12,6 V arrêté · 14 V moteur allumé"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "embrayage-qui-patine",
+  "title": "Embrayage qui patine",
+  "subtitle": "Volant moteur, disque et mécanisme",
+  "description": "Comment l'embrayage transmet la puissance du moteur à la boîte de vitesses, les signes d'un embrayage qui patine (régime qui monte sans accélération, odeur de brûlé) et les solutions pour le préserver ou le remplacer.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Embrayage qui patine. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "L'embrayage relie le moteur à la boîte de vitesses. Le mécanisme presse le disque contre le volant moteur : les deux tournent ensemble. Quand vous appuyez sur la pédale, ils se séparent pour changer de vitesse.",
+    "cap": "Volant moteur + disque + mécanisme"
+   },
+   {
+    "k": "problem",
+    "say": "Le compte-tours monte, mais la voiture n'accélère pas. Vous sentez une odeur de brûlé en côte : l'embrayage patine.",
+    "cap": "Le régime monte · la vitesse non"
+   },
+   {
+    "k": "cause",
+    "say": "La garniture du disque est usée, ou huileuse. Souvent, c'est le résultat de démarrages en côte trop appuyés, ou du pied posé sur la pédale en roulant.",
+    "cap": "Disque usé · pied sur la pédale"
+   },
+   {
+    "k": "fix",
+    "say": "Ne laissez pas le pied sur la pédale et démarrez en douceur. Si le patinage est installé, il faut remplacer le kit complet : disque, mécanisme et butée, et contrôler le volant moteur.",
+    "cap": "Kit complet : disque, mécanisme, butée"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "courroie-de-distribution",
+  "title": "Courroie de distribution",
+  "subtitle": "Synchroniser pistons et soupapes",
+  "description": "À quoi sert la courroie de distribution, pourquoi sa rupture peut détruire le moteur, et quand la changer (kilométrage ou âge indiqués par le constructeur), avec le galet tendeur et souvent la pompe à eau.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Courroie de distribution. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "La courroie de distribution relie le vilebrequin aux arbres à cames. Elle synchronise les pistons et les soupapes, pour qu'ils ne se touchent jamais. Le galet tendeur la garde bien tendue.",
+    "cap": "Vilebrequin ↔ arbres à cames"
+   },
+   {
+    "k": "problem",
+    "say": "Une courroie usée se fissure, perd des dents, et peut casser sans prévenir. Moteur en marche, les pistons heurtent alors les soupapes.",
+    "cap": "Fissures · dents usées · rupture"
+   },
+   {
+    "k": "cause",
+    "say": "La cause : l'âge et les kilomètres. Le caoutchouc durcit avec la chaleur, et un galet ou une pompe à eau qui fuit accélère l'usure.",
+    "cap": "Âge · kilométrage · galet · fuite"
+   },
+   {
+    "k": "fix",
+    "say": "Respectez l'échéance du constructeur, en kilomètres ou en années, la première atteinte. Changez toujours le kit complet : courroie, galets, et souvent la pompe à eau. C'est bien moins cher qu'un moteur.",
+    "cap": "Échéance constructeur · kit complet"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "huile-moteur",
+  "title": "Huile moteur et pression d'huile",
+  "subtitle": "Lubrification du moteur",
+  "description": "Le rôle de l'huile moteur et de la pompe à huile, ce que signifie le voyant rouge de pression d'huile, les causes (niveau bas, huile usée, fuite, pompe) et l'entretien : niveau régulier, vidange et filtre aux échéances.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Huile moteur. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "La pompe aspire l'huile dans le carter et l'envoie sous pression vers les pièces en mouvement. L'huile forme un film qui évite le contact métal contre métal, et elle évacue la chaleur.",
+    "cap": "Carter → pompe → filtre → moteur"
+   },
+   {
+    "k": "problem",
+    "say": "Si le voyant rouge de pression d'huile s'allume en roulant, arrêtez-vous immédiatement. Sans huile, le moteur peut casser en quelques minutes.",
+    "cap": "Voyant rouge = arrêt immédiat"
+   },
+   {
+    "k": "cause",
+    "say": "Les causes : un niveau trop bas, une fuite, une huile trop vieille devenue épaisse et noire, ou une pompe à huile défaillante.",
+    "cap": "Niveau bas · fuite · huile usée · pompe"
+   },
+   {
+    "k": "fix",
+    "say": "Contrôlez le niveau à la jauge, moteur froid, une fois par mois. Faites la vidange et changez le filtre aux échéances prévues. Si le voyant reste allumé avec un bon niveau, ne roulez plus et faites remorquer.",
+    "cap": "Jauge · vidange + filtre · remorquage"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "pneus-uses",
+  "title": "Pneus usés",
+  "subtitle": "Pression et usure",
+  "description": "Comment un pneu tient la route (pression d'air, rainures qui évacuent l'eau), les signes d'un pneu dangereux (vibrations, glissade sous la pluie, témoin de pression), leurs causes et quoi faire : pression chaque mois, 1,6 mm de profondeur minimum, contrôle du parallélisme.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Pneus usés. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "Le pneu est le seul contact entre la voiture et la route. Les rainures de la bande de roulement évacuent l'eau, et l'air sous pression porte tout le poids du véhicule.",
+    "cap": "Air sous pression → bande de roulement → adhérence"
+   },
+   {
+    "k": "problem",
+    "say": "Si le volant vibre, si la voiture glisse sous la pluie, ou si le témoin de pression s'allume, vos pneus sont en danger.",
+    "cap": "Vibrations · glissade sous la pluie · témoin de pression"
+   },
+   {
+    "k": "cause",
+    "say": "Les causes les plus fréquentes : une pression trop basse, un mauvais parallélisme, des amortisseurs fatigués, ou un pneu trop vieux.",
+    "cap": "Pression basse · parallélisme · amortisseurs · pneu trop vieux"
+   },
+   {
+    "k": "fix",
+    "say": "Contrôlez la pression à froid une fois par mois. Remplacez le pneu quand les rainures descendent sous 1,6 millimètre, et faites vérifier le parallélisme.",
+    "cap": "Pression chaque mois · 1,6 mm minimum · parallélisme"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "moteur-qui-broute",
+  "title": "Moteur qui broute",
+  "subtitle": "Allumage et injection",
+  "description": "Comment chaque cylindre produit sa puissance (injection, compression, étincelle de la bougie, explosion), pourquoi le moteur tremble ou perd de la puissance (bougie, bobine, injecteur, filtre à air) et quoi faire : lire les codes défaut et remplacer la pièce en cause.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Moteur qui broute. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "Dans chaque cylindre, l'injecteur envoie le carburant, le piston comprime le mélange, puis la bougie fait une étincelle. L'explosion pousse le piston et fait tourner le moteur.",
+    "cap": "Injection → compression → étincelle → explosion"
+   },
+   {
+    "k": "problem",
+    "say": "Si le moteur tremble au ralenti, manque de puissance, ou si le témoin moteur clignote, un cylindre a des ratés.",
+    "cap": "Tremblements · perte de puissance · témoin moteur"
+   },
+   {
+    "k": "cause",
+    "say": "Les causes les plus fréquentes : une bougie usée, une bobine d'allumage défaillante, un injecteur encrassé, ou un filtre à air bouché.",
+    "cap": "Bougie usée · bobine · injecteur encrassé · filtre à air"
+   },
+   {
+    "k": "fix",
+    "say": "Ne roulez pas longtemps avec un témoin qui clignote, le catalyseur peut être abîmé. Faites lire les codes défaut, puis remplacez les bougies et la pièce en cause.",
+    "cap": "Lire les codes défaut · bougies neuves · pièce en cause"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "amortisseurs-fatigues",
+  "title": "Amortisseurs fatigués",
+  "subtitle": "Suspension",
+  "description": "Comment le ressort et l'amortisseur gardent la roue collée à la route, les signes d'une suspension fatiguée (rebonds, plongée au freinage, bruits sourds), leurs causes (fuite d'huile, ressort cassé, silentblocs, coupelle) et quoi faire : contrôle régulier, changement par paire.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Amortisseurs fatigués. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "Le ressort porte le poids de la voiture, et l'amortisseur freine ses mouvements grâce à l'huile qui passe par de petits clapets. La roue reste ainsi collée à la route.",
+    "cap": "Ressort → amortisseur → roue collée à la route"
+   },
+   {
+    "k": "problem",
+    "say": "Si la voiture rebondit après un dos d'âne, plonge au freinage, ou fait un bruit sourd sur les bosses, les amortisseurs sont fatigués.",
+    "cap": "Rebonds · plongée au freinage · bruits sourds"
+   },
+   {
+    "k": "cause",
+    "say": "Les causes les plus fréquentes : une fuite d'huile de l'amortisseur, un ressort cassé, des silentblocs usés, ou une coupelle abîmée.",
+    "cap": "Fuite d'huile · ressort cassé · silentblocs · coupelle"
+   },
+   {
+    "k": "fix",
+    "say": "Faites contrôler la suspension tous les vingt mille kilomètres. Les amortisseurs se changent toujours par paire, sur le même essieu, pour garder une voiture équilibrée.",
+    "cap": "Contrôle régulier · changement par paire · même essieu"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "clim-ne-refroidit-plus",
+  "title": "Clim qui ne refroidit plus",
+  "subtitle": "Circuit de climatisation",
+  "description": "Comment fonctionne la climatisation (compresseur, condenseur, évaporateur), pourquoi l'air sort tiède ou sent mauvais (manque de gaz, fuite, compresseur, filtre d'habitacle) et quoi faire : recharge avec recherche de fuite, filtre neuf chaque année, clim utilisée même en hiver.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Clim qui ne refroidit plus. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "Le compresseur met le gaz réfrigérant sous pression. Le condenseur, à l'avant, le refroidit. Puis l'évaporateur, derrière le tableau de bord, capte la chaleur de l'habitacle.",
+    "cap": "Compresseur → condenseur → évaporateur"
+   },
+   {
+    "k": "problem",
+    "say": "Si l'air sort tiède, si une mauvaise odeur apparaît, ou si le compresseur fait du bruit, la clim est en panne.",
+    "cap": "Air tiède · mauvaise odeur · bruit du compresseur"
+   },
+   {
+    "k": "cause",
+    "say": "Les causes les plus fréquentes : un manque de gaz, une fuite sur le circuit, un compresseur usé, ou un filtre d'habitacle encrassé.",
+    "cap": "Manque de gaz · fuite · compresseur · filtre habitacle"
+   },
+   {
+    "k": "fix",
+    "say": "Faites recharger la clim tous les deux ans, avec une recherche de fuite. Changez le filtre d'habitacle chaque année, et faites tourner la clim même en hiver.",
+    "cap": "Recharge et recherche de fuite · filtre neuf · clim en hiver"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "voiture-qui-tire",
+  "title": "Voiture qui tire",
+  "subtitle": "Direction et parallélisme",
+  "description": "Comment le volant oriente les roues (crémaillère, biellettes, rotules) et pourquoi elles doivent être alignées, les signes d'une direction déréglée, leurs causes (parallélisme, pression inégale, rotule usée, choc contre un trottoir) et quoi faire : pression, réglage sur banc, rotules neuves.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Voiture qui tire. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "Quand vous tournez le volant, la crémaillère pousse les biellettes, qui orientent les roues. En ligne droite, les deux roues avant doivent être parfaitement parallèles.",
+    "cap": "Volant → crémaillère → biellettes → roues"
+   },
+   {
+    "k": "problem",
+    "say": "Si la voiture part d'un côté quand vous lâchez le volant, ou si le volant est de travers en ligne droite, la direction est déréglée.",
+    "cap": "Tire d'un côté · volant de travers · pneus usés d'un côté"
+   },
+   {
+    "k": "cause",
+    "say": "Les causes les plus fréquentes : un parallélisme déréglé, une pression différente entre les deux pneus, une rotule usée, ou un choc contre un trottoir.",
+    "cap": "Parallélisme · pression inégale · rotule usée · choc trottoir"
+   },
+   {
+    "k": "fix",
+    "say": "Vérifiez d'abord la pression des pneus. Puis faites régler le parallélisme sur un banc, et remplacez les rotules qui ont du jeu.",
+    "cap": "Pression · réglage sur banc · rotules neuves"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ },
+ {
+  "id": "fumee-echappement",
+  "title": "Fumée à l'échappement",
+  "subtitle": "Ce que dit sa couleur",
+  "description": "Le trajet des gaz (moteur, catalyseur, silencieux) et ce que dit la couleur de la fumée : bleue = le moteur brûle de l'huile, blanche épaisse = liquide de refroidissement (joint de culasse), noire = trop de carburant (injecteurs, filtre à air). Quoi faire : surveiller les niveaux, tester le joint de culasse, faire un diagnostic.",
+  "scenes": [
+   {
+    "k": "intro",
+    "say": "Fumée à l'échappement. Comprendre la panne, et la solution.",
+    "cap": ""
+   },
+   {
+    "k": "how",
+    "say": "Le moteur brûle un mélange d'air et de carburant. Les gaz passent par le catalyseur et le silencieux, puis sortent presque invisibles.",
+    "cap": "Moteur → catalyseur → silencieux → sortie"
+   },
+   {
+    "k": "problem",
+    "say": "Si une fumée épaisse sort de l'échappement, sa couleur vous dit d'où vient la panne.",
+    "cap": "Fumée bleue · fumée blanche · fumée noire"
+   },
+   {
+    "k": "cause",
+    "say": "Fumée bleue : le moteur brûle de l'huile. Fumée blanche et épaisse : du liquide de refroidissement, souvent le joint de culasse. Fumée noire : trop de carburant, à cause des injecteurs ou du filtre à air.",
+    "cap": "Bleue : huile · blanche : liquide · noire : carburant"
+   },
+   {
+    "k": "fix",
+    "say": "Surveillez les niveaux d'huile et de liquide. Une fumée blanche épaisse impose un arrêt rapide et un test du joint de culasse. Faites un diagnostic avant que le moteur ne casse.",
+    "cap": "Contrôler les niveaux · test joint de culasse · diagnostic"
+   },
+   {
+    "k": "outro",
+    "say": "Notez chaque intervention dans votre carnet d'entretien Car Audite.",
+    "cap": ""
+   }
+  ]
+ }
 ]

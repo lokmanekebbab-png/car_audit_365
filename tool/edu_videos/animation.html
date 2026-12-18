@@ -259,6 +259,191 @@ T['huile-moteur']=(mode,t,sp,focus)=>{
   txt('JAUGE',DX,DY+136,16,MUTE,500,'center','JB');
 };
 
+// ---------------------------------------------------------- Sujets 7 à 12
+ICON.tire=function(){x.beginPath();x.arc(0,2,20,Math.PI*.2,Math.PI*.8,true);x.stroke();x.beginPath();x.moveTo(-20,14);x.lineTo(20,14);x.stroke();x.fillRect(-2,-10,4,12);x.fillRect(-2,6,4,4)};
+ICON.engine=function(){x.beginPath();x.moveTo(-24,-8);x.lineTo(-12,-8);x.lineTo(-12,-14);x.lineTo(8,-14);x.lineTo(8,-8);x.lineTo(16,-8);x.lineTo(22,-2);x.lineTo(28,-2);x.lineTo(28,10);x.lineTo(22,10);x.lineTo(16,16);x.lineTo(-24,16);x.closePath();x.stroke()};
+ICON.fuel=function(){rr(-16,-18,22,36,3);x.stroke();x.fillRect(-12,-14,14,10);x.beginPath();x.moveTo(6,-6);x.lineTo(16,-2);x.lineTo(16,12);x.stroke()};
+function label(s,X,Y0,col=MUTE){txt(s,X,Y0,18,col,500,'center','JB');}
+function smoke(X,Y0,t,col,a=.6,n=8){for(let i=0;i<n;i++){const ph=(t*.7+i/n)%1;x.globalAlpha=a*(1-ph*.9);x.fillStyle=col;circle(X-10+ph*30+Math.sin(ph*5+i)*22,Y0-ph*300,14+ph*52);x.fill()}x.globalAlpha=1;}
+function coil(x0,y0,x1,y1,n,w,col,lw=8,broken=false){x.strokeStyle=col;x.lineWidth=lw;x.lineCap='round';x.beginPath();for(let i=0;i<=n*2;i++){const f=i/(n*2);const xx=x0+(x1-x0)*f+(i%2?w:-w)*(i===0||i===n*2?0:1),yy=y0+(y1-y0)*f;if(broken&&Math.abs(f-.5)<.07){x.stroke();x.beginPath();continue}if(i===0)x.moveTo(xx,yy);else x.lineTo(xx,yy)}x.stroke();}
+
+// 7. Pneus
+T['pneus-uses']=(mode,t,sp,focus)=>{
+  const worn=mode==='bad';const low=worn&&(focus<0||focus===0),al=worn&&focus===1,shock=worn&&focus===2,old=worn&&focus===3;
+  const cx=230,R=165,gy=640;const bounce=shock?Math.abs(Math.sin(t*7))*28:0;const cy=gy-R-bounce+(low?14:0);
+  x.fillStyle='#262626';x.fillRect(30,gy,420,8);x.fillStyle='#3a3a3a';for(let i=0;i<7;i++){const xx=((i*90-t*200)%630+630)%630-90;x.fillRect(xx,gy+26,50,6)}
+  const rot=t*5;x.save();x.translate(cx,cy);if(low)x.scale(1.05,.92);
+  const drawT=()=>{circle(0,0,R);x.fillStyle=worn?'#241a18':'#202020';x.fill();x.lineWidth=5;x.strokeStyle=worn&&(low||old||al||focus<0)?RED:MET2;x.stroke()};
+  if(low||old)bad(t,drawT);else drawT();
+  x.save();x.rotate(rot);x.fillStyle='#3a3a3a';const bl=worn?6:18;for(let i=0;i<28;i++){x.save();x.rotate(i*Math.PI/14);x.fillRect(R-bl-3,-9,bl,18);x.restore()}
+  if(old){x.strokeStyle=RED;x.lineWidth=2.5;for(let i=0;i<12;i++){x.save();x.rotate(i*.52);x.beginPath();x.moveTo(R*.66,0);x.lineTo(R*.72,7);x.lineTo(R*.79,-5);x.lineTo(R*.84,3);x.stroke();x.restore()}}
+  x.restore();circle(0,0,R*.56);x.fillStyle='#3a3f45';x.fill();spokes(0,0,R*.52,5,rot,'#5e666f',16);circle(0,0,R*.13);x.fillStyle=MET;x.fill();x.restore();
+  if(mode==='how'||mode==='ok')drops(cx+R+10,gy-10,t,BLUE,3,40);
+  if(shock){x.strokeStyle=RED;x.lineWidth=4;for(let i=0;i<3;i++){x.globalAlpha=.8-i*.25;x.beginPath();x.moveTo(cx-60,cy-R-20-i*16);x.lineTo(cx+60,cy-R-20-i*16);x.stroke()}x.globalAlpha=1}
+  label('PNEU',cx,gy+70);
+  // profil de la bande de roulement
+  const PX=470,PY=210,PW=200;txt('PROFIL',PX+PW/2,PY-30,18,MUTE,500,'center','JB');
+  const dep=worn?(al?[60,40,18,6]:[14,12,12,14]):[64,64,64,64];
+  rr(PX,PY+80,PW,90,10);x.fillStyle='#2a2a2a';x.fill();
+  const gw=PW/4;for(let i=0;i<4;i++){const h=dep[i];x.fillStyle=worn&&(h<20)?'#4a2420':'#333';rr(PX+i*gw+6,PY+80-h,gw-12,h+6,6);x.fill();}
+  if(mode==='how'){x.fillStyle=BLUE;for(let i=0;i<3;i++){const ph=(t*1.4+i/3)%1;x.globalAlpha=1-ph;circle(PX+gw*(i+1),PY+70-ph*50,6);x.fill()}x.globalAlpha=1}
+  const mm=worn?(al?'1 mm · usure d\'un côté':'1 mm'):'8 mm';x.save();if(worn)glow(RED,14);txt(mm,PX+PW/2,PY+215,al?20:30,worn?RED:GREEN,700,'center','JB');x.restore();noglow();
+  // pression
+  const v=low?.22:.6;gauge(560,600,80,v,'BAR',false);txt(low?'1,4':'2,2',560,660,26,low?RED:WHITE,700,'center','JB');
+  light(170,790,low&&Math.sin(t*8)>0,ICON.tire,Y);
+};
+
+// 8. Ratés d'allumage
+T['moteur-qui-broute']=(mode,t,sp,focus)=>{
+  const worn=mode==='bad';const dead=worn?1:-1;const sh=worn?Math.sin(t*37)*4:0;
+  x.save();x.translate(sh,0);
+  const xs=[180,300,420,540],TOP=250,CR=620,ph=[0,Math.PI,Math.PI*1.5,Math.PI*.5];const sp1=worn?5:6;
+  rr(110,TOP-40,500,CR-TOP+90,22);x.fillStyle='#181818';x.fill();x.strokeStyle=MET2;x.lineWidth=4;x.stroke();
+  // filtre à air
+  const fBad=worn&&focus===3;const drawF=()=>{rr(20,TOP-60,80,120,10);x.fillStyle=fBad?'#3a2a18':PANEL;x.fill();x.strokeStyle=fBad?RED:MET2;x.lineWidth=4;x.stroke();x.strokeStyle=fBad?'#6b4a20':'#444';x.lineWidth=2;for(let i=1;i<8;i++){x.beginPath();x.moveTo(26,TOP-60+i*15);x.lineTo(94,TOP-60+i*15);x.stroke()}};
+  if(fBad)bad(t,drawF);else drawF();label('FILTRE',60,TOP+90);
+  if(!fBad)flow([[60,TOP-60],[60,TOP-100],[180,TOP-100]],t,'rgba(200,220,255,.7)',80,22,4);
+  xs.forEach((cx,i)=>{
+    const a=t*sp1+ph[i];const pin=[cx+Math.sin(a)*34,CR-Math.cos(a)*34];const py=TOP+20+(1-Math.cos(a))/2*150;
+    rr(cx-46,TOP,92,300,8);x.fillStyle='#101010';x.fill();x.strokeStyle='#333';x.lineWidth=3;x.stroke();
+    const cyc=((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+    const fire=i!==dead&&cyc<1.3;
+    if(fire){const k=1-cyc/1.3;x.save();glow('#FF8A3D',40*k);x.fillStyle=`rgba(255,${120+80*k|0},40,${.85*k})`;x.fillRect(cx-42,TOP+4,84,py-TOP-6);x.restore();noglow();}
+    if(i===dead&&cyc<1.3){x.fillStyle='rgba(255,77,61,.18)';x.fillRect(cx-42,TOP+4,84,py-TOP-6)}
+    x.strokeStyle=MET;x.lineWidth=10;x.lineCap='round';x.beginPath();x.moveTo(cx,py+30);x.lineTo(...pin);x.stroke();
+    rr(cx-40,py,80,54,6);x.fillStyle=MET;x.fill();x.fillStyle=MET2;x.fillRect(cx-40,py+12,80,4);x.fillRect(cx-40,py+22,80,4);
+    circle(cx,CR,40);x.strokeStyle='#3a3a3a';x.lineWidth=6;x.stroke();
+    // bougie + bobine
+    const pBad=i===dead&&focus===0,cBad=i===dead&&focus===1,iBad=i===dead&&focus===2;
+    const drawC=()=>{rr(cx-22,TOP-92,44,46,8);x.fillStyle=cBad?'#3a1512':'#2b2b2b';x.fill();x.strokeStyle=cBad?RED:Y;x.lineWidth=3;x.stroke()};
+    if(cBad)bad(t,drawC);else drawC();
+    const drawP=()=>{x.fillStyle=pBad?RED:'#DDD';x.fillRect(cx-7,TOP-46,14,34);x.fillStyle=pBad?RED:MET;x.fillRect(cx-3,TOP-12,6,14)};
+    if(pBad)bad(t,drawP);else drawP();
+    if(i!==dead&&cyc<.35){x.save();glow(Y,25);x.strokeStyle=Y;x.lineWidth=3;for(let k=0;k<5;k++){const aa=k*1.25+t*20;x.beginPath();x.moveTo(cx,TOP+6);x.lineTo(cx+Math.cos(aa)*18,TOP+6+Math.abs(Math.sin(aa))*16);x.stroke()}x.restore();noglow()}
+    // injecteur
+    const drawI=()=>{x.save();x.translate(cx+50,TOP-6);x.rotate(.6);x.fillStyle=iBad?RED:MET2;x.fillRect(-6,-34,12,40);x.restore()};
+    if(iBad)bad(t,drawI);else drawI();
+    if(cyc>3.6&&cyc<4.4&&!(iBad)){x.fillStyle=OIL;x.globalAlpha=.8;for(let k=0;k<6;k++){circle(cx+30-k*6+Math.sin(k)*4,TOP+8+k*5,3);x.fill()}x.globalAlpha=1}
+    if(iBad){drops(cx+44,TOP+4,t,OIL,2,26)}
+    txt(String(i+1),cx,TOP+282,20,i===dead?RED:MUTE,700,'center','JB');
+  });
+  label('BOBINES',650,TOP-70);label('BOUGIES',650,TOP-30);
+  x.restore();
+  light(600,760,worn&&Math.sin(t*8)>0,ICON.engine,OIL);
+  gauge(330,780,70,worn?.25+.04*Math.sin(t*23):.28,'TR/MIN',false);
+};
+
+// 9. Amortisseurs
+T['amortisseurs-fatigues']=(mode,t,sp,focus)=>{
+  const worn=mode==='bad';const P=3,tau=t%P;
+  const lift=tau<.45?Math.sin(tau/.45*Math.PI)*42:0;
+  const k=worn?.55:4.2;const body=tau>.15?(worn?36:26)*Math.exp(-k*(tau-.15))*Math.sin(9*(tau-.15)):0;
+  const GY=700,WX=260,WR=86;const wy=GY-WR-lift;const by=330-body;
+  // route + bosse
+  x.fillStyle='#262626';x.fillRect(20,GY,680,8);const bx=WX+(.22-tau)*900;x.fillStyle='#3a3a3a';x.beginPath();x.ellipse(bx,GY,70,40,0,Math.PI,0);x.fill();
+  // caisse
+  x.save();x.beginPath();x.moveTo(30,by+80);x.lineTo(30,by-10);x.quadraticCurveTo(60,by-60,160,by-70);x.lineTo(430,by-70);x.lineTo(470,by+80);x.closePath();x.fillStyle='#1f2226';x.fill();x.strokeStyle=MET2;x.lineWidth=4;x.stroke();x.restore();
+  label('CAISSE',250,by-30);
+  // coupelle
+  const cpBad=worn&&focus===3;const drawCp=()=>{rr(WX-50,by+60,100,20,6);x.fillStyle=cpBad?RED:MET};if(cpBad)bad(t,()=>{drawCp();x.fill()});else{drawCp();x.fill()}
+  // ressort + amortisseur
+  const top=by+80,bot=wy-WR*.2;const sBad=worn&&focus===1;
+  x.fillStyle='#2b2b2b';x.fillRect(WX-14,top,28,(bot-top)*.55);x.fillStyle=MET;x.fillRect(WX-6,top,12,bot-top);
+  rr(WX-18,top+(bot-top)*.45,36,(bot-top)*.55,6);x.fillStyle=worn&&focus===0?'#3a2a18':'#444a50';x.fill();
+  if(sBad)bad(t,()=>coil(WX,top+6,WX,bot-6,7,40,RED,8,true));else coil(WX,top+6,WX,bot-6,7,40,Y,8);
+  if(worn&&focus===0)drops(WX+14,top+(bot-top)*.7,t,OIL,3,60);
+  // silentblocs
+  const sbBad=worn&&focus===2;for(const [xx,yy] of [[WX,top],[WX,bot]]){const d=()=>{circle(xx,yy,12);x.fillStyle=sbBad?RED:'#222';x.fill();x.strokeStyle=sbBad?RED:MET;x.lineWidth=3;x.stroke()};if(sbBad)bad(t,d);else d()}
+  // roue
+  circle(WX,wy,WR);x.fillStyle='#1c1c1c';x.fill();x.strokeStyle=MET2;x.lineWidth=5;x.stroke();circle(WX,wy,WR*.55);x.fillStyle='#3a3f45';x.fill();spokes(WX,wy,WR*.5,5,t*6,'#5e666f',10);
+  label('RESSORT',WX+120,top+40);
+  // coupe de l'amortisseur
+  const AX=590,AT=190,AH=400;txt('AMORTISSEUR',AX,AT+AH+(worn&&(focus<0||focus===0)?58:28),18,MUTE,500,'center','JB');
+  rr(AX-48,AT,96,AH,14);x.fillStyle=PANEL;x.fill();x.strokeStyle=worn?RED:MET2;x.lineWidth=4;x.stroke();
+  const lvl=worn&&(focus<0||focus===0)?.45:.88;x.fillStyle=OIL;x.globalAlpha=.75;x.fillRect(AX-44,AT+AH*(1-lvl),88,AH*lvl-4);x.globalAlpha=1;
+  const pY=AT+AH*.45+body*2.2;x.fillStyle=MET;x.fillRect(AX-6,AT-40,12,pY-AT+40);rr(AX-44,pY,88,22,4);x.fillStyle=MET;x.fill();
+  x.fillStyle=PANEL;for(const dx of[-22,0,22]){circle(AX+dx,pY+11,5);x.fill()}
+  if(!worn){const dir=Math.sign(Math.cos(9*(tau-.15)))||1;x.fillStyle=WHITE;for(let i=0;i<3;i++){const ph=(t*2+i/3)%1;x.globalAlpha=1-ph;circle(AX-22+i*22,pY+11-dir*(14+ph*30),3);x.fill()}x.globalAlpha=1}
+  if(worn&&(focus<0||focus===0))txt('HUILE ↓',AX,AT+AH+28,18,RED,700,'center','JB');
+};
+
+// 10. Climatisation
+T['clim-ne-refroidit-plus']=(mode,t,sp,focus)=>{
+  const worn=mode==='bad';const gas=worn&&(focus<0||focus===0||focus===1)?.3:1;
+  const C=[170,600],CD=[70,180,260,130],EV=[450,380,200,150];
+  const hot=[[C[0],C[1]-55],[C[0],CD[1]+CD[3]+20],[CD[0]+CD[2]/2,CD[1]+CD[3]+20]];
+  const cold=[[CD[0]+CD[2],CD[1]+CD[3]/2],[EV[0]+EV[2]/2,CD[1]+CD[3]/2],[EV[0]+EV[2]/2,EV[1]]];
+  const back=[[EV[0]+EV[2]/2,EV[1]+EV[3]],[EV[0]+EV[2]/2,C[1]],[C[0]+55,C[1]]];
+  for(const p of[hot,cold,back])pipe(p,20,'#2f2f2f');
+  flow(hot,t,'#FF8A3D',80,24,5,gas);flow(cold,t,BLUE,80,24,5,gas);flow(back,t,'#9fd3ff',80,24,5,gas);
+  // condenseur
+  rr(...CD,12);x.fillStyle=PANEL;x.fill();x.strokeStyle=MET2;x.lineWidth=4;x.stroke();x.strokeStyle='#3a3a3a';x.lineWidth=3;for(let i=1;i<10;i++){x.beginPath();x.moveTo(CD[0]+i*CD[2]/10,CD[1]+8);x.lineTo(CD[0]+i*CD[2]/10,CD[1]+CD[3]-8);x.stroke()}
+  label('CONDENSEUR',CD[0]+CD[2]/2,CD[1]-24);
+  // évaporateur
+  rr(...EV,12);x.fillStyle=PANEL;x.fill();x.strokeStyle=MET2;x.lineWidth=4;x.stroke();x.strokeStyle='#3a3a3a';x.lineWidth=3;for(let i=1;i<8;i++){x.beginPath();x.moveTo(EV[0]+8,EV[1]+i*EV[3]/8);x.lineTo(EV[0]+EV[2]-8,EV[1]+i*EV[3]/8);x.stroke()}
+  label('ÉVAPORATEUR',EV[0]+EV[2]/2,EV[1]-24);
+  // filtre habitacle
+  const fBad=worn&&focus===3;const drawF=()=>{rr(EV[0]+EV[2]+8,EV[1]+10,22,EV[3]-20,6);x.fillStyle=fBad?'#4a3418':'#2b2b2b';x.fill();x.strokeStyle=fBad?RED:MET2;x.lineWidth=3;x.stroke()};if(fBad)bad(t,drawF);else drawF();
+  // air soufflé
+  const warm=worn;const ac=warm?'#FF8A3D':BLUE;x.strokeStyle=ac;x.lineWidth=5;x.lineCap='round';
+  for(let i=0;i<3;i++){const ph=(t*1.3+i/3)%1;x.globalAlpha=(1-ph)*(fBad?.4:1);const yy=EV[1]+EV[3]+30+i*26;x.beginPath();x.moveTo(EV[0]+20+ph*40,yy);x.lineTo(EV[0]+120+ph*40,yy);x.lineTo(EV[0]+105+ph*40,yy-10);x.stroke()}x.globalAlpha=1;
+  label('HABITACLE',EV[0]+100,EV[1]+EV[3]+120);
+  x.save();if(warm)glow(RED,16);txt(warm?'24 °C':'6 °C',EV[0]+100,EV[1]+EV[3]+180,48,warm?RED:BLUE,700,'center');x.restore();noglow();
+  // compresseur
+  const cBad=worn&&focus===2;const drawC=()=>{circle(...C,55);x.fillStyle=PANEL;x.fill();x.lineWidth=5;x.strokeStyle=cBad?RED:Y;x.stroke();spokes(...C,46,6,t*(cBad?.8:7),cBad?RED:Y,6)};
+  if(cBad){x.save();x.translate(Math.sin(t*40)*3,0);bad(t,drawC);x.restore()}else drawC();
+  label('COMPRESSEUR',C[0],C[1]+84);
+  if(worn&&(focus===1)){bad(t,()=>{x.fillStyle=RED;circle(EV[0]+EV[2]/2,C[1]-80,9);x.fill()});smoke(EV[0]+EV[2]/2+14,C[1]-90,t,'#cfe8ff',.35,5)}
+};
+
+// 11. Voiture qui tire
+T['voiture-qui-tire']=(mode,t,sp,focus)=>{
+  const worn=mode==='bad';const toe=worn&&(focus<0||focus===0||focus===3)?.22:0;const press=worn&&focus===1,joint=worn&&focus===2,curb=worn&&focus===3;
+  const drift=worn?-.08:0;const cx=360,cy=440;
+  // marquage au sol
+  x.fillStyle='#2a2a2a';for(const xx of[150,570])for(let i=0;i<8;i++){const yy=((i*110+t*240)%880)+40;x.fillRect(xx-4,yy,8,60)}
+  // trajectoire
+  x.strokeStyle=worn?RED:GREEN;x.lineWidth=5;x.setLineDash([14,12]);x.lineDashOffset=-t*40;x.beginPath();x.moveTo(cx,cy-250);x.quadraticCurveTo(cx,cy-330,cx+(worn?-130:0),cy-380);x.stroke();x.setLineDash([]);
+  x.save();x.translate(cx,cy);x.rotate(drift);
+  rr(-120,-230,240,460,60);x.fillStyle='#1f2226';x.fill();x.strokeStyle=MET2;x.lineWidth=4;x.stroke();
+  // roues
+  const W0=[[-140,-150],[140,-150],[-140,150],[140,150]];
+  W0.forEach(([wx,wy],i)=>{x.save();x.translate(wx,wy);let a=0;if(i===0)a=-toe;if(joint&&i===0)a=Math.sin(t*14)*.12;x.rotate(a);const isBad=(i===0&&(toe||joint||curb))||(press&&i===1);
+    const d=()=>{rr(-20,-44,40,88,10);x.fillStyle=press&&i===1?'#3a1512':'#151515';x.fill();x.strokeStyle=isBad?RED:MET;x.lineWidth=4;x.stroke()};if(isBad)bad(t,d);else d();
+    if(press&&i===1){x.restore();txt('1,6 bar',wx+70,wy-60,20,RED,700,'center','JB');return}x.restore();});
+  if(press)txt('2,2 bar',-210,-210,20,WHITE,700,'center','JB');
+  // crémaillère + biellettes
+  const rack=worn?-8:Math.sin(t*1.2)*14*(mode==='how'?1:0);
+  x.fillStyle=MET2;x.fillRect(-80+rack,-160,160,14);
+  x.strokeStyle=MET;x.lineWidth=7;x.beginPath();x.moveTo(-80+rack,-153);x.lineTo(-122,-150);x.moveTo(80+rack,-153);x.lineTo(122,-150);x.stroke();
+  for(const s of[-1,1]){const d=()=>{circle(s*122,-150,9);x.fillStyle=joint&&s<0?RED:Y;x.fill()};if(joint&&s<0)bad(t,d);else d()}
+  // volant
+  const wa=worn?-.35:rack*.04;x.save();x.translate(-50,-40);x.rotate(wa);circle(0,0,40);x.strokeStyle=worn?RED:Y;x.lineWidth=8;x.stroke();x.fillStyle=worn?RED:Y;x.fillRect(-4,-40,8,22);x.fillRect(-40,-3,80,6);x.restore();
+  x.strokeStyle='#3a3a3a';x.lineWidth=6;x.beginPath();x.moveTo(-50,-40);x.lineTo(-20,-146);x.stroke();
+  x.restore();
+  if(curb){x.fillStyle='#555';x.fillRect(40,cy-270,40,140);x.save();glow(RED,20);x.strokeStyle=RED;x.lineWidth=4;for(let i=0;i<8;i++){const a=i*Math.PI/4+t*2;x.beginPath();x.moveTo(110+Math.cos(a)*14,cy-200+Math.sin(a)*14);x.lineTo(110+Math.cos(a)*30,cy-200+Math.sin(a)*30);x.stroke()}x.restore();noglow()}
+  label(worn?'LA VOITURE TIRE':'TRAJECTOIRE DROITE',cx,cy+300,worn?RED:GREEN);
+};
+
+// 12. Fumée
+T['fumee-echappement']=(mode,t,sp,focus)=>{
+  const worn=mode==='bad';const f=focus>=0?focus:Math.floor(t/1.6)%3;
+  const COL=['#7fa3ff','#F2F2F2','#151515'];const col=worn?COL[f]:'#cccccc';
+  // ciel / fond derrière la fumée
+  const g=x.createLinearGradient(0,150,0,560);g.addColorStop(0,'#3d444d');g.addColorStop(1,'#59626d');rr(430,150,260,430,24);x.fillStyle=g;x.fill();
+  // moteur
+  const hot=worn;x.save();if(hot)glow(f===0?BLUE:f===1?WHITE:OIL,24);rr(50,230,210,190,18);x.fillStyle='#1d1d1d';x.fill();x.restore();noglow();x.strokeStyle=hot?RED:MET2;x.lineWidth=4;rr(50,230,210,190,18);x.stroke();
+  for(let i=0;i<4;i++){rr(66+i*48,250,36,80,8);x.fillStyle='#2b2b2b';x.fill()}label('MOTEUR',155,395);
+  // ligne
+  const P=[[230,420],[230,640],[660,640],[660,560]];pipe(P,26,'#2f2f2f');
+  flow(P,t,worn?col:'rgba(220,220,220,.5)',90,24,5,worn?1:.6);
+  rr(300,606,110,68,30);x.fillStyle=PANEL;x.fill();x.strokeStyle=MET2;x.lineWidth=4;x.stroke();label('CATALYSEUR',355,700);
+  rr(460,600,130,80,14);x.fillStyle=PANEL;x.fill();x.strokeStyle=MET2;x.lineWidth=4;x.stroke();label('SILENCIEUX',525,706);
+  if(worn)smoke(660,540,t,col,f===2?.85:.75,9);else smoke(660,540,t,'#dddddd',.12,6);
+  if(worn){const ic=[ICON.oil,ICON.temp,ICON.fuel][f];light(160,790,Math.sin(t*8)>0,ic,[BLUE,WHITE,OIL][f]);
+    txt(['HUILE','LIQUIDE','CARBURANT'][f],360,790,30,[BLUE,WHITE,OIL][f],700,'left','JB');}
+};
+
 // ---------------------------------------------------------- Mise en page
 const STEP={how:'COMMENT ÇA MARCHE',problem:'LA PANNE',cause:'LES CAUSES',fix:'LA SOLUTION'};
 function frame(t){
