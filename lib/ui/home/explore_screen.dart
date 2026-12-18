@@ -6,6 +6,7 @@ import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/marketplace/pro_models.dart';
 import 'package:caraudit/marketplace/reels.dart';
 import 'package:caraudit/report/offers.dart';
+import 'package:caraudit/ui/home/edu_videos.dart';
 import 'package:caraudit/ui/home/home_feed_screen.dart';
 import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
@@ -67,7 +68,11 @@ class _ExploreState extends ConsumerState<ExploreScreen> {
     final products = showParts
         ? ref.watch(marketRepositoryProvider).products
         : const <PartProduct>[];
+    // Vidéos éducatives CarAudit365 en tête de « Tout » et « Vidéos ».
+    final edu = _filter == ExploreFilter.all || _filter == ExploreFilter.videos;
     final tiles = <Widget>[
+      if (edu)
+        for (final v in kEduVideos) EduVideoTile(video: v),
       for (final it in items)
         switch (it) {
           ListingFeedItem(:final listing) =>

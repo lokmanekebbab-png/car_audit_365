@@ -10,11 +10,14 @@ const TYPES = {
   svg: 'image/svg+xml', ico: 'image/x-icon', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff',
   woff2: 'font/woff2', txt: 'text/plain; charset=utf-8', traineddata: 'application/octet-stream',
   symbols: 'text/plain; charset=utf-8', bin: 'application/octet-stream', mp3: 'audio/mpeg', ogg: 'audio/ogg',
+  mp4: 'video/mp4', webm: 'video/webm',
 };
 const TTL = 300;
 
-async function get(path) {
-  return fetch(ORIGIN + path, { cf: { cacheTtl: TTL, cacheEverything: true } });
+async function get(path, range) {
+  // Vidéos : la demande partielle (Range) permet la lecture et l'avance rapide.
+  const headers = range ? { range } : {};
+  return fetch(ORIGIN + path, { headers, cf: { cacheTtl: TTL, cacheEverything: true } });
 }
 
 export default {
@@ -30,7 +33,8 @@ export default {
     if (path.endsWith('/')) path += 'index.html';
     const last = path.split('/').pop();
     let ext = last.includes('.') ? last.split('.').pop().toLowerCase() : '';
-    let res = await get(encodeURI(path));
+    const range = ext === 'mp4' || ext === 'webm' ? req.headers.get('range') : null;
+    let res = await get(encodeURI(path), range);
     // Application à page unique : toute autre adresse affiche l'application.
     if (res.status === 404 && (!ext || ext === 'html')) {
       res = await get('/index.html');
@@ -43,6 +47,18 @@ export default {
       ? 'no-cache' : `public, max-age=${TTL}`);
     h.set('x-content-type-options', 'nosniff');
     h.set('referrer-policy', 'strict-origin-when-cross-origin');
-    return new Response(req.method === 'HEAD' ? null : res.body, { status: 200, headers: h });
+    // Vidéos et affiches lues aussi par l'application Android.
+    if (ext === 'mp4' || ext === 'webm' || ext === 'jpg') h.set('access-control-allow-origin', '*');
+    let status = 200;
+    if (ext === 'mp4' || ext === 'webm') {
+      h.set('accept-ranges', 'bytes');
+      const len = res.headers.get('content-length');
+      if (len) h.set('content-length', len);
+      if (res.status === 206) {
+        status = 206;
+        h.set('content-range', res.headers.get('content-range'));
+      }
+    }
+    return new Response(req.method === 'HEAD' ? null : res.body, { status, headers: h });
   },
 };
