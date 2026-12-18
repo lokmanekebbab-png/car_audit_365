@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 /// Adaptation à tous les téléphones (petits, grands, paysage, grande police).
@@ -136,4 +137,29 @@ double gridRatio(BuildContext context, double base) {
   final scale = MediaQuery.textScalerOf(context).scale(1);
   final narrow = MediaQuery.sizeOf(context).width < 360 ? .88 : 1.0;
   return base * narrow / math.max(1.0, scale);
+}
+
+/// Défilement sur le site web (PC) : barre de défilement verticale toujours
+/// visible et déplaçable, et glisser à la souris en plus de la molette.
+class WebScrollBehavior extends MaterialScrollBehavior {
+  const WebScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+
+  @override
+  Widget buildScrollbar(
+      BuildContext context, Widget child, ScrollableDetails details) {
+    final vertical = details.direction == AxisDirection.down ||
+        details.direction == AxisDirection.up;
+    if (!vertical) return child;
+    return Scrollbar(
+      controller: details.controller,
+      thumbVisibility: true,
+      interactive: true,
+      thickness: 8,
+      radius: const Radius.circular(8),
+      child: child,
+    );
+  }
 }

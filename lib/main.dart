@@ -50,6 +50,7 @@ class MyApp extends ConsumerWidget {
     return MaterialApp(
       title: 'CarAudit365',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: kIsWeb ? const WebScrollBehavior() : null,
       navigatorKey: AppNavigator.navigatorKey,
       theme: CaTheme.light(),
       darkTheme: CaTheme.dark(),
