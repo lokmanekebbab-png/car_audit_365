@@ -199,7 +199,7 @@ class _LevelBadge extends StatelessWidget {
         ),
       OnlineLevel.agency => (
           'Souscription en agence',
-          CaTheme.danger,
+          context.muted,
           Icons.storefront
         ),
     };

@@ -160,7 +160,6 @@ class _OfferTile extends StatelessWidget {
                       TextSpan(
                           text: formatDa(offer.fullPrice!),
                           style: const TextStyle(
-                              color: CaTheme.danger,
                               decoration: TextDecoration.lineThrough)),
                     ])),
             ]),
@@ -170,11 +169,11 @@ class _OfferTile extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                    color: CaTheme.danger,
+                    color: CaTheme.ink,
                     borderRadius: BorderRadius.circular(4)),
                 child: Text('-${offer.discountPercent}%',
                     style: const TextStyle(
-                        color: Colors.white,
+                        color: CaTheme.yellow,
                         fontSize: 11,
                         fontWeight: FontWeight.w700)),
               ),

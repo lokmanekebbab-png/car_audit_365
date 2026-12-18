@@ -89,7 +89,6 @@ class AccountScreen extends ConsumerWidget {
         children: [
           group(label: 'Sécurité', children: [
             tile(Icons.sos, 'Signaler un incident',
-                color: CaTheme.danger,
                 onTap: () => push(const IncidentScreen())),
             tile(Icons.contact_emergency_outlined, "Contact d'urgence",
                 subtitle: sosContact == null

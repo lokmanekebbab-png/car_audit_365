@@ -23,7 +23,8 @@ const Color kDarkYellowColor = Color(0xFFE0B508);
 const Color kIndigoColor = Color(0xFF022964);
 const Color kDarkIndigoColor = Color(0xFF222B45);
 const Color kYellowColor = Color(0xFFFFD428);
-const Color kRedColor = Color(0xFFE63535);
+// Rouge foncé franc (l'ancien #E63535 paraissait rose sur fond clair).
+const Color kRedColor = Color(0xFFC62828);
 const Color kBlurColor = Color(0xFF272A3F);
 const Color kBorderColor = Color(0xFFD5D6E3);
 const Color kSecondaryGrey = Color(0xFF828EA7);

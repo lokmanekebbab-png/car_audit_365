@@ -1201,7 +1201,7 @@ class _FileBodyState extends ConsumerState<_FileBody> {
             width: 44,
             height: 52,
             decoration: BoxDecoration(
-                color: CaTheme.danger, borderRadius: BorderRadius.circular(6)),
+                color: CaTheme.ink, borderRadius: BorderRadius.circular(6)),
             alignment: Alignment.center,
             child: _loading
                 ? const SizedBox(
@@ -1211,7 +1211,7 @@ class _FileBodyState extends ConsumerState<_FileBody> {
                         strokeWidth: 2, color: Colors.white))
                 : const Text('PDF',
                     style: TextStyle(
-                        color: Colors.white,
+                        color: CaTheme.yellow,
                         fontWeight: FontWeight.w800,
                         fontSize: 12)),
           ),

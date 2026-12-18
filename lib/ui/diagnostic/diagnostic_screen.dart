@@ -459,10 +459,10 @@ class _DiagnosticScreenState extends ConsumerState<DiagnosticScreen> {
   Widget _safetyBanner(BuildContext context) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-            color: CaTheme.danger.withOpacity(.10),
+            color: CaTheme.yellow.withValues(alpha: .22),
             borderRadius: BorderRadius.circular(12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.warning_amber_rounded, color: CaTheme.danger),
+          const Icon(Icons.warning_amber_rounded),
           const SizedBox(width: 10),
           Expanded(
               child: Text(context.tr(

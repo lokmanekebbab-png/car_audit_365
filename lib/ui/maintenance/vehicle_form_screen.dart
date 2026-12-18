@@ -293,7 +293,8 @@ class _VehicleFormState extends ConsumerState<VehicleFormScreen> {
               child: Text(c.tr('Annuler'))),
           FilledButton(
               key: const Key('veh-delete-confirm'),
-              style: FilledButton.styleFrom(backgroundColor: CaTheme.danger),
+              style: FilledButton.styleFrom(
+                  backgroundColor: CaTheme.ink, foregroundColor: CaTheme.yellow),
               onPressed: () => Navigator.pop(c, true),
               child: Text(c.tr('Supprimer'))),
         ],

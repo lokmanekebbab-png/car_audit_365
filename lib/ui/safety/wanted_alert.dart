@@ -27,7 +27,7 @@ Future<void> showWantedDialog(BuildContext context,
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.local_police, color: CaTheme.danger, size: 40),
+      icon: const Icon(Icons.local_police, color: CaTheme.ink, size: 40),
       title: Text(ctx.tr('Véhicule signalé volé')),
       content: Text(ctx.tr(
           "Ce véhicule figure dans une base de véhicules volés. Tu peux alerter la Police ou la Gendarmerie avec ta position actuelle.")),
@@ -36,7 +36,8 @@ Future<void> showWantedDialog(BuildContext context,
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(ctx.tr('Plus tard'))),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: CaTheme.danger),
+          style: FilledButton.styleFrom(
+              backgroundColor: CaTheme.yellow, foregroundColor: CaTheme.ink),
           onPressed: () {
             Navigator.of(ctx).pop();
             openWantedReport(context,
@@ -61,10 +62,12 @@ class WantedBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-            color: CaTheme.danger, borderRadius: BorderRadius.circular(14)),
+            color: CaTheme.ink,
+            border: Border.all(color: CaTheme.yellow, width: 1.5),
+            borderRadius: BorderRadius.circular(14)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.local_police, color: Colors.white),
+            const Icon(Icons.local_police, color: CaTheme.yellow),
             const SizedBox(width: 10),
             Expanded(
               child: Text(context.tr('Véhicule signalé volé'),
@@ -85,8 +88,9 @@ class WantedBanner extends StatelessWidget {
             child: OutlinedButton.icon(
               key: const Key('wanted-alert'),
               style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white)),
+                  backgroundColor: CaTheme.yellow,
+                  foregroundColor: CaTheme.ink,
+                  side: const BorderSide(color: CaTheme.yellow)),
               icon: const Icon(Icons.campaign),
               label: Text(context.tr('Alerter la Police / Gendarmerie')),
               onPressed: () => openWantedReport(context,

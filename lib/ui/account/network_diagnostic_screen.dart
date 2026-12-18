@@ -324,7 +324,7 @@ class _State extends ConsumerState<NetworkDiagnosticScreen> {
             Card(
               color: fails == 0
                   ? CaTheme.success.withValues(alpha: .12)
-                  : CaTheme.danger.withValues(alpha: .12),
+                  : CaTheme.yellow.withValues(alpha: .22),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Text(

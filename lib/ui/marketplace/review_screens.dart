@@ -348,8 +348,9 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
                   Text(_error!, style: const TextStyle(color: CaTheme.danger)),
                 const SizedBox(height: 8),
                 FilledButton(
-                  style:
-                      FilledButton.styleFrom(backgroundColor: CaTheme.danger),
+                  style: FilledButton.styleFrom(
+                      backgroundColor: CaTheme.yellow,
+                      foregroundColor: CaTheme.ink),
                   onPressed: _busy ? null : _send,
                   child: Text(context.tr('Envoyer le signalement')),
                 ),
