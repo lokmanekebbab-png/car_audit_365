@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <base href="/app/">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="CarAudit365 : vérifiez l'historique d'une voiture avant de l'acheter (kilométrage, accidents, vol, entretien), par numéro de châssis (VIN) ou plaque. Marketplace de véhicules et pièces vérifiés en Algérie.">
+  <meta name="theme-color" content="#FFD428">
+  <meta property="og:title" content="CarAudit365 — Vérifiez une voiture avant de l'acheter">
+  <meta property="og:description" content="Historique par VIN : kilométrage, accidents, vol, entretien. Annonces vérifiées.">
+  <meta property="og:image" content="https://www.caraudit365.com/icons/Icon-512.png">
+  <meta property="og:url" content="https://www.caraudit365.com/">
+  <meta property="og:type" content="website">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="CarAudit365">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>CarAudit365 — Vérifiez une voiture avant de l'acheter</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: #F4F4EF; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0B0B0C; } }
+    #ca-loading { position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      font: 600 14px/1.4 system-ui, sans-serif; color: #8A8A80; letter-spacing: .2em; }
+    #ca-loading img { width: 96px; height: 96px; animation: ca-pulse 1.4s ease-in-out infinite; }
+    @keyframes ca-pulse { 50% { transform: scale(.9); opacity: .7; } }
+  </style>
+</head>
+<body>
+  <div id="ca-loading"><img src="icons/logo_emblem.png" alt="CarAudit365"><span>CARAUDIT365</span></div>
+  <noscript>CarAudit365 a besoin de JavaScript pour fonctionner.</noscript>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var l = document.getElementById('ca-loading'); if (l) l.remove();
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

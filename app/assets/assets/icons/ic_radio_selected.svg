@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <g id="Group_50598" data-name="Group 50598" transform="translate(-7720 9474)">
+    <g id="Ellipse_5435" data-name="Ellipse 5435" transform="translate(7720 -9474)" fill="none"
+        stroke="#E0B508" stroke-width="1">
+      <circle cx="8" cy="8" r="8" stroke="none" />
+      <circle cx="8" cy="8" r="7.5" fill="none" />
+    </g>
+    <circle id="Ellipse_5437" data-name="Ellipse 5437" cx="5" cy="5" r="5"
+        transform="translate(7723 -9471)" fill="#E0B508" />
+  </g>
+</svg>
