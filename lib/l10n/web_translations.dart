@@ -46,4 +46,11 @@ const Map<String, Tr> kWebTranslations = {
       'Developed by SARL ELEGANCE EVENTS',
       '由 SARL ELEGANCE EVENTS 开发'),
   'Voir tout': Tr('عرض الكل', 'See all', '查看全部'),
+  'Envoi de la photo…': Tr('جارٍ إرسال الصورة…', 'Uploading photo…', '正在上传照片…'),
+  "Touche l'appareil photo pour changer ta photo de profil ou de couverture.":
+      Tr(
+          'اضغط على أيقونة الكاميرا لتغيير صورة الملف الشخصي أو صورة الغلاف.',
+          'Tap the camera to change your profile or cover photo.',
+          '点击相机图标即可更换头像或封面照片。'),
+  'Choisir une photo': Tr('اختر صورة', 'Choose a photo', '选择照片'),
 };

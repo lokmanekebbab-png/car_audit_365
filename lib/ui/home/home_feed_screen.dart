@@ -12,6 +12,7 @@ import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
+import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:caraudit/ui/marketplace/reels_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
 import 'package:caraudit/ui/marketplace/stories_screens.dart';
@@ -303,7 +304,15 @@ class ListingPost extends ConsumerWidget {
       GestureDetector(
         onTap: open,
         child: Stack(children: [
-          ListingImage(l, height: 300),
+          MediaGallery(
+              photos: l.photos,
+              videos: l.videos,
+              height: isWideWeb(context) ? 420 : 300,
+              demoPhotos: l.photoCount.clamp(1, 8),
+              demoVideos: l.videoCount.clamp(0, 2),
+              dotsBottom: 84,
+              onTap: open,
+              placeholder: CarThumb(l.make, height: 300)),
           PositionedDirectional(
             start: 12,
             end: 12,

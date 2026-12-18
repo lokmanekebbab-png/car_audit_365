@@ -506,8 +506,6 @@ class ListingDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
-  int _photo = 0;
-
   @override
   Widget build(BuildContext context) {
     final repo = ref.watch(marketRepositoryProvider);
@@ -578,36 +576,13 @@ class _ListingDetailState extends ConsumerState<ListingDetailScreen> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           // Galerie
-          if (l.photos.isNotEmpty || l.videos.isNotEmpty)
-            MediaGallery(
-                photos: l.photos,
-                videos: l.videos,
-                placeholder: CarThumb(l.make, height: 220))
-          else
-            SizedBox(
-              height: 220,
-              child: Stack(children: [
-                PageView.builder(
-                  itemCount: l.photoCount.clamp(1, 40),
-                  onPageChanged: (i) => setState(() => _photo = i),
-                  itemBuilder: (_, i) => CarThumb(l.make, height: 220),
-                ),
-                PositionedDirectional(
-                  end: 12,
-                  bottom: 12,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(.6),
-                        borderRadius: BorderRadius.circular(8)),
-                    child: Text(
-                        '${_photo + 1}/${l.photoCount} · ${l.videoCount} ${context.tr('vidéos')}',
-                        style: CaTheme.mono(size: 12, color: Colors.white)),
-                  ),
-                ),
-              ]),
-            ),
+          MediaGallery(
+              photos: l.photos,
+              videos: l.videos,
+              height: isWideWeb(context) ? 420 : 260,
+              demoPhotos: l.photoCount.clamp(1, 12),
+              demoVideos: l.videoCount.clamp(0, 3),
+              placeholder: CarThumb(l.make, height: 220)),
           if (mine)
             Align(
               alignment: AlignmentDirectional.centerEnd,

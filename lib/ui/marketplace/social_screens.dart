@@ -1097,55 +1097,12 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
 
   /// Choisit, recadre et envoie la photo de profil ou de couverture.
   Future<void> _changePhoto(UserProfile p, {required bool cover}) async {
-    final has = cover ? p.cover.isNotEmpty : p.avatar.isNotEmpty;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: Text(c.tr('Choisir dans la galerie')),
-            onTap: () => Navigator.pop(c, 'gallery'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: Text(c.tr('Prendre une photo')),
-            onTap: () => Navigator.pop(c, 'camera'),
-          ),
-          if (has)
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: Text(c.tr('Retirer la photo')),
-              onTap: () => Navigator.pop(c, 'remove'),
-            ),
-        ])),
-      ),
-    );
-    if (choice == null || !mounted) return;
-    final social = ref.read(socialCloudProvider);
-    final media = ref.read(proCloudProvider);
-    final old = cover ? p.cover : p.avatar;
-    await _run(() async {
-      var key = '';
-      if (choice != 'remove') {
-        final x = await RearCamera.pick(
-            source:
-                choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
-            maxWidth: 2000,
-            imageQuality: 90);
-        if (x == null) return;
-        final jpg =
-            await compute(cropProfilePhoto, (await x.readAsBytes(), cover));
-        if (jpg == null) throw const SocialException('bad_image');
-        key = await media.uploadListingPhoto(jpg);
-      }
-      await social.updatePhotos(p.uid,
-          avatar: cover ? null : key, cover: cover ? key : null);
-      if (old.isNotEmpty) media.deleteListingMedia(old);
-      ref.invalidate(publicProfileProvider(p.uid));
-      ref.invalidate(myProfileProvider);
-    });
+    setState(() => _busy = true);
+    try {
+      await changeProfilePhoto(context, ref, p, cover: cover);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _edit(UserProfile p) async {
@@ -1479,8 +1436,8 @@ class _PublicProfileState extends ConsumerState<PublicProfileScreen> {
             child: Text(t,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w600)),
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           ),
         ]),
       );
@@ -1733,5 +1690,67 @@ class _EditProfileState extends ConsumerState<EditPublicProfileScreen> {
         ),
       ]),
     );
+  }
+}
+
+/// Choisit (galerie ou appareil photo), recadre et envoie la photo de
+/// profil ou de couverture de [p], ou la retire. Erreurs en SnackBar.
+Future<void> changeProfilePhoto(
+    BuildContext context, WidgetRef ref, UserProfile p,
+    {required bool cover}) async {
+  final has = cover ? p.cover.isNotEmpty : p.avatar.isNotEmpty;
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Icons.photo_library_outlined),
+          title: Text(
+              c.tr(kIsWeb ? 'Choisir une photo' : 'Choisir dans la galerie')),
+          onTap: () => Navigator.pop(c, 'gallery'),
+        ),
+        if (!kIsWeb)
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(c.tr('Prendre une photo')),
+            onTap: () => Navigator.pop(c, 'camera'),
+          ),
+        if (has)
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: Text(c.tr('Retirer la photo')),
+            onTap: () => Navigator.pop(c, 'remove'),
+          ),
+      ])),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final errorText = (Object e) => socialError(context, e);
+  final social = ref.read(socialCloudProvider);
+  final media = ref.read(proCloudProvider);
+  final old = cover ? p.cover : p.avatar;
+  try {
+    var key = '';
+    if (choice != 'remove') {
+      final x = await RearCamera.pick(
+          source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 2000,
+          imageQuality: 90);
+      if (x == null) return;
+      final jpg =
+          await compute(cropProfilePhoto, (await x.readAsBytes(), cover));
+      if (jpg == null) throw const SocialException('bad_image');
+      key = await media.uploadListingPhoto(jpg);
+    }
+    await social.updatePhotos(p.uid,
+        avatar: cover ? null : key, cover: cover ? key : null);
+    if (old.isNotEmpty) media.deleteListingMedia(old);
+    ref.invalidate(publicProfileProvider(p.uid));
+    ref.invalidate(myProfileProvider);
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
   }
 }

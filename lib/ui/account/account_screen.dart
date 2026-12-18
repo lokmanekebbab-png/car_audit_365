@@ -196,7 +196,8 @@ class AccountScreen extends ConsumerWidget {
         context: context,
         showDragHandle: true,
         builder: (c) => SafeArea(
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
               title: Text(c.tr('Langue du téléphone')),
               trailing: ref.read(accountProvider).lang == null
@@ -497,8 +498,9 @@ class _ProfileCard extends StatelessWidget {
             child: CircleAvatar(
               radius: 26,
               backgroundColor: CaTheme.yellow,
-              foregroundImage:
-                  u.photoUrl == null ? null : NetworkImage(u.photoUrl!,
+              foregroundImage: u.photoUrl == null
+                  ? null
+                  : NetworkImage(u.photoUrl!,
                       webHtmlElementStrategy: WebHtmlElementStrategy.fallback),
               child: Text(initials,
                   style: const TextStyle(
@@ -580,6 +582,60 @@ class _OneLine extends StatelessWidget {
 
 /// Onglet « Profil » : compte, crédits, carnet d'entretien, communauté,
 /// favoris et annonces. Les paramètres et la sécurité sont dans le menu ☰.
+/// Haut du profil : photo de couverture et photo de profil, modifiables
+/// (icône appareil photo sur chacune).
+class _MyPhotosHeader extends ConsumerStatefulWidget {
+  const _MyPhotosHeader();
+
+  @override
+  ConsumerState<_MyPhotosHeader> createState() => _MyPhotosHeaderState();
+}
+
+class _MyPhotosHeaderState extends ConsumerState<_MyPhotosHeader> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ref.watch(myProfileProvider).valueOrNull;
+    if (p == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: ColoredBox(
+          color: Theme.of(context).cardColor,
+          child: Column(children: [
+            ProfileHeaderPhotos(
+              key: const Key('my-profile-photos'),
+              profile: p,
+              mine: true,
+              busy: _busy,
+              onPick: (cover) async {
+                setState(() => _busy = true);
+                try {
+                  await changeProfilePhoto(context, ref, p, cover: cover);
+                } finally {
+                  if (mounted) setState(() => _busy = false);
+                }
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: Text(
+                  _busy
+                      ? context.tr('Envoi de la photo…')
+                      : context.tr(
+                          'Touche l\'appareil photo pour changer ta photo de profil ou de couverture.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.muted, fontSize: 12.5)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -624,6 +680,7 @@ class ProfileScreen extends ConsumerWidget {
           key: const Key('profile-scroll'),
           padding: const EdgeInsets.all(16),
           children: [
+            const _MyPhotosHeader(),
             _ProfileCard(user: user),
             const SizedBox(height: 14),
             _BalanceCard(
@@ -690,7 +747,8 @@ class _LogbookCard extends ConsumerWidget {
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
-              color: CaTheme.yellow.withValues(alpha: context.isDark ? .45 : 0))),
+              color:
+                  CaTheme.yellow.withValues(alpha: context.isDark ? .45 : 0))),
       child: InkWell(
         key: const Key('profile-logbook'),
         borderRadius: BorderRadius.circular(18),
@@ -719,7 +777,8 @@ class _LogbookCard extends ConsumerWidget {
                               fontWeight: FontWeight.w700)),
                       Text(
                           cars.isEmpty
-                              ? context.tr('Ajoute ta voiture pour suivre son entretien.')
+                              ? context.tr(
+                                  'Ajoute ta voiture pour suivre son entretien.')
                               : context.tr('{n} véhicule(s) suivi(s)',
                                   {'n': cars.length}),
                           style: const TextStyle(

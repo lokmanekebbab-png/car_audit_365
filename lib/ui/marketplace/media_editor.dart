@@ -5,6 +5,7 @@ import 'package:caraudit/l10n/l10n.dart';
 import 'package:caraudit/marketplace/pro_cloud.dart';
 import 'package:caraudit/safety/safety_service.dart';
 import 'package:caraudit/ui/marketplace/pro_screens.dart';
+import 'package:caraudit/ui/widgets/media_carousel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -103,7 +104,8 @@ Future<ListingMedia?> pickMediaItem(BuildContext context,
     context: context,
     showDragHandle: true,
     builder: (c) => SafeArea(
-      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
             leading: const Icon(Icons.videocam_outlined),
             title: Text(c.tr('Filmer une vidéo')),
@@ -190,7 +192,8 @@ class MediaEditor extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(
-        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!m.video && !cover)
             ListTile(
                 leading: const Icon(Icons.star_outline),
@@ -370,26 +373,38 @@ class _EditMediaState extends ConsumerState<EditMediaScreen> {
       );
 }
 
-/// Galerie d'une annonce : photos en défilement + vidéos.
+/// Galerie d'une annonce : carrousel de photos puis vidéos. Sans média
+/// réel (annonce de démonstration), [demoPhotos]/[demoVideos] cases
+/// d'illustration ([placeholder]).
 class MediaGallery extends ConsumerStatefulWidget {
   final List<String> photos;
   final List<String> videos;
   final double height;
   final Widget placeholder;
+  final int demoPhotos;
+  final int demoVideos;
+
+  /// Appui sur une case (par défaut : lecture de la vidéo).
+  final VoidCallback? onTap;
+  final double dotsBottom;
+  final bool showBadge;
   const MediaGallery(
       {super.key,
       required this.photos,
       required this.videos,
       this.height = 220,
-      required this.placeholder});
+      required this.placeholder,
+      this.demoPhotos = 0,
+      this.demoVideos = 0,
+      this.onTap,
+      this.dotsBottom = 12,
+      this.showBadge = true});
 
   @override
   ConsumerState<MediaGallery> createState() => _MediaGalleryState();
 }
 
 class _MediaGalleryState extends ConsumerState<MediaGallery> {
-  int _i = 0;
-
   Future<void> _play(String key) async {
     final m = ScaffoldMessenger.of(context);
     try {
@@ -403,50 +418,48 @@ class _MediaGalleryState extends ConsumerState<MediaGallery> {
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      for (final p in widget.photos) (p, false),
-      for (final v in widget.videos) (v, true),
-    ];
+    final real = widget.photos.isNotEmpty || widget.videos.isNotEmpty;
+    final items = real
+        ? [
+            for (final p in widget.photos) (p, false),
+            for (final v in widget.videos) (v, true),
+          ]
+        : [
+            for (var i = 0; i < widget.demoPhotos; i++) ('', false),
+            for (var i = 0; i < widget.demoVideos; i++) ('', true),
+          ];
     if (items.isEmpty) {
       return SizedBox(height: widget.height, child: widget.placeholder);
     }
-    return SizedBox(
+    final nVideos = items.where((e) => e.$2).length;
+    return MediaCarousel(
+      count: items.length,
       height: widget.height,
-      child: Stack(children: [
-        PageView.builder(
-          itemCount: items.length,
-          onPageChanged: (i) => setState(() => _i = i),
-          itemBuilder: (_, i) {
-            final (k, video) = items[i];
-            if (video) {
-              return InkWell(
-                onTap: () => _play(k),
-                child: Container(
-                  color: Colors.black,
-                  child: const Icon(Icons.play_circle_fill,
-                      color: Colors.white, size: 64),
-                ),
-              );
-            }
-            return ref.watch(listingPhotoProvider(k)).maybeWhen(
-                data: (b) => Image.memory(b, fit: BoxFit.cover),
-                orElse: () => Container(color: context.surfaceAlt));
-          },
-        ),
-        PositionedDirectional(
-          end: 12,
-          bottom: 12,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-                color: Colors.black.withOpacity(.6),
-                borderRadius: BorderRadius.circular(8)),
-            child: Text(
-                '${_i + 1}/${items.length} · ${widget.videos.length} ${context.tr('vidéos')}',
-                style: CaTheme.mono(size: 12, color: Colors.white)),
-          ),
-        ),
-      ]),
+      dotsBottom: widget.dotsBottom,
+      badge: widget.showBadge
+          ? (i) => '${i + 1}/${items.length}'
+              '${nVideos > 0 ? ' · $nVideos ${context.tr('vidéos')}' : ''}'
+          : null,
+      onTap: (i) {
+        final (k, video) = items[i];
+        if (widget.onTap != null) {
+          widget.onTap!();
+        } else if (video && k.isNotEmpty) {
+          _play(k);
+        }
+      },
+      itemBuilder: (_, i) {
+        final (k, video) = items[i];
+        if (k.isEmpty) {
+          return video
+              ? VideoTile(background: widget.placeholder)
+              : widget.placeholder;
+        }
+        if (video) return const VideoTile();
+        return ref.watch(listingPhotoProvider(k)).maybeWhen(
+            data: (b) => Image.memory(b, fit: BoxFit.cover),
+            orElse: () => Container(color: context.surfaceAlt));
+      },
     );
   }
 }
