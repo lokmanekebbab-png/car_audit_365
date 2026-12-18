@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -66,7 +67,7 @@ class AccountState {
     this.credits = 0,
     this.reports = const [],
     this.invoices = const [],
-    this.themeMode = ThemeMode.system,
+    this.themeMode = kIsWeb ? ThemeMode.light : ThemeMode.system,
     this.lang,
     this.fallDetection = true,
     this.startupSound = true,
@@ -186,9 +187,10 @@ class AccountNotifier extends StateNotifier<AccountState> {
       credits: p.getInt(_kCredits) ?? 0,
       reports: list(_kReports, CarReport.fromJson),
       invoices: list(_kInvoices, Invoice.fromJson),
-      themeMode: ThemeMode.values.firstWhere(
-          (m) => m.name == p.getString(_kTheme),
-          orElse: () => ThemeMode.system),
+      themeMode:
+          ThemeMode.values.firstWhere((m) => m.name == p.getString(_kTheme),
+              // Site web : thème clair par défaut, le sombre reste au choix.
+              orElse: () => kIsWeb ? ThemeMode.light : ThemeMode.system),
       lang: AppLang.values
           .where((l) => l.name == p.getString(_kLang))
           .firstOrNull,

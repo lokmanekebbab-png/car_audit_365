@@ -8,6 +8,7 @@ import 'package:caraudit/report/account_store.dart';
 import 'package:caraudit/helpers/navigator.dart';
 import 'package:caraudit/ui/splash_screen.dart';
 import 'package:caraudit/ui/widgets/responsive.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,7 +53,10 @@ class MyApp extends ConsumerWidget {
       navigatorKey: AppNavigator.navigatorKey,
       theme: CaTheme.light(),
       darkTheme: CaTheme.dark(),
-      themeMode: account.themeMode,
+      // Site web : clair par défaut (le sombre reste au choix dans Profil).
+      themeMode: kIsWeb && account.themeMode == ThemeMode.system
+          ? ThemeMode.light
+          : account.themeMode,
       locale: account.lang?.locale,
       supportedLocales: kSupportedLocales,
       localizationsDelegates: const [

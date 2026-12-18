@@ -55,15 +55,18 @@ class CarouselPageTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) =>
       carouselTransition(context, animation, secondaryAnimation,
-          kIsWeb ? webPageFrame(context, child) : child);
+          kIsWeb ? webPageFrame(context, child, route: route) : child);
 }
 
 /// Site web : un écran ouvert par-dessus est centré dans une colonne
 /// confortable, sauf s'il gère lui-même la largeur ([WebWideScreen]).
-Widget webPageFrame(BuildContext context, Widget child) {
+Widget webPageFrame(BuildContext context, Widget child, {PageRoute? route}) {
   var inner = child;
   if (inner is Semantics && inner.child != null) inner = inner.child!;
   if (inner is WebWideScreen) return child;
+  if (route is MaterialPageRoute && route.builder(context) is WebWideScreen) {
+    return child;
+  }
   return WidthFrame(
       maxWidth: kWebPageWidth,
       background: Theme.of(context).scaffoldBackgroundColor,

@@ -152,7 +152,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                             _seg(t, chord, chord + .5, Curves.linear));
             return LayoutBuilder(builder: (context, box) {
               final center = Offset(box.maxWidth / 2, box.maxHeight * .38);
-              final radius = math.min(box.maxWidth * .37, 160.0);
+              final radius = math.min(
+                  box.maxWidth * .37, math.max(160.0, box.maxHeight * .24));
               return Stack(fit: StackFit.expand, children: [
                 Opacity(
                   opacity: _seg(t, 0, .6),
