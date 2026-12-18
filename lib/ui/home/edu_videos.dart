@@ -127,34 +127,43 @@ class EduVideoTile extends StatelessWidget {
           ),
           PositionedDirectional(
             start: 6,
-            top: 6,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                  color: CaTheme.yellow,
-                  borderRadius: BorderRadius.circular(6)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.school_outlined, size: 12, color: CaTheme.ink),
-                const SizedBox(width: 3),
-                Text(context.tr('Entretien'),
-                    style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: CaTheme.ink)),
-              ]),
-            ),
-          ),
-          PositionedDirectional(
             end: 6,
             top: 6,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: .65),
-                  borderRadius: BorderRadius.circular(6)),
-              child: Text(_mmss(video.duration),
-                  style: CaTheme.mono(size: 11, color: Colors.white)),
-            ),
+            child: LayoutBuilder(builder: (context, box) {
+              // Case étroite (téléphone, 3 colonnes) : icône seule.
+              final narrow = box.maxWidth < 150;
+              return Row(children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                      color: CaTheme.yellow,
+                      borderRadius: BorderRadius.circular(6)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.school_outlined,
+                        size: 12, color: CaTheme.ink),
+                    if (!narrow) ...[
+                      const SizedBox(width: 3),
+                      Text(context.tr('Entretien'),
+                          style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: CaTheme.ink)),
+                    ],
+                  ]),
+                ),
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .65),
+                      borderRadius: BorderRadius.circular(6)),
+                  child: Text(_mmss(video.duration),
+                      style: CaTheme.mono(size: 11, color: Colors.white)),
+                ),
+              ]);
+            }),
           ),
           PositionedDirectional(
             start: 8,
