@@ -14,6 +14,7 @@ import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
 import 'package:caraudit/ui/marketplace/media_editor.dart';
 import 'package:caraudit/ui/marketplace/reels_screens.dart';
+import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/ui/marketplace/spaces_screens.dart';
 import 'package:caraudit/ui/marketplace/stories_screens.dart';
 import 'package:caraudit/ui/widgets/ca_widgets.dart';
@@ -200,48 +201,70 @@ class _PostHeader extends StatelessWidget {
   final String name;
   final String subtitle;
   final bool verified;
+  final VoidCallback? onTap;
   const _PostHeader(
-      {required this.name, required this.subtitle, this.verified = false});
+      {required this.name,
+      required this.subtitle,
+      this.verified = false,
+      this.onTap});
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
         child: Row(children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: const BoxDecoration(
-                color: CaTheme.yellow, shape: BoxShape.circle),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundColor: CaTheme.ink,
-              foregroundColor: CaTheme.yellow,
-              child: Text(
-                  name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
+          Flexible(
+            child: MouseRegion(
+              cursor:
+                  onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+              child: GestureDetector(
+                key: Key('post-author-$name'),
+                behavior: HitTestBehavior.opaque,
+                onTap: onTap,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(
+                        color: CaTheme.yellow, shape: BoxShape.circle),
+                    child: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: CaTheme.ink,
+                      foregroundColor: CaTheme.yellow,
+                      child: Text(
+                          name.isEmpty
+                              ? '?'
+                              : name.characters.first.toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Flexible(
+                              child: Text(name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                            if (verified) ...[
+                              const SizedBox(width: 4),
+                              const VerifiedDot(),
+                            ],
+                          ]),
+                          Text(subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12, color: context.muted)),
+                        ]),
+                  ),
+                ]),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(
-                  child: Text(name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700)),
-                ),
-                if (verified) ...[
-                  const SizedBox(width: 4),
-                  const VerifiedDot(),
-                ],
-              ]),
-              Text(subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: context.muted)),
-            ]),
           ),
         ]),
       );
@@ -300,6 +323,12 @@ class ListingPost extends ConsumerWidget {
       _PostHeader(
           name: l.sellerName,
           verified: l.sellerVerified,
+          onTap: () => openProfileOf(context, ref, l.ownerUid,
+              fallback: () => marketPush(
+                  context,
+                  l.showroomId != null
+                      ? ShowroomScreen(id: l.showroomId!)
+                      : ListingDetailScreen(id: l.id))),
           subtitle: '${l.wilaya} · ${feedAgo(context, l.createdAt, now)}'),
       GestureDetector(
         onTap: open,
@@ -443,6 +472,7 @@ class ReelPost extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _PostHeader(
           name: r.ownerName,
+          onTap: () => openProfileOf(context, ref, r.ownerUid),
           subtitle: [
             if (r.wilaya.isNotEmpty) r.wilaya,
             feedAgo(context, r.createdAt, now)

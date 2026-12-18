@@ -11,6 +11,7 @@ import 'package:caraudit/ui/main/main_screen.dart';
 import 'package:caraudit/ui/marketplace/cars_screens.dart';
 import 'package:caraudit/ui/marketplace/chat_screens.dart';
 import 'package:caraudit/ui/marketplace/market_widgets.dart';
+import 'package:caraudit/ui/marketplace/social_screens.dart';
 import 'package:caraudit/marketplace/market_cloud.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,6 +51,17 @@ class HomeSideColumn extends ConsumerWidget {
                     TextStyle(fontWeight: FontWeight.w800, fontSize: r * .8)),
           ),
         );
+    Widget clickable(
+            {required Widget child, required VoidCallback onTap, Key? key}) =>
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+              key: key,
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: child),
+        );
+
     Widget action(String label, VoidCallback onTap, {Key? key}) => TextButton(
           key: key,
           style: TextButton.styleFrom(
@@ -67,24 +79,38 @@ class HomeSideColumn extends ConsumerWidget {
       children: [
         // Compte.
         Row(children: [
-          avatar(name.isEmpty ? 'C' : name, r: 24),
-          const SizedBox(width: 12),
           Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(user == null ? context.tr('Invité') : name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 15)),
-              Text(
-                  user == null
-                      ? context.tr('Connecte-toi pour publier et discuter')
-                      : (user.email ?? ''),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: context.muted, fontSize: 12.5)),
-            ]),
+            child: clickable(
+              key: const Key('side-me'),
+              onTap: user == null
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()))
+                  : () => main?.goTo(MainTab.profile),
+              child: Row(children: [
+                avatar(name.isEmpty ? 'C' : name, r: 24),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(user == null ? context.tr('Invité') : name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text(
+                            user == null
+                                ? context
+                                    .tr('Connecte-toi pour publier et discuter')
+                                : (user.email ?? ''),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: context.muted, fontSize: 12.5)),
+                      ]),
+                ),
+              ]),
+            ),
           ),
           user == null
               ? action(
@@ -155,29 +181,44 @@ class HomeSideColumn extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(children: [
-                avatar(l.sellerName, r: 19),
-                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          Flexible(
-                            child: Text(l.sellerName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700, fontSize: 14)),
-                          ),
-                          const SizedBox(width: 4),
-                          const VerifiedDot(),
-                        ]),
-                        Text('${context.tr(l.sellerType.label)} · ${l.wilaya}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: context.muted, fontSize: 12.5)),
-                      ]),
+                  child: clickable(
+                    key: Key('side-seller-${l.id}'),
+                    onTap: () => openProfileOf(context, ref, l.ownerUid,
+                        fallback: () => marketPush(
+                            context,
+                            l.showroomId != null
+                                ? ShowroomScreen(id: l.showroomId!)
+                                : ListingDetailScreen(id: l.id))),
+                    child: Row(children: [
+                      avatar(l.sellerName, r: 19),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                Flexible(
+                                  child: Text(l.sellerName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14)),
+                                ),
+                                const SizedBox(width: 4),
+                                const VerifiedDot(),
+                              ]),
+                              Text(
+                                  '${context.tr(l.sellerType.label)} · ${l.wilaya}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: context.muted, fontSize: 12.5)),
+                            ]),
+                      ),
+                    ]),
+                  ),
                 ),
                 action(
                     'Voir',

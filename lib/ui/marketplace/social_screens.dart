@@ -979,6 +979,23 @@ class _NewChatState extends ConsumerState<NewChatScreen> {
 void openPublicProfile(BuildContext context, UserProfile p) =>
     marketPush(context, PublicProfileScreen(profile: p));
 
+/// Ouvre le profil de l'utilisateur [uid] (clic sur sa photo ou son nom).
+/// Sans compte connu (annonce de démonstration, vitrine), [fallback] est
+/// ouvert à la place (vitrine du vendeur ou annonce).
+Future<void> openProfileOf(BuildContext context, WidgetRef ref, String? uid,
+    {VoidCallback? fallback}) async {
+  if (uid != null && uid.isNotEmpty) {
+    try {
+      final p = await ref.read(socialCloudProvider).profile(uid);
+      if (p != null && context.mounted) {
+        openPublicProfile(context, p);
+        return;
+      }
+    } catch (_) {}
+  }
+  if (context.mounted) fallback?.call();
+}
+
 /// Partage une invitation à rejoindre CarAudit365 avec mon identifiant.
 Future<void> shareInvite(BuildContext context, String code) async {
   final text = context.tr(
