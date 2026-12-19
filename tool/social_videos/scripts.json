@@ -1,0 +1,23 @@
+[
+{"id":"T1-compteur-trafique","scenes":[
+ {"k":"hook","dz":["الكونتور مقلوب؟","هاذي 3 علامات"],"say":"Ce compteur affiche 87 000 kilomètres. Mais la voiture en a peut-être fait le double."},
+ {"k":"volant","dz":["1. الفولون ماكول"],"say":"Premier signe : un volant lisse et brillant. Il ne s'use pas comme ça en 80 000 kilomètres."},
+ {"k":"pedales","dz":["2. البيدالات ماكلين"],"say":"Deuxième signe : des pédales usées jusqu'au métal."},
+ {"k":"siege","dz":["3. الكرسي طايح"],"say":"Troisième signe : le siège du conducteur affaissé ou déchiré."},
+ {"k":"outro","dz":["تحقق من الطونوبيل","قبل ما تشري"],"say":"CarAudit 365 vérifie l'historique du kilométrage avec le numéro de châssis. Lien en bio."}
+]},
+{"id":"T2-annonce-trop-belle","scenes":[
+ {"k":"annonce","dz":["سومة رخيصة بزاف؟","حبس!"],"say":"Une Golf 7 à moitié prix sur une annonce ? Attention."},
+ {"k":"accident","dz":["ضاربة؟"],"say":"Un prix trop bas cache souvent une voiture accidentée, puis réparée."},
+ {"k":"vol","dz":["مسروقة؟"],"say":"Ou une voiture volée, avec des plaques et des papiers falsifiés."},
+ {"k":"papiers","dz":["الكواغط ماشي صحاح؟"],"say":"Ou des papiers qui ne correspondent pas au véhicule."},
+ {"k":"outro","dz":["قبل ما تخلص","تحقق من رقم الشاسي"],"say":"Avant de payer, vérifiez le numéro de châssis avec CarAudit 365. Lien en bio."}
+]},
+{"id":"T3-accident-repeint","scenes":[
+ {"k":"brille","dz":["الطونوبيل هاذي ضاربة","و ما بانش"],"say":"Cette voiture brille. Pourtant, elle a eu un accident."},
+ {"k":"ecart","dz":["1. شوف الفراغ بين البيبان"],"say":"Regardez l'espace entre les portières : s'il n'est pas égal partout, une pièce a été démontée."},
+ {"k":"joint","dz":["2. الصباغة على الجوان"],"say":"Des traces de peinture sur les joints en caoutchouc trahissent une réparation."},
+ {"k":"aimant","dz":["3. جرب بالإيمون"],"say":"Un aimant qui ne tient pas sur une zone ? Il y a du mastic dessous."},
+ {"k":"outro","dz":["تحقق من الطونوبيل","قبل ما تشري"],"say":"CarAudit 365 révèle les accidents déclarés grâce au numéro de châssis. Lien en bio."}
+]}
+]
