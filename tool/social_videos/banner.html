@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>@font-face{font-family:CA;src:url(fonts/Cairo.ttf)}html,body{margin:0;background:transparent}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+window.draw=async(lines)=>{await document.fonts.load('800 60px CA');x.clearRect(0,0,1080,1920);x.setTransform(1.5,0,0,1.5,0,0);let y=165;
+lines.forEach((s,i)=>{x.font='800 58px CA';x.direction='rtl';const w=x.measureText(s).width+60;x.save();x.translate(360,y);x.rotate((i%2?1:-1)*0.015);x.beginPath();x.roundRect(-w/2,-44,w,88,18);x.fillStyle=i?'#F5F5F2':'#FFD400';x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=20;x.fill();x.shadowBlur=0;x.fillStyle='#0A0A0A';x.textAlign='center';x.textBaseline='middle';x.fillText(s,0,6);x.restore();y+=100;});
+return c.toDataURL('image/png');};
+</script></body></html>

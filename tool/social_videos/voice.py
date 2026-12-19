@@ -1,6 +1,8 @@
 import json,sys,base64,wave,re,urllib.request,os
 K=os.environ['GOOGLE_TTS_KEY'];VOICE='fr-FR-Chirp3-HD-Charon'
-S=json.load(open('scripts.json'));os.makedirs('voice',exist_ok=True)
+import sys
+SRC=sys.argv[1] if len(sys.argv)>1 else 'scripts.json';DST=sys.argv[2] if len(sys.argv)>2 else 'timeline.json'
+S=json.load(open(SRC));os.makedirs('voice',exist_ok=True)
 PAD=.45;LEAD=.35
 def tts(text,f):
     body={"input":{"text":text},"voice":{"languageCode":"fr-FR","name":VOICE},"audioConfig":{"audioEncoding":"LINEAR16","sampleRateHertz":24000,"speakingRate":1.08}}
@@ -19,6 +21,6 @@ for v in S:
         for x in sents:
             b=a+dur*len(x)/tot;subs.append({'s':x,'a':round(a,3),'b':round(b,3)});a=b
         end=t+lead+dur+PAD+(1.4 if s['k']=='outro' else 0)
-        tl.append({'k':s['k'],'dz':s['dz'],'start':round(t,3),'end':round(end,3),'voice':f,'vo':round(t+lead,3),'subs':subs});t=end
+        tl.append({'k':s['k'],'dz':s['dz'],'p':s.get('p',{}),'start':round(t,3),'end':round(end,3),'voice':f,'vo':round(t+lead,3),'subs':subs});t=end
     o={'id':v['id'],'total':round(t,2),'tl':tl};out.append(o);print(v['id'],o['total'])
-json.dump(out,open('timeline.json','w'),ensure_ascii=False)
+json.dump(out,open(DST,'w'),ensure_ascii=False)
